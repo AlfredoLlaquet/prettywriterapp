@@ -65,7 +65,7 @@ src/qt/thesaurus.o: third_party/mythes/mythes.hxx
 $(CORE_OBJECTS): $(CORE_HEADERS)
 src/qt/main.o $(QT_OBJECTS): $(QT_HEADERS) $(CORE_HEADERS)
 
-data/qt-icons.cpp: data/prettywriter.qrc docs/CC-BY-4.0.txt docs/Product-Notices.txt docs/Pretty-Text-Format.txt data/hidden-syntax.ttf data/symbols.tsv data/bsd-first-about.png data/bsd-first-about-dark.png data/bsd-first-LICENSE data/unicode-LICENSE.txt README.md NOTICE.md third_party/mythes/COPYING $(ICON_FILES) LICENSE
+data/qt-icons.cpp: data/prettywriter.qrc data/prettywriter-mascot.png docs/CC-BY-4.0.txt docs/Product-Notices.txt docs/Pretty-Text-Format.txt data/hidden-syntax.ttf data/symbols.tsv data/bsd-first-about.png data/bsd-first-about-dark.png data/bsd-first-LICENSE data/unicode-LICENSE.txt README.md NOTICE.md third_party/mythes/COPYING $(ICON_FILES) LICENSE
 	$(RCC) --name prettywriter -o $@ data/prettywriter.qrc
 
 tests/test-crumb: tests/test-crumb.c src/crumb.o

@@ -63,6 +63,8 @@ int runPackageSmokeTest()
         return fail("The Qt manuscript window could not be displayed.");
     if (QIcon(":/icons/prettywriter.png").pixmap(32, 32).isNull())
         return fail("The manuscript icon could not be decoded.");
+    if (QIcon(":/help/prettywriter-mascot.png").pixmap(150, 150).isNull())
+        return fail("The project mascot for offline Help could not be displayed.");
     if (QIcon(":/bsd-first/badge.png").pixmap(72, 72).isNull() ||
         !readBytes(":/bsd-first/CC0").contains("CC0 1.0 Universal"))
         return fail("The BSD first artwork or its dedication is missing.");

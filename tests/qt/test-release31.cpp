@@ -33,6 +33,7 @@
 #include <QTextBlock>
 #include <QTextBrowser>
 #include <QTextDocument>
+#include <QTextTable>
 #include <QThread>
 #include <QToolButton>
 #include <cstdio>
@@ -117,9 +118,17 @@ void offlineHelp(MainWindow &window)
           page->toPlainText().contains("Alfredo Llaquet-Alsina") && page->toPlainText().contains("Harbor.pretty.txt"),
           "Help opens on the Pretty Writer™ introduction and attribution");
     const auto intro = page->document()->toHtml();
-    check(intro.contains("qrc:/icons/prettywriter.png") && QFile::exists(":/icons/prettywriter.png") &&
+    check(intro.contains("qrc:/help/prettywriter-mascot.png") && QFile::exists(":/help/prettywriter-mascot.png") &&
           intro.contains("qrc:/bsd-first/badge.png") && QFile::exists(":/bsd-first/badge.png"),
           "the introduction displays the bundled mascot and BSD-first artwork offline");
+    const auto caption = page->document()->find("Project mascot");
+    const auto title = page->document()->find("Pretty Writer™");
+    const auto credit = page->document()->find("Alfredo");
+    check(!caption.isNull() && caption.currentTable() &&
+          caption.currentTable()->format().position() == QTextFrameFormat::FloatRight &&
+          page->cursorRect(title).right() < page->cursorRect(caption).left() &&
+          page->cursorRect(credit).top() < page->cursorRect(caption).top(),
+          "The title and author credit appear to the left of the captioned mascot");
     auto clickLink = [page](const QString &label, const QString &target) {
         auto link = page->document()->find(label);
         check(!link.isNull(), "Help link text: " + label);

@@ -60,7 +60,11 @@ class ReleaseAssets(unittest.TestCase):
                       "How Words Are Counted", "Working with several documents", "Find and replace",
                       "Characters, Recurring, and spelling", "Statistics and daily count", "Bookmarks and saves"):
             self.assertIn(topic, headings, "The inherited reader guide and its offline Help topic must stay available")
-        self.assertIn("data/RSC_prettywriter_symbol.png", readme.split("## ", 1)[0])
+        before_title = readme.split("# Pretty Writer™\n", 1)[0]
+        self.assertIn('<table align="right"', before_title)
+        self.assertIn('src="data/prettywriter-mascot.png"', before_title)
+        self.assertIn("Project mascot", before_title)
+        self.assertTrue((ROOT / "data/prettywriter-mascot.png").is_file())
 
         anchors = set()
         for heading in re.findall(r"^#{1,6} (.+)$", readme, re.MULTILINE):

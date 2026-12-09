@@ -13,6 +13,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMimeData>
@@ -122,9 +123,12 @@ void addHelp(QListWidget *list)
         if (!fenced) {
             const auto match = heading.match(line);
             if (match.hasMatch()) {
-                if (!title.isEmpty()) addTopic(list, title, body, true, true);
+                // Artwork before the first heading belongs to the opening topic.
+                if (!title.isEmpty()) {
+                    addTopic(list, title, body, true, true);
+                    body.clear();
+                }
                 title = match.captured(1);
-                body.clear();
             }
         }
         body += line + u'\n';
@@ -142,19 +146,26 @@ void showReadmeMarkdown(QTextBrowser *reader, const QString &text)
     QString section;
     auto flushMarkdown = [&] {
         if (section.trimmed().isEmpty()) return;
-        if (!cursor.atStart()) cursor.insertBlock();
+        if (!cursor.atBlockStart()) cursor.insertBlock();
         cursor.insertMarkdown(section.trimmed());
         section.clear();
     };
     for (auto line : text.split(u'\n')) {
-        if (!line.startsWith("<img ") && !line.startsWith("<table>")) {
+        if (!line.startsWith("<img ") && !line.startsWith("<table>") && !line.startsWith("<table ")) {
             section += line + u'\n';
             continue;
         }
         flushMarkdown();
-        line.replace("\"data/RSC_prettywriter_symbol.png\"", "\"qrc:/icons/prettywriter.png\"");
+        if (line.contains("data/prettywriter-mascot.png")) {
+            const QUrl mascotUrl(QStringLiteral("qrc:/help/prettywriter-mascot.png"));
+            const QIcon mascot(QStringLiteral(":/help/prettywriter-mascot.png"));
+            // Scale the large original for this screen before the text browser paints it.
+            reader->document()->addResource(QTextDocument::ImageResource, mascotUrl,
+                mascot.pixmap(QSize(150, 150), reader->devicePixelRatioF()));
+            line.replace("data/prettywriter-mascot.png", mascotUrl.toString());
+        }
         line.replace("\"data/bsd-first.svg\"", "\"qrc:/bsd-first/badge.png\"");
-        if (!cursor.atStart()) cursor.insertBlock();
+        if (!cursor.atBlockStart()) cursor.insertBlock();
         cursor.insertHtml(line);
     }
     flushMarkdown();

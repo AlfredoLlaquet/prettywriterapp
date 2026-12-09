@@ -240,6 +240,11 @@ void auditSettings(GuiAudit &audit, MainWindow &window)
 
 void auditInformation(GuiAudit &audit, MainWindow &window)
 {
+    action(topMenu(window, "Help"), "Pretty Writer™ Help")->trigger();
+    auto *guide = visible<QDialog>(window, "helpBrowser");
+    audit.capture("help-introduction", guide);
+    dismiss(guide);
+
     key(window.editor(), Qt::Key_F1);
     auto *help = visible<QDialog>(window, "shortcutHelp");
     auto *table = visible<QTreeWidget>(*help, "shortcutTable");
@@ -845,7 +850,7 @@ void auditWindows(GuiAudit &audit, MainWindow &window)
         auditNavigationHint(audit, window, "genresSearch", "genres-hint");
     });
     inspect({"settings-writing", "settings-terms", "settings-generic-mode", "settings-crumb-mode", "underline-color"}, [&] { auditSettings(audit, window); });
-    inspect({"keyboard-shortcuts", "about", "license", "full-crumb-title", "statistics", "arrange-panels"},
+    inspect({"help-introduction", "keyboard-shortcuts", "about", "license", "full-crumb-title", "statistics", "arrange-panels"},
             [&] { auditInformation(audit, window); });
     inspect({"bookmark-add", "bookmarks-tree", "bookmark-rename-category", "bookmarks-list", "bookmark-edit",
              "bookmark-delete", "column-menu"}, [&] { auditBookmarks(audit, window); });

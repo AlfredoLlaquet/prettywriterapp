@@ -1,8 +1,8 @@
+<table align="right" style="float:right; margin-bottom:6px"><tr><td align="center"><img src="data/prettywriter-mascot.png" alt="The smiling Pretty Writer™ mascot" width="150" height="150"><br><sub style="vertical-align:baseline">Project mascot</sub></td></tr></table>
+
 # Pretty Writer™
 
 Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**.
-
-<img src="data/RSC_prettywriter_symbol.png" alt="Pretty Writer™’s smiling mascot" width="216" height="216">
 
 Pretty Writer™ is a desktop editor for people who want to keep their work in readable text files. Write in [**Writing View**](#write-and-save-a-manuscript), where you can see your titles, emphasis, links, images, and tables as you edit them. Choose [**View → Pretty Text**](#read-the-underlying-pretty-text) to see exactly what another person will read when they open your manuscript in a plain text editor. When you save a manuscript called Harbor, the editor writes your words and formatting to `Harbor.pretty.txt`. You can open that manuscript in any ordinary text editor.
 
@@ -22,13 +22,13 @@ Write a novel in Generic mode, or keep a collection of numbered pieces in Crumb 
 
 ## Install the FreeBSD development build
 
-The 0.6.1 development package runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and [download the FreeBSD package ZIP](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48299786956/artifacts/16284531375). Extract `prettywriter-0.6.1-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™. FreeBSD obtains the required libraries and dictionaries from your configured package repositories.
+The 0.6.2 development package runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and open the [development builds](https://github.com/AlfredoLlaquet/prettywriterapp/actions/workflows/check.yml?query=branch%3Adevelopment). In the successful 0.6.2 build, download the ZIP named `freebsd15-installer`. Extract `prettywriter-0.6.2-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™. FreeBSD obtains the required libraries and dictionaries from your configured package repositories.
 
 ~~~sh
-pkg install ./prettywriter-0.6.1-FreeBSD-15-amd64.pkg
+pkg install ./prettywriter-0.6.2-FreeBSD-15-amd64.pkg
 ~~~
 
-`pkg query %v prettywriter` and **Help → About Pretty Writer™** show version 0.6.1. Open **Pretty Writer™** from your desktop’s applications menu or run `prettywriter`. From a terminal, `prettywriter Harbor.pretty.txt` opens that manuscript. Pretty Writer™ can be installed alongside Crumb Writer and keeps its own settings.
+`pkg query %v prettywriter` and **Help → About Pretty Writer™** show version 0.6.2. Open **Pretty Writer™** from your desktop’s applications menu or run `prettywriter`. From a terminal, `prettywriter Harbor.pretty.txt` opens that manuscript. Pretty Writer™ can be installed alongside Crumb Writer and keeps its own settings.
 
 For an update, save your manuscripts, close Pretty Writer™, and run the install command for the new package. To uninstall, run `pkg delete prettywriter` as root. Your manuscripts and their companions stay in their folders. This development delivery contains one FreeBSD package. For OpenBSD, Linux, Windows, and macOS, see [source builds](#build-and-run-from-source).
 
@@ -596,7 +596,7 @@ The BSD-compatible Makefile and CMake both build the editor and its C and Qt tes
 
 Qt 6 Core, Gui, Widgets, Network, and Xml provide the application framework. KDE Syntax Highlighting supplies code definitions. GLib and libarchive support storage and interchange. Hunspell supplies American English spelling, and MyThes reads the English thesaurus. PDF import requires Poppler’s `pdftotext`. The native editor can use X11 or Wayland on FreeBSD and Linux. Install fonts with the glyph coverage your writing needs. The FreeBSD package declares its runtime dependencies so `pkg` can obtain them.
 
-The repository also contains release recipes for OpenBSD 8.0 on amd64, x86_64 Linux in Flatpak, x64 Windows, and a universal macOS application. The Linux recipe uses the KDE 6.11 runtime and the application ID `org.thecrumbs.PrettyWriter`. The Windows recipe targets Windows 10 version 1903 or later and Windows 11, with x64 emulation on Windows 11 on Arm. The macOS recipe builds on Apple silicon and Intel with a macOS 15 deployment target. These targets describe the build recipes. This 0.6.1 development package is for FreeBSD 15.1.
+The repository also contains release recipes for OpenBSD 8.0 on amd64, x86_64 Linux in Flatpak, x64 Windows, and a universal macOS application. The Linux recipe uses the KDE 6.11 runtime and the application ID `org.thecrumbs.PrettyWriter`. The Windows recipe targets Windows 10 version 1903 or later and Windows 11, with x64 emulation on Windows 11 on Arm. The macOS recipe builds on Apple silicon and Intel with a macOS 15 deployment target. These targets describe the build recipes. This 0.6.2 development package is for FreeBSD 15.1.
 
 ### Plain text file format
 
@@ -717,10 +717,10 @@ The full release recipe assembles a native app on each architecture, collects th
 
 ### Verify a download
 
-The SHA-256 checksum of `prettywriter-0.6.1-FreeBSD-15-amd64.pkg` is `c426c4ad2b114fd2f508ef3e3f8a9ae2c1a1fe1ec941bb1d137d25710720eb2b`. The [FreeBSD build](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48299786956) produced the package from [source commit `a214e26`](https://github.com/AlfredoLlaquet/prettywriterapp/commit/a214e2639959ad5a003cb168b860f1e7ca1db8b8). The package ZIP includes the same checksum in `SHA256SUMS`. Run the following command in the folder containing the extracted package. Its output should match the checksum printed here.
+The build writes the SHA-256 checksum of the package to `SHA256SUMS` in the same ZIP. From the folder where you extracted the package, run the following command and compare its output with the value beside the package name in `SHA256SUMS`.
 
 ~~~sh
-sha256 -q prettywriter-0.6.1-FreeBSD-15-amd64.pkg
+sha256 -q prettywriter-0.6.2-FreeBSD-15-amd64.pkg
 ~~~
 
 The native build records the source commit in the package manifest. To inspect the locally installed package, run `pkg info prettywriter`. To check the files it installed against the package database, run `pkg check -s prettywriter`. A future release has its own checksums. The release workflow includes preparation of GitHub artifact attestations, which can be verified for a published asset using `gh attestation verify FILE --repo AlfredoLlaquet/prettywriterapp`. [Release workflow](https://github.com/AlfredoLlaquet/prettywriterapp/blob/development/.github/workflows/release.yml) · [GitHub CLI verification](https://cli.github.com/manual/gh_attestation_verify)

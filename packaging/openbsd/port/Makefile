@@ -1,5 +1,5 @@
 COMMENT =	plain-text editor for novels, stories and numbered crumbs
-V =		0.6.1
+V =		0.6.2
 DISTNAME =	prettywriter-${V}
 CATEGORIES =	editors
 HOMEPAGE =	https://github.com/AlfredoLlaquet/prettywriterapp
