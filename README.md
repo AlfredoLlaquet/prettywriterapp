@@ -22,7 +22,7 @@ Write a novel in Generic mode, or keep a collection of numbered pieces in Crumb 
 
 ## Install the FreeBSD development build
 
-The 0.6.1 development package runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and open [the FreeBSD development builds](https://github.com/AlfredoLlaquet/prettywriterapp/actions/workflows/check.yml?query=branch%3Adevelopment). In the successful 0.6.1 build, download the `freebsd15-installer` artifact. Extract `prettywriter-0.6.1-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™. FreeBSD obtains the required libraries and dictionaries from your configured package repositories.
+The 0.6.1 development package runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and [download the FreeBSD package ZIP](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48299786956/artifacts/16284531375). Extract `prettywriter-0.6.1-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™. FreeBSD obtains the required libraries and dictionaries from your configured package repositories.
 
 ~~~sh
 pkg install ./prettywriter-0.6.1-FreeBSD-15-amd64.pkg
@@ -717,7 +717,7 @@ The full release recipe assembles a native app on each architecture, collects th
 
 ### Verify a download
 
-The build writes the SHA-256 checksum of the package to `SHA256SUMS` in the same ZIP. From the folder where you extracted the package, run the following command and compare its output with the value beside the package name in `SHA256SUMS`.
+The SHA-256 checksum of `prettywriter-0.6.1-FreeBSD-15-amd64.pkg` is `c426c4ad2b114fd2f508ef3e3f8a9ae2c1a1fe1ec941bb1d137d25710720eb2b`. The [FreeBSD build](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48299786956) produced the package from [source commit `a214e26`](https://github.com/AlfredoLlaquet/prettywriterapp/commit/a214e2639959ad5a003cb168b860f1e7ca1db8b8). The package ZIP includes the same checksum in `SHA256SUMS`. Run the following command in the folder containing the extracted package. Its output should match the checksum printed here.
 
 ~~~sh
 sha256 -q prettywriter-0.6.1-FreeBSD-15-amd64.pkg
