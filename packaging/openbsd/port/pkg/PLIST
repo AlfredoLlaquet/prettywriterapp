@@ -1,0 +1,35 @@
+@bin bin/prettywriter
+share/applications/org.thecrumbs.PrettyWriter.desktop
+share/prettywriter/
+share/prettywriter/dictionaries/
+share/prettywriter/dictionaries/en_US.aff
+share/prettywriter/dictionaries/en_US.dic
+share/prettywriter/thesaurus/
+share/prettywriter/thesaurus/th_en_US_new.dat
+share/prettywriter/thesaurus/th_en_US_new.idx
+share/doc/prettywriter/
+share/doc/prettywriter/BETTER_AGENTS.md
+share/doc/prettywriter/CC-BY-4.0.txt
+share/doc/prettywriter/Product-Notices.txt
+share/doc/prettywriter/COPYING-BSD-first
+share/doc/prettywriter/COPYING-MyThes
+share/doc/prettywriter/LICENSE
+share/doc/prettywriter/NOTICE.md
+share/doc/prettywriter/Pretty-Text-Format.txt
+share/doc/prettywriter/third-party/
+share/doc/prettywriter/third-party/MyThes/
+share/doc/prettywriter/third-party/MyThes/COPYING
+share/doc/prettywriter/third-party/MyThes/WordNet_license.txt
+share/doc/prettywriter/third-party/MyThes/WordNet_readme.txt
+share/doc/prettywriter/third-party/SCOWL/
+share/doc/prettywriter/third-party/SCOWL/README_en_US.txt
+share/doc/prettywriter/unicode-LICENSE.txt
+share/icons/hicolor/128x128/apps/org.thecrumbs.PrettyWriter.png
+share/icons/hicolor/16x16/apps/org.thecrumbs.PrettyWriter.png
+share/icons/hicolor/24x24/apps/org.thecrumbs.PrettyWriter.png
+share/icons/hicolor/256x256/apps/org.thecrumbs.PrettyWriter.png
+share/icons/hicolor/32x32/apps/org.thecrumbs.PrettyWriter.png
+share/icons/hicolor/48x48/apps/org.thecrumbs.PrettyWriter.png
+share/icons/hicolor/64x64/apps/org.thecrumbs.PrettyWriter.png
+@tag update-desktop-database
+@tag gtk-update-icon-cache %D/share/icons/hicolor

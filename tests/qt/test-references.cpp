@@ -1,0 +1,437 @@
+#include "documentformats.h"
+#include "inlinereferences.h"
+#include "mainwindow.h"
+#include "manuscripteditor.h"
+#include "manuscriptreferences.h"
+#include "preferences.h"
+#include "referencedialogs.h"
+#include "referenceformats.h"
+#include <QAction>
+#include <QApplication>
+#include <QClipboard>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QFile>
+#include <QFileDialog>
+#include <QElapsedTimer>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QProgressDialog>
+#include <QTemporaryDir>
+#include <QTimer>
+#include <QBuffer>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <archive.h>
+#include <archive_entry.h>
+#include <cstdio>
+#include <cstdlib>
+
+namespace {
+void require(bool ok, const char* message, int line)
+{
+    if (!ok) { std::fprintf(stderr, "Reference regression at line %d: %s\n", line, message); std::exit(1); }
+}
+#define CHECK(x) require(bool(x), #x, __LINE__)
+void same(const QString& actual, const QString& expected)
+{
+    if (actual != expected) {
+        std::fprintf(stderr,"Expected [%s]\nActual   [%s]\n",qPrintable(expected),qPrintable(actual));
+        std::exit(1);
+    }
+}
+
+QByteArray member(const QString& path,const char* name)
+{
+    auto* a = archive_read_new();
+    archive_read_support_format_zip(a);
+    CHECK(archive_read_open_filename(a,QFile::encodeName(path).constData(),32768) == ARCHIVE_OK);
+    archive_entry* e;
+    QByteArray bytes;
+    while (archive_read_next_header(a,&e) == ARCHIVE_OK) {
+        if (QByteArray(archive_entry_pathname(e)) != name) continue;
+        bytes.resize(archive_entry_size(e));
+        CHECK(archive_read_data(a,bytes.data(),bytes.size()) == bytes.size());
+        break;
+    }
+    archive_read_free(a);
+    return bytes;
+}
+
+void syntax()
+{
+    using namespace InlineReferences;
+    const QString source = QStringLiteral("A ◖◂Mercury▸◗ (https://example.org/Mercury_(planet)). ● (>,~,50%) images/Some port.png ○.");
+    const auto refs = parse(source);
+    CHECK(refs.size() == 2);
+    same(refs[0].address,"https://example.org/Mercury_(planet)");
+    same(refs[1].address,"images/Some port.png");
+    same(refs[1].image.notation(),"50%,>,~");
+    CHECK(refs[1].image.size({320,160},240) == QSizeF(120,60));
+    CHECK(parse(QStringLiteral("\\◖literal\\◗ (xyz) \\● gone \\○")).isEmpty());
+    CHECK(parse(u"● (summer) my photo.png ○").first().address == "(summer) my photo.png");
+    const auto namedLikeSettings = parse(picture(u"(50%) cover.png", {}));
+    CHECK(namedLikeSettings.size() == 1 && namedLikeSettings.front().image.percent == 0);
+    same(namedLikeSettings.front().address, "(50%) cover.png");
+    same(plainText(source),"A Mercury (https://example.org/Mercury_(planet)). [images/Some port.png].");
+    auto line = PrettyText::analyze(source,false);
+    same(line.words,"A Mercury. ●.");
+    CHECK(line.styles[2] == PrettyText::Bold);
+    const auto title = anchor("folder/test.pretty.txt#tit2\"¿Qué? (again)\"[2]");
+    CHECK(title && title->level == 2 && title->occurrence == 2);
+    same(title->fragment(),"#tit2\"¿Qué? (again)\"[2]");
+    const QString punctuation = QStringLiteral("notes.pretty.txt#tit1\"A 12\" board (draft\"[2]");
+    const auto quoted = parse(link(u"Read", punctuation) + QStringLiteral(" and ◖next◗ (other)"));
+    CHECK(quoted.size() == 2);
+    same(quoted.front().address, punctuation);
+    same(anchor(quoted.front().address)->text, QStringLiteral("A 12\" board (draft"));
+    same(quoted.last().address, "other");
+    const auto slash = link(u"path\\", u"manual");
+    same(PrettyText::analyze(slash).words, "path\\");
+    CHECK(parse(slash).size() == 1);
+}
+
+void addresses(const QTemporaryDir& tmp)
+{
+    ManuscriptEditor editor;
+    editor.loadText(QStringLiteral("─ ─ Notes\n\n3. ◂Open▸ the door to the quiet room at noon today.\n─ ─ NOTES\n4. Open the door to the quiet room at noon today.\n5. Opener"));
+    const auto target = InlineReferences::anchor("#p\"open THE door\"[2]");
+    CHECK(target);
+    CHECK(ManuscriptReferences::findAnchor(&editor,*target) == editor.document()->findBlockByNumber(4).position());
+    CHECK(ManuscriptReferences::findAnchor(&editor,*InlineReferences::anchor("#p\"ope\"")) == -1);
+    editor.jumpTo(editor.document()->findBlockByNumber(3).position()+5);
+    const auto title = ManuscriptReferences::copiedAnchor(&editor,true);
+    CHECK(title);
+    same(title->fragment(),"#tit2\"NOTES\"[2]");
+    editor.jumpTo(editor.document()->findBlockByNumber(4).position()+3);
+    const auto paragraph = ManuscriptReferences::copiedAnchor(&editor,false);
+    CHECK(paragraph);
+    same(paragraph->fragment(),"#p\"Open the door to the quiet room at noon today.\"[2]");
+    const QString filename = tmp.filePath("other/Notes.pretty.txt");
+    ReferenceDialogs::copyAddress(filename,title->fragment());
+    const auto onClipboard = QApplication::clipboard()->text();
+    same(onClipboard,"Notes.pretty.txt"+title->fragment());
+    same(ReferenceDialogs::pastedAddress(onClipboard,tmp.filePath("book/Draft.pretty.txt")),"../other/Notes.pretty.txt"+title->fragment());
+    same(InlineReferences::resolve("./a.txt",filename).toLocalFile(),tmp.filePath("other/a.txt"));
+    CHECK(InlineReferences::resolve("relative file.html",{}).isEmpty());
+    CHECK(InlineReferences::resolve(tmp.filePath("absolute file.html"),{}).isLocalFile());
+    same(InlineReferences::resolve("page.html#footnote",filename).fragment(),"footnote");
+
+    const QString web = QStringLiteral("www.exam◂ple▸.com");
+    editor.loadText(web);
+    same(ManuscriptReferences::addressAt(&editor, web.indexOf(u"ple"), false), "https://www.example.com");
+    same(ManuscriptReferences::addressAt(&editor, int(web.size()), true), "https://www.example.com");
+    CHECK(ManuscriptReferences::addressAt(&editor, int(web.size()), false).isEmpty());
+    const QString adjacent = QStringLiteral("◖one◗ (first)◖two◗ (second)");
+    editor.loadText(adjacent);
+    same(ManuscriptReferences::addressAt(&editor, adjacent.indexOf(u"◖two"), true), "second");
+    same(ManuscriptReferences::addressAt(&editor, int(adjacent.size()), true), "second");
+
+    QTextDocument rich;
+    QTextCursor write(&rich);
+    write.insertText("Read\\");
+    QTextCharFormat destination;
+    destination.setAnchor(true);
+    destination.setAnchorHref("manual");
+    write.insertText("notes",destination);
+    const auto source = DocumentFormats::fromRichText(rich);
+    same(PrettyText::analyze(source).words, "Read\\notes");
+    const auto refs = InlineReferences::parse(source);
+    CHECK(refs.size() == 1);
+    same(refs.front().address,"manual");
+    write.insertText("\\",QTextCharFormat());
+    write.insertImage("photos/cover.png");
+    const auto withImage = DocumentFormats::fromRichText(rich);
+    same(PrettyText::analyze(withImage).words, "Read\\notes\\ ●");
+    const auto all = InlineReferences::parse(withImage);
+    CHECK(all.size() == 2 && all.back().kind == InlineReferences::Kind::Image);
+    same(all.back().address, "photos/cover.png");
+}
+
+void webImage()
+{
+    QTcpServer server;
+    CHECK(server.listen(QHostAddress::LocalHost));
+    QImage original(20,12,QImage::Format_RGB32);
+    original.fill(Qt::green);
+    QByteArray data;
+    QBuffer bytes(&data);
+    bytes.open(QIODevice::WriteOnly);
+    CHECK(original.save(&bytes,"PNG"));
+    QObject::connect(&server,&QTcpServer::newConnection,&server,[&] {
+        auto* socket = server.nextPendingConnection();
+        QObject::connect(socket,&QTcpSocket::readyRead,socket,[&,socket] {
+            socket->readAll();
+            socket->write("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nConnection: close\r\nContent-Length: "
+                          + QByteArray::number(data.size()) + "\r\n\r\n"+data);
+            socket->disconnectFromHost();
+        });
+    });
+    ManuscriptImages::Cache cache(nullptr);
+    QUrl address(QStringLiteral("http://127.0.0.1:%1/illustration.png").arg(server.serverPort()));
+    CHECK(cache.waitForExport({address},nullptr));
+    CHECK(cache.load(address).size() == original.size());
+    CHECK(cache.load(address).pixelColor(0,0) == original.pixelColor(0,0));
+    QTcpServer stalled;
+    CHECK(stalled.listen(QHostAddress::LocalHost));
+    const QUrl slow(QStringLiteral("http://127.0.0.1:%1/wait.png").arg(stalled.serverPort()));
+    QTimer::singleShot(20,[] {
+        for (auto* top : QApplication::topLevelWidgets()) {
+            if (auto* dialog = qobject_cast<QProgressDialog*>(top)) {
+                if (auto* cancel = dialog->findChild<QPushButton*>()) cancel->click();
+            }
+        }
+    });
+    CHECK(!cache.waitForExport({slow},nullptr));
+}
+
+void renderingAndExport(const QTemporaryDir& tmp)
+{
+    QImage pixels(80,40,QImage::Format_RGB32);
+    pixels.fill(QColor(241,21,79));
+    CHECK(pixels.save(tmp.filePath("harbor image.png")));
+    ManuscriptEditor editor;
+    editor.resize(500,360);
+    editor.setManuscriptFile(tmp.filePath("draft.pretty.txt"));
+    const QString source = QStringLiteral("A ◖◂bold▸ and ◃italic▹◗ (https://example.org/Mercury_(planet)).\n"
+        "The ship ● (50%,|,~) harbor image.png ○ in port.\nwww.example.com\n"
+        "─ ─ Notes\n◖See notes◗ (#tit2\"Notes\")");
+    editor.loadText(source);
+    editor.show();
+    QApplication::processEvents();
+    editor.jumpTo(0);
+    QApplication::processEvents();
+    const auto screen = editor.viewport()->grab().toImage();
+    bool visible = false;
+    for (int y=0; y<screen.height() && !visible; ++y)
+        for (int x=0; x<screen.width() && !visible; ++x) visible = screen.pixelColor(x,y) == pixels.pixelColor(0,0);
+    CHECK(visible);
+    const auto doc = DocumentFormats::formattedDocument(&editor);
+    same(DocumentFormats::fromRichText(*doc),source);
+    QString error;
+    for (auto format : {DocumentFormats::Format::Html,DocumentFormats::Format::Docx,DocumentFormats::Format::Odt,DocumentFormats::Format::Pdf}) {
+        const auto dest = tmp.filePath(QStringLiteral("export-%1").arg(int(format)));
+        CHECK(DocumentFormats::exportFile(dest,format,{},&editor,&error));
+        if (format != DocumentFormats::Format::Pdf) same(DocumentFormats::importFile(dest,format,{},&error),source);
+        if (format == DocumentFormats::Format::Html) {
+            QFile html(dest);
+            CHECK(html.open(QIODevice::ReadOnly));
+            const auto body = html.readAll();
+            CHECK(body.contains("grid-template-columns:minmax(0,1fr) 50%"));
+            CHECK(body.contains("grid-column:1;grid-row:1"));
+        }
+        if (format == DocumentFormats::Format::Docx) {
+            CHECK(member(dest,"word/media/image1.png").startsWith("\x89PNG"));
+            CHECK(member(dest,"word/document.xml").contains("w:hyperlink"));
+            CHECK(member(dest,"word/document.xml").contains("wp:wrapSquare"));
+            CHECK(member(dest,"word/document.xml").contains("w:bookmarkStart"));
+            CHECK(member(dest,"word/document.xml").contains("w:anchor=\"PW_"));
+            CHECK(member(dest,"word/_rels/document.xml.rels").contains("Mercury_(planet)"));
+        }
+        if (format == DocumentFormats::Format::Odt) {
+            CHECK(member(dest,"Pictures/image1.png").startsWith("\x89PNG"));
+            CHECK(member(dest,"content.xml").contains("text:a"));
+            CHECK(member(dest,"content.xml").contains("text:bookmark"));
+            CHECK(member(dest,"META-INF/manifest.xml").contains("Pictures/image1.png"));
+        }
+        if (format == DocumentFormats::Format::Pdf) {
+            QFile pdf(dest);
+            CHECK(pdf.open(QIODevice::ReadOnly));
+            auto data = pdf.readAll();
+            CHECK(data.contains("/Subtype /Image"));
+            CHECK(data.contains("/Subtype /Link"));
+        }
+        CHECK(error.isEmpty());
+    }
+    auto grid = PrettyTable::Table::create(1,2,100,PrettyTable::Border::Fine);
+    CHECK(grid);
+    CHECK(grid->setCell(0,0,"● (50%,>,~) harbor image.png ○ on the waterfront."));
+    CHECK(grid->setCell(0,1,"◖See notes◗ (#tit2\"Notes\")"));
+    const auto tableText = grid->render().lines.join(u'\n');
+    editor.loadText(tableText);
+    const auto tableDocument = DocumentFormats::formattedDocument(&editor);
+    same(DocumentFormats::fromRichText(*tableDocument),tableText);
+    editor.loadText("● missing picture.png ○");
+    QApplication::processEvents();
+    same(DocumentFormats::fromRichText(*DocumentFormats::formattedDocument(&editor)),"● missing picture.png ○");
+}
+
+void foreignRtf(const QTemporaryDir& tmp)
+{
+    QImage original(3,2,QImage::Format_RGB32);
+    original.fill(Qt::cyan);
+    QBuffer bytes;
+    bytes.open(QIODevice::WriteOnly);
+    CHECK(original.save(&bytes,"PNG"));
+    const QByteArray source = R"RTF({\rtf1 See {\field{\*\fldinst HYPERLINK "https://example.com"}{\fldrslt \b Mercury}} {\pict\pngblip )RTF"
+        + bytes.data().toHex()+"}}";
+    QString error;
+    const auto text = DocumentFormats::fromRtf(source,&error,tmp.filePath("foreign.rtf"));
+    CHECK(error.isEmpty());
+    const auto refs = InlineReferences::parse(text);
+    CHECK(refs.size() == 2);
+    same(refs[0].address,"https://example.com");
+    CHECK(text.contains(u"◂Mercury▸"));
+    CHECK(QImage(refs[1].address).size() == original.size());
+}
+
+void commands(const QTemporaryDir& tmp)
+{
+    Preferences prefs(tmp.filePath("settings.ini"));
+    MainWindow window(prefs);
+    window.show();
+    window.editor()->loadText("A ◂bold▸ word.");
+    window.editor()->selectRange(2,8);
+    auto* link = window.findChild<QAction*>("editHyperlink");
+    CHECK(link && link->isEnabled());
+    QTimer::singleShot(0,[&] {
+        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        CHECK(dialog);
+        dialog->findChild<QLineEdit*>("linkAddress")->setText("https://example.com");
+        dialog->accept();
+    });
+    link->trigger();
+    const auto source = window.editor()->manuscriptText();
+    same(PrettyText::analyze(source).words,"A bold word.");
+    CHECK(InlineReferences::parse(source).size() == 1);
+    const auto ref = InlineReferences::parse(source).first();
+    window.editor()->jumpTo(ref.labelStart+2);
+    QTimer::singleShot(0,[&] {
+        auto* dialog = QApplication::activeModalWidget();
+        CHECK(dialog);
+        CHECK(dialog->findChild<QLineEdit*>("linkAddress")->text() == "https://example.com");
+        dialog->findChild<QPushButton*>("removeLink")->click();
+    });
+    link->trigger();
+    same(window.editor()->manuscriptText(),"A ◂bold▸ word.");
+    window.editor()->undo();
+    same(window.editor()->manuscriptText(),source);
+
+    auto relink = [&](const QString& address) {
+        QTimer::singleShot(0,[address] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            CHECK(dialog);
+            dialog->findChild<QLineEdit*>("linkAddress")->setText(address);
+            dialog->accept();
+        });
+        link->trigger();
+    };
+    const QString overlap = QStringLiteral("One ◖ab◗ (old) ◂middle▸ ◖ef◗ (end) tail.");
+    const QString relinked = QStringLiteral("One ◖a◗ (old)◖b ◂middle▸ e◗ (new)◖f◗ (end) tail.");
+    window.editor()->loadText(overlap);
+    window.editor()->selectRange(overlap.indexOf(u"ab")+1, overlap.indexOf(u"ef")+1);
+    relink("new");
+    same(window.editor()->manuscriptText(),relinked);
+    same(PrettyText::analyze(relinked).words, "One ab middle ef tail.");
+    same(DocumentFormats::fromRichText(*DocumentFormats::formattedDocument(window.editor())),relinked);
+    window.editor()->undo();
+    same(window.editor()->manuscriptText(),overlap);
+
+    window.editor()->loadText("◖abcde◗ (old)");
+    window.editor()->selectRange(2,5);
+    relink("new");
+    same(window.editor()->manuscriptText(),"◖a◗ (old)◖bcd◗ (new)◖e◗ (old)");
+
+    // Inserting an illustration inside a linked label preserves destinations on
+    // both sides and leaves a real image between them in the saved manuscript.
+    window.editor()->loadText("Before ◖abcd◗ (notes) after");
+    window.editor()->jumpTo(window.editor()->manuscriptText().indexOf(u"cd"));
+    QTimer::singleShot(0,[] {
+        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        CHECK(dialog);
+        dialog->findChild<QLineEdit*>("imageAddress")->setText("port.png");
+        dialog->accept();
+    });
+    auto* insertImage = window.findChild<QAction*>("insertImage");
+    CHECK(insertImage && insertImage->isEnabled());
+    insertImage->trigger();
+    same(window.editor()->manuscriptText(),"Before ◖ab◗ (notes)● port.png ○◖cd◗ (notes) after");
+    CHECK(InlineReferences::parse(window.editor()->manuscriptText()).size() == 3);
+
+    auto table = PrettyTable::Table::create(1,2,40,PrettyTable::Border::Fine);
+    CHECK(table && table->setCell(0,0,"first paragraph\nNew target here") && table->setCell(0,1,"side cell"));
+    const auto layout = table->render();
+    window.editor()->loadText(layout.lines.join(u'\n'));
+    auto tablePosition = [&](int cellOffset) {
+        const auto point = layout.source({0,0,cellOffset});
+        return window.editor()->document()->findBlockByNumber(point.line).position()+point.offset;
+    };
+    const int targetOffset = table->rows[0][0].indexOf(u"target");
+    window.editor()->selectRange(tablePosition(targetOffset),tablePosition(targetOffset+6));
+    relink("destination");
+    const auto changedTable = PrettyTable::parse(window.editor()->manuscriptText().split(u'\n'));
+    CHECK(changedTable);
+    same(changedTable->table.rows[0][0], "first paragraph\nNew ◖target◗ (destination) here");
+    same(changedTable->table.rows[0][1], "side cell");
+
+    const QString target = tmp.filePath("destination.pretty.txt");
+    {
+        QFile file(target);
+        CHECK(file.open(QIODevice::WriteOnly));
+        file.write(QStringLiteral("─ ─ Notes\nFirst\n─ ─ Notes\nSecond").toUtf8());
+    }
+    const QString origin = tmp.filePath("origin.pretty.txt");
+    {
+        QFile file(origin);
+        CHECK(file.open(QIODevice::WriteOnly));
+        file.write(QStringLiteral("Visit ◖notes◗ (destination.pretty.txt#tit2\"Notes\"[2]).").toUtf8());
+    }
+    CHECK(window.openDocumentInTab(origin));
+    auto follow = [&] {
+        window.editor()->jumpTo(9);
+        QKeyEvent key(QEvent::KeyPress,Qt::Key_J,Qt::ControlModifier|Qt::ShiftModifier);
+        QApplication::sendEvent(window.editor(),&key);
+        QApplication::processEvents();
+        CHECK(QFileInfo(window.path()).absoluteFilePath() == target);
+        CHECK(window.editor()->textCursor().blockNumber() == 2);
+    };
+    follow();
+    const int openTabs = window.tabCount();
+    CHECK(window.openDocumentInTab(origin));
+    follow();
+    CHECK(window.tabCount() == openTabs);
+
+    // A copy in a different folder must find the destination beside that copy,
+    // including after the tab is closed and the new manuscript is reopened.
+    CHECK(window.openDocumentInTab(origin));
+    const auto folder = tmp.filePath("another");
+    CHECK(QDir().mkpath(folder));
+    const auto moved = QDir(folder).filePath("renamed.pretty.txt");
+    const auto neighbor = QDir(folder).filePath("destination.pretty.txt");
+    CHECK(QFile::copy(target,neighbor));
+    QKeyEvent save(QEvent::KeyPress,Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier);
+    QApplication::sendEvent(window.editor(),&save);
+    auto* chooser = window.editor()->findChild<QFileDialog*>();
+    CHECK(chooser);
+    chooser->fileSelected(moved);
+    chooser->hide();
+    QElapsedTimer wait;
+    wait.start();
+    while (window.path() != moved && wait.elapsed() < 5000) QApplication::processEvents(QEventLoop::AllEvents,20);
+    same(window.path(),moved);
+    same(window.editor()->manuscriptFile(),moved);
+    window.closeCurrentTab();
+    QApplication::processEvents();
+    CHECK(window.openDocumentInTab(moved));
+    window.editor()->jumpTo(9);
+    QKeyEvent jump(QEvent::KeyPress,Qt::Key_J,Qt::ControlModifier|Qt::ShiftModifier);
+    QApplication::sendEvent(window.editor(),&jump);
+    QApplication::processEvents();
+    same(window.path(),neighbor);
+    CHECK(window.editor()->textCursor().blockNumber() == 2);
+}
+}
+
+int main(int argc,char** argv)
+{
+    QApplication app(argc,argv);
+    QTemporaryDir tmp;
+    CHECK(tmp.isValid());
+    syntax();
+    addresses(tmp);
+    webImage();
+    renderingAndExport(tmp);
+    foreignRtf(tmp);
+    commands(tmp);
+}

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Pretty Writer™
+GenericName=Manuscript Editor
+Comment=Write numbered crumbs, novels, and other prose in plain text
+Exec=prettywriter %F
+TryExec=prettywriter
+Icon=org.thecrumbs.PrettyWriter
+Terminal=false
+Categories=Utility;TextEditor;Qt;
+MimeType=text/plain;
+StartupNotify=true
+StartupWMClass=PrettyWriter

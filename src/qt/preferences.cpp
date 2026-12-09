@@ -1,0 +1,363 @@
+#include <QLabel>
+#include <QPushButton>
+#include <climits>
+#include "preferences.h"
+#include "mainwindow.h"
+#include "controltheme.h"
+#include "promptlineedit.h"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QFontComboBox>
+#include <QFontDatabase>
+#include <QSignalBlocker>
+#include <QFormLayout>
+#include <QHeaderView>
+#include <QLineEdit>
+#include <QScreen>
+#include <QSpinBox>
+#include <QStyle>
+#include <QGroupBox>
+#include <QStandardPaths>
+#include <QTabWidget>
+#include <QTreeWidget>
+#include <QUrl>
+#include <QVBoxLayout>
+
+namespace {
+QString preferencesFile()
+{
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation))
+        .filePath("prettywriter/settings.ini");
+}
+
+}
+
+Preferences::Preferences(const QString &file)
+    : settings_(file.isEmpty() ? preferencesFile() : file, QSettings::IniFormat)
+{
+}
+
+bool Preferences::enabled(const QString &key) const
+{
+    return settings_.value("editor/" + key, key != "copy-deleted").toBool();
+}
+
+int Preferences::saveDelay() const
+{
+    bool valid = false;
+    const int seconds = settings_.value("editor/save-delay", 300).toInt(&valid);
+    return valid && seconds > 0 ? seconds : 300;
+}
+
+QFont Preferences::manuscriptFont() const
+{
+    static const QString preferred = [] {
+#if defined(Q_OS_WIN)
+        const QString face = QStringLiteral("Georgia");
+#elif defined(Q_OS_MACOS)
+        const QString face = QStringLiteral("Charter");
+#else
+        const QString face = QStringLiteral("Noto Serif");
+#endif
+        return QFontDatabase::families().contains(face, Qt::CaseInsensitive) ? face : QStringLiteral("Serif");
+    }();
+    const QString family = settings_.value("editor/font-family", preferred).toString();
+    QFont font(family, qBound(6, settings_.value("editor/font-size", 14).toInt(), 96));
+    if (family.compare("Serif", Qt::CaseInsensitive) == 0) font.setStyleHint(QFont::Serif);
+    return font;
+}
+
+QFont Preferences::rawFont() const
+{
+#ifdef Q_OS_MACOS
+    QString preferred = QStringLiteral("Menlo");
+#elif defined(Q_OS_WIN)
+    QString preferred = QStringLiteral("Cascadia Mono");
+#else
+    QString preferred = QStringLiteral("DejaVu Sans Mono");
+#endif
+    const auto family = settings_.value("editor/raw-family", preferred).toString();
+    QFont result = QFontDatabase::families().contains(family, Qt::CaseInsensitive) && QFontDatabase::isFixedPitch(family)
+        ? QFont(family) : QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    result.setPointSize(qBound(6, settings_.value("editor/raw-size", 12).toInt(), 96));
+    return result;
+}
+
+void Preferences::setWritingFont(const QFont &font)
+{
+    settings_.setValue("editor/font-family", font.family());
+    settings_.setValue("editor/font-size", font.pointSize());
+    if (dialog_) {
+        auto *family = dialog_->findChild<QFontComboBox *>("settingsFontFamily");
+        auto *size = dialog_->findChild<QSpinBox *>("settingsFontSize");
+        if (family && size) {
+            const QSignalBlocker guardFamily(family), guardSize(size);
+            family->setCurrentFont(font);
+            size->setValue(font.pointSize());
+        }
+    }
+    if (changed) changed();
+}
+
+QPalette Preferences::applyControlTheme() const
+{
+    return configureControlTheme(settings_.value("editor/theme").toString());
+}
+
+QString Preferences::lastDocument() const
+{
+    return QUrl(settings_.value("session/last-document").toString()).toLocalFile();
+}
+
+void Preferences::remember(const QString &path)
+{
+    if (path.isEmpty() || path == lastDocument()) return;
+    settings_.setValue("session/last-document", QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded));
+    settings_.sync();
+}
+
+void Preferences::set(const QString &key, const QVariant &value)
+{
+    settings_.setValue("editor/" + key, value);
+    settings_.sync();
+    if (changed) changed();
+}
+
+WritingSpacing Preferences::writingSpacing() const
+{
+    WritingSpacing value;
+    auto percent = [this](const QString& key, int fallback) {
+        bool valid;
+        const int n = settings_.value("editor/" + key, fallback).toInt(&valid);
+        return valid && n >= 0 && n <= WritingSpacing::maxPercent ? n : fallback;
+    };
+    value.titles.enabled = {enabled("blank-before-title"), enabled("blank-after-title")};
+    value.titles.height = {percent("before-title-percent", value.titles.height[0]),
+                           percent("after-title-percent", value.titles.height[1])};
+    value.blankHeight = percent("blank-line-percent", value.blankHeight);
+    value.crumbGap = percent("crumb-gap-percent", value.crumbGap);
+    value.genericGap = percent("generic-gap-percent", value.genericGap);
+    bool validWidth = false;
+    const int width = settings_.value("editor/tab-width", value.tabWidth).toInt(&validWidth);
+    if (validWidth && width >= 1 && width <= 256) value.tabWidth = width;
+    value.autoBlank = enabled("auto-blank-after-paragraph");
+    value.autoListBlank = enabled("auto-blank-after-list-item");
+    return value;
+}
+
+void Preferences::show(QWidget *parent)
+{
+    if (dialog_ && dialog_->parentWidget() == parent && dialog_->isVisible()) {
+        dialog_->raise();
+        dialog_->activateWindow();
+        return;
+    }
+    if (dialog_) dialog_->close();
+    auto *dialog = new QDialog(parent);
+    dialog_ = dialog;
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setObjectName("preferencesDialog");
+    dialog->setWindowTitle("Pretty Writer™ Settings");
+    auto *outer = new QVBoxLayout(dialog);
+    auto *tabs = new QTabWidget(dialog);
+    auto *writing = new QWidget(tabs);
+    auto *form = new QFormLayout(writing);
+    tabs->addTab(writing, "&Writing");
+    tabs->addTab(synonymPage(tabs), "&Terms");
+    auto *generic = new QWidget(tabs);
+    auto *crumb = new QWidget(tabs);
+    tabs->addTab(generic, "&Generic mode");
+    tabs->addTab(crumb, "&Crumb mode");
+    auto *genericLayout = new QFormLayout(generic);
+    auto *crumbLayout = new QFormLayout(crumb);
+    auto percentField = [dialog](const QString& id, const QString& name, int value) {
+        auto *field = new QSpinBox(dialog);
+        field->setObjectName(id);
+        field->setAccessibleName(name);
+        field->setRange(0, WritingSpacing::maxPercent);
+        field->setSuffix("%");
+        field->setValue(value);
+        return field;
+    };
+    const auto spacing = writingSpacing();
+    auto *smart = new QCheckBox(QObject::tr("Smart lists"), generic);
+    auto *numberTitles = new QCheckBox(QObject::tr("Number titles in smart lists"), generic);
+    smart->setChecked(enabled("smart-lists"));
+    numberTitles->setChecked(enabled("number-headings"));
+    numberTitles->setEnabled(smart->isChecked());
+    QObject::connect(smart, &QCheckBox::toggled, numberTitles, &QWidget::setEnabled);
+    genericLayout->addRow(smart);
+    genericLayout->addRow(numberTitles);
+    auto *automatic = new QCheckBox(QObject::tr("Auto blank line after paragraph"), generic);
+    automatic->setObjectName("autoBlankAfterParagraph");
+    automatic->setChecked(spacing.autoBlank);
+    genericLayout->addRow(automatic);
+    auto *automaticLists = new QCheckBox(QObject::tr("Auto blank line after list item"), generic);
+    automaticLists->setObjectName("autoBlankAfterListItem");
+    automaticLists->setChecked(spacing.autoListBlank);
+    genericLayout->addRow(automaticLists);
+    const auto genericLabel = QObject::tr("Extra margin after paragraph (% of regular line height)");
+    auto *genericGap = percentField("genericGapPercent", genericLabel, spacing.genericGap);
+    genericLayout->addRow(genericLabel, genericGap);
+    genericLayout->addRow(new QLabel(QObject::tr("Blank line heights (% of regular text height)"), generic));
+    auto *before = new QCheckBox(QObject::tr("Insert a blank line before a title"), generic);
+    auto *after = new QCheckBox(QObject::tr("Insert a blank line after a title"), generic);
+    before->setChecked(spacing.titles.enabled[0]);
+    after->setChecked(spacing.titles.enabled[1]);
+    auto *beforeHeight = percentField("beforeTitlePercent", QObject::tr("Blank line height before a title"), spacing.titles.height[0]);
+    auto *afterHeight = percentField("afterTitlePercent", QObject::tr("Blank line height after a title"), spacing.titles.height[1]);
+    auto *blankHeight = percentField("blankLinePercent", QObject::tr("Blank line height"), spacing.blankHeight);
+    genericLayout->addRow(before, beforeHeight);
+    genericLayout->addRow(after, afterHeight);
+    genericLayout->addRow(QObject::tr("Blank line height"), blankHeight);
+    auto *restoreGeneric = new QPushButton(QObject::tr("Restore defaults"), generic);
+    restoreGeneric->setObjectName("restoreGenericSpacing");
+    genericLayout->addRow(restoreGeneric);
+    QObject::connect(restoreGeneric, &QPushButton::clicked, generic, [=] {
+        const WritingSpacing defaults;
+        smart->setChecked(true);
+        numberTitles->setChecked(true);
+        automatic->setChecked(defaults.autoBlank);
+        automaticLists->setChecked(defaults.autoListBlank);
+        genericGap->setValue(defaults.genericGap);
+        before->setChecked(defaults.titles.enabled[0]);
+        after->setChecked(defaults.titles.enabled[1]);
+        beforeHeight->setValue(defaults.titles.height[0]);
+        afterHeight->setValue(defaults.titles.height[1]);
+        blankHeight->setValue(defaults.blankHeight);
+    });
+    const auto crumbLabel = QObject::tr("Margin after paragraph (% of regular line height)");
+    auto *crumbGap = percentField("crumbGapPercent", crumbLabel, spacing.crumbGap);
+    crumbLayout->addRow(crumbLabel, crumbGap);
+    auto *restoreCrumb = new QPushButton(QObject::tr("Restore defaults"), crumb);
+    restoreCrumb->setObjectName("restoreCrumbSpacing");
+    crumbLayout->addRow(restoreCrumb);
+    QObject::connect(restoreCrumb, &QPushButton::clicked, crumb, [crumbGap] { crumbGap->setValue(WritingSpacing().crumbGap); });
+    auto applyModeSettings = [=] {
+        settings_.setValue("editor/smart-lists", smart->isChecked());
+        settings_.setValue("editor/number-headings", numberTitles->isChecked());
+        settings_.setValue("editor/auto-blank-after-paragraph", automatic->isChecked());
+        settings_.setValue("editor/auto-blank-after-list-item", automaticLists->isChecked());
+        settings_.setValue("editor/generic-gap-percent", genericGap->value());
+        settings_.setValue("editor/blank-before-title", before->isChecked());
+        settings_.setValue("editor/blank-after-title", after->isChecked());
+        settings_.setValue("editor/before-title-percent", beforeHeight->value());
+        settings_.setValue("editor/after-title-percent", afterHeight->value());
+        settings_.setValue("editor/blank-line-percent", blankHeight->value());
+        settings_.setValue("editor/crumb-gap-percent", crumbGap->value());
+        settings_.sync();
+        if (changed) changed();
+    };
+    outer->addWidget(tabs);
+    auto *family = new QFontComboBox(dialog);
+    family->setObjectName("settingsFontFamily");
+    family->setCurrentFont(manuscriptFont());
+    form->addRow("Font &family", family);
+    QObject::connect(family, &QFontComboBox::currentFontChanged, dialog, [this](const QFont &font) {
+        set("font-family", font.family());
+    });
+    auto spin = [&](const QString &caption, const QString &key, int value, int low, int high) {
+        auto *field = new QSpinBox(dialog);
+        if (key == "font-size") field->setObjectName("settingsFontSize");
+        field->setRange(low, high);
+        field->setValue(value);
+        form->addRow(caption, field);
+        QObject::connect(field, &QSpinBox::valueChanged, dialog, [this, key](int n) { set(key, n); });
+        return field;
+    };
+    spin("Font &size (points)", "font-size", manuscriptFont().pointSize(), 6, 96);
+    spin(QObject::tr("Tab width (columns)"), "tab-width", spacing.tabWidth, 1, 256)->setObjectName("tabWidthColumns");
+    auto* mono = new QFontComboBox(dialog);
+    mono->setFontFilters(QFontComboBox::MonospacedFonts);
+    mono->setCurrentFont(rawFont());
+    form->addRow("Pretty Text font", mono);
+    QObject::connect(mono, &QFontComboBox::currentFontChanged, dialog, [this](const QFont& font) {
+        set("raw-family", font.family());
+    });
+    spin("Pretty Text size (points)", "raw-size", rawFont().pointSize(), 6, 96);
+    auto *theme = new QComboBox(dialog);
+    theme->addItem("Follow desktop", "desktop");
+    theme->addItem("Light", "light");
+    theme->addItem("Dark", "dark");
+    theme->setCurrentIndex(qMax(0, theme->findData(settings_.value("editor/theme", "desktop"))));
+    form->addRow("&Appearance", theme);
+    QObject::connect(theme, &QComboBox::currentIndexChanged, dialog, [this, theme](int i) {
+        set("theme", theme->itemData(i));
+    });
+    auto *columns = new QHBoxLayout;
+    form->addRow(columns);
+    auto group = [&](const QString &title) {
+        auto *box = new QGroupBox(title, writing);
+        auto *layout = new QVBoxLayout(box);
+        layout->setAlignment(Qt::AlignTop);
+        columns->addWidget(box, 1);
+        return layout;
+    };
+    auto toggle = [&](QVBoxLayout *layout, const QString &caption, const QString &key) {
+        auto *check = new QCheckBox(caption, writing);
+        check->setChecked(enabled(key));
+        layout->addWidget(check);
+        QObject::connect(check, &QCheckBox::toggled, dialog, [this, key](bool on) { set(key, on); });
+        return check;
+    };
+    auto *editing = group(QObject::tr("Editing"));
+    toggle(editing, QObject::tr("Use smart &punctuation"), "smart-punctuation");
+    toggle(editing, QObject::tr("Check American English &spelling"), "spell-check");
+    toggle(editing, QObject::tr("&Copy deleted text to the clipboard"), "copy-deleted");
+    auto *saving = group(QObject::tr("Saving and startup"));
+    toggle(saving, QObject::tr("Make a &backup before editing"), "backup");
+    auto *live = toggle(saving, QObject::tr("Save &live while typing"), "live-save");
+    auto *intervalRow = new QWidget(writing);
+    auto *intervalLayout = new QHBoxLayout(intervalRow);
+    intervalLayout->setContentsMargins(live->style()->pixelMetric(QStyle::PM_IndicatorWidth) + 4, 0, 0, 0);
+    auto *intervalLabel = new QLabel(QObject::tr("Save &interval (seconds)"));
+    auto *interval = new QSpinBox;
+    interval->setRange(1, INT_MAX);
+    interval->setValue(saveDelay());
+    interval->setObjectName("liveSaveInterval");
+    intervalLabel->setBuddy(interval);
+    intervalLayout->addWidget(intervalLabel);
+    intervalLayout->addWidget(interval);
+    intervalLayout->addStretch();
+    saving->addWidget(intervalRow);
+    intervalRow->setEnabled(live->isChecked());
+    QObject::connect(live, &QCheckBox::toggled, intervalRow, &QWidget::setEnabled);
+    QObject::connect(interval, &QSpinBox::valueChanged, dialog, [this](int n) { set("save-delay", n); });
+    auto *intervalError = new QLabel(QObject::tr("Enter a whole number from 1 to 2,147,483,647 seconds."), writing);
+    intervalError->setWordWrap(true);
+    saving->addWidget(intervalError);
+    intervalError->hide();
+    toggle(saving, QObject::tr("&Restore open windows and tabs at startup"), "reopen-last");
+    auto *secondsField = interval->findChild<QLineEdit *>();
+    QObject::connect(secondsField, &QLineEdit::inputRejected, intervalError, &QWidget::show);
+    QObject::connect(secondsField, &QLineEdit::textEdited, intervalError, [secondsField, intervalError] {
+        intervalError->setVisible(!secondsField->hasAcceptableInput());
+    });
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close | QDialogButtonBox::Ok |
+                                         QDialogButtonBox::Apply | QDialogButtonBox::Cancel, dialog);
+    if (auto *window = dynamic_cast<MainWindow *>(parent)) {
+        auto *shortcuts = buttons->addButton(QObject::tr("Keyboard Shortcuts…"), QDialogButtonBox::ActionRole);
+        QObject::connect(shortcuts, &QPushButton::clicked, window, &MainWindow::showKeyboardShortcuts);
+    }
+    outer->addWidget(buttons);
+    auto switchButtons = [tabs, buttons, generic, crumb](int) {
+        const bool spacing = tabs->currentWidget() == generic || tabs->currentWidget() == crumb;
+        buttons->button(QDialogButtonBox::Close)->setVisible(!spacing);
+        for (auto action : {QDialogButtonBox::Ok, QDialogButtonBox::Apply, QDialogButtonBox::Cancel})
+            buttons->button(action)->setVisible(spacing);
+        buttons->button(spacing ? QDialogButtonBox::Ok : QDialogButtonBox::Close)->setDefault(true);
+    };
+    QObject::connect(tabs, &QTabWidget::currentChanged, dialog, switchButtons);
+    switchButtons(tabs->currentIndex());
+    QObject::connect(buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, dialog, applyModeSettings);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, dialog, [applyModeSettings, dialog] {
+        applyModeSettings();
+        dialog->accept();
+    });
+    QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);
+    dialog->show();
+}

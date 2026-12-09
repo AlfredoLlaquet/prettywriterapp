@@ -1,0 +1,230 @@
+━ Pretty Text v2 ━
+
+Pretty Text v2 is a file format for manuscripts. A manuscript is a UTF-8 text file, usually named with the ending .pretty.txt. It contains the writer’s words and the characters that give them structure. An ordinary text editor shows both. For example, in the sentence “Wait for ◂winter▸.” the two solid triangles mark the word winter as bold.
+
+A program that reads Pretty Text can present those same words with formatting. Pretty Writer™ is one such editor. In its Writing View, the reader sees winter in bold and the triangles disappear. The examples below show the actual characters stored in a manuscript. To try the next five lines, paste them into a new UTF-8 text file, save the file as Ferry.pretty.txt, and open the saved manuscript in an editor that reads Pretty Text v2.
+
+─ A miniature manuscript ─
+
+━ The Moon Ferry ━
+─ The ticket collector ─
+“Only ◂one▸ passage left,” said the collector. “The ◃piano▹ goes free.”
+─ ─ A receipt for the tide
+Read ◖the departure notes◗ (#tit2"A receipt for the tide").
+
+─ Physical lines, whitespace, and character positions ─
+
+A physical line is the text between two line endings, or between a line ending and the end of the manuscript. Write new manuscripts in UTF-8. A single line feed (LF, U+000A) is the customary line ending. Readers also accept a carriage return followed by a line feed (CRLF), or a carriage return alone (CR). At the beginning of a file, readers recognize the optional UTF-8 byte-order mark. The last line can end with or without a line ending. Preserve the number of line endings, including empty lines at the end of the manuscript.
+
+Each ordinary prose paragraph occupies one physical line. A text editor may wrap the paragraph across several lines on screen. Changing the width of the window leaves the saved paragraph intact. Outside tables, preserve every ordinary space at the beginning, in the middle, and at the end of a paragraph. Preserve a tab as a tab (U+0009). A tab advances to the next tab stop measured from the beginning of the physical line. With stops four columns apart, a tab after three single-column letters advances one column.
+
+Use the right unit when measuring text. A Unicode code point identifies a character. A byte is a unit of storage. The heavy horizontal bar (━) is one code point and takes three bytes in UTF-8. Table widths are measured in display columns. An accent can combine with the preceding letter without adding a column. A wide character can occupy two columns. For the boundaries of monospaced blocks, count code points, including the spaces and any language label.
+
+An editor chooses the screen font, margins, blank-line height, and tab stops. For example, Pretty Writer™ initially uses four-column tab stops. Its Writing View can show a caret, a suggested word, or a tilde below the last line. The manuscript gains text in those positions only when the writer adds it.
+
+─ Titles and emphasis ─
+
+A title starts in the first column of its own line. The main title has a heavy horizontal bar on each side. The five numbered title levels use light bars at the beginning, one for each level. Only Title 1 also has a closing light bar. Put one ordinary space (U+0020) between adjacent bars and between a bar and the title text.
+
+━ Main title ━
+─ Title 1 ─
+─ ─ Title 2
+─ ─ ─ Title 3
+─ ─ ─ ─ Title 4
+─ ─ ─ ─ ─ Title 5
+
+Use ━ (U+2501) for the main title and ─ (U+2500) for Titles 1 through 5. Spaces that are part of the wording come in addition to the required spaces beside the bars. An empty main title or Title 1 has two bars with two spaces between them. For an empty Title 2 through 5, use the level’s opening sequence. A number written in the title belongs to the wording. The em dash (—) and en dash (–) are ordinary punctuation.
+
+Surround italic text with hollow triangles and bold text with solid triangles. To apply both, put one pair inside the other. The opening and closing marks touch the words they enclose. Put surrounding spaces outside the pair. The same rules apply in paragraphs, titles, and table cells.
+
+◃italics▹
+◂bold▸
+◂◃bold and italics▹▸
+─ The ◂missing▸ ticket ─
+The words one ◂two▸ three have two ordinary separating spaces.
+
+The italic pair opens with ◃ (U+25C3) and closes with ▹ (U+25B9). The bold pair opens with ◂ (U+25C2) and closes with ▸ (U+25B8). Match each pair within the same physical prose line or the same paragraph of a table cell. The passage can wrap on screen. Where the width permits, keep an opening mark beside the first character and a closing mark beside the last. Pretty Writer™ uses a heavier weight for explicit bold in a title, or an underline if the title font cannot show a heavier weight.
+
+An inline-footnote uses double braces around the note, as in {{the collector’s note}}. The braces and the note remain visible. Quotation marks and guillemets can appear as ordinary punctuation.
+
+─ Literal reserved symbols ─
+
+Eleven characters have special meanings in Pretty Text. To write any of them as ordinary text, put one additional backslash immediately before the character, even in the middle of a word. The eleven are the horizontal strokes ─ (U+2500), ━ (U+2501), and ═ (U+2550), the triangles ◃ (U+25C3), ▹ (U+25B9), ◂ (U+25C2), and ▸ (U+25B8), the half-circles ◖ (U+25D6) and ◗ (U+25D7), and the circles ● (U+25CF) and ○ (U+25CB).
+
+When a reader encounters a backslash immediately before one of those characters, it displays the character literally and consumes that one backslash. Every other backslash represents itself. In the following examples, the left column shows what the writer wants readers to see. The right column, after the tab, shows exactly what to store in the manuscript.
+
+\a	\a
+\\	\\
+A━B	A\━B
+─ ─ ─ ─ ─	\─ \─ \─ \─ \─
+\◃word▹	\\◃word\▹
+
+In Pretty Writer™, typing a triangle in Writing View stores the protective backslash for you. Applying bold with a formatting command stores the pair of solid triangles as markup. Copy from Writing View to put the displayed words and any backslashes you typed on the clipboard. Copy from the Pretty Text view to get the exact manuscript source.
+
+When an emphasized passage ends in literal backslashes, place its closing triangle before those backslashes. For example, the source ◂path▸\ displays the word path in bold followed by a visible backslash. Putting the backslash before the closing triangle would make that triangle literal.
+
+─ Dividers ─
+
+A divider occupies one physical line. Write exactly 100 copies of the same unescaped horizontal stroke. The first stroke starts in the first column. The line ends at the hundredth stroke. The three complete divider lines below show the fine, thick, and double styles in that order.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Use a light bar (U+2500) for a fine divider, a heavy bar (U+2501) for a thick divider, or a double bar (U+2550) for a double divider. A formatted view can draw a divider across the available width. A double divider represents two parallel strokes in one paragraph. Spacing between strokes identifies a monospaced block boundary. Corners or junctions identify a table border.
+
+─ Monospaced text and code ─
+
+Use a monospaced block for material whose alignment matters, such as code or columns of text. Put the opening boundary on its own physical line, followed by the content and then a closing boundary on its own line. Each boundary has exactly 100 code points and ends in a visible stroke. In a plain opening, repeat an ordinary space followed by ━ fifty times. To close any block, repeat an ordinary space followed by ═ fifty times. The next example contains a blank line between the two kinds of fruit.
+
+ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━
+Name     Count
+Apples      12
+
+Pears        3
+ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═
+
+A block of code can name its language. Put the language name in square brackets immediately after the first heavy stroke. Count the brackets and every character of the name toward the 100-character boundary. If the bracketed label contains an even number of code points, begin the line with one space. If the label contains an odd number, put the first heavy stroke in column one. After the label, repeat a space and a heavy stroke until the line reaches exactly 100 code points. Use the ordinary closing boundary in both cases.
+
+ ━[JavaScript] ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━
+const total = prices.reduce((sum, price) => sum + price, 0);
+ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═
+
+In the JavaScript opening above, [JavaScript] takes 12 code points. The other 88 are 44 spaces and 44 heavy strokes. The bracketed label [C++] has five code points, so the opening below begins with a stroke.
+
+━[C++] ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━
+int count = 12;
+ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═
+
+The optional label stores the language name. An editor can use the name for syntax highlighting. Preserve the name even when an editor has no highlighting rules for that language. Pretty Writer™ uses KDE’s syntax definitions and its configured monospaced font. Selecting Text in its language chooser produces a block with no label.
+
+Inside a block, preserve each physical line, including blank lines, tabs, indentation, repeated spaces, and punctuation. Pretty Writer™ inserts one line break when the writer presses Enter in a block and suspends automatic lists, paragraph spacing, and smart punctuation there. The rule for literal reserved characters still applies. The middle line of the next example stores text that looks exactly like a closing boundary. A backslash before every double stroke keeps the line inside the block. The third line closes it.
+
+ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━ ━
+ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═ \═
+ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═
+
+In Pretty Writer™, Format → Monospaced Block → Create Monospaced Block… acts on the complete lines touched by the selection, or the line containing the caret. Change Block Language… keeps the content. Copy Block Contents puts the displayed text on the clipboard without the boundaries. Convert Block to Regular Text keeps the lines and removes the boundaries. Delete Block removes the entire block.
+
+─ Hyperlinks and manuscript addresses ─
+
+A named hyperlink stores the words the reader sees and the address those words open. Put ◖ (U+25D6) immediately before the words and ◗ (U+25D7) immediately after them. Add one ordinary space and put the address in parentheses. Keep parentheses that belong to the address inside the outer pair. The label can contain bold or italic text. A web address can also stand on its own.
+
+Read ◖The Crumbs◗ (https://www.thecrumbs.org).
+Visit ◖Mercury◗ (https://en.wikipedia.org/wiki/Mercury_(planet)).
+Read the ◖◃departure notes▹◗ (otherdocs/ADoc.pretty.txt#tit2"Notes"[2]).
+
+A formatted editor can apply a new address to selected words while preserving their emphasis. If the selection cuts across an existing link, text outside the selection keeps its original destination. Put a backslash at the start of a label inside the opening half-circle. Put literal backslashes at the end after the entire address. For example, the source ◖path◗ (manual)\ displays path followed by a backslash.
+
+A relative file address starts from the folder containing the manuscript that holds the link. Both pepe.html and ./pepe.html open the file named pepe.html in that folder. A link can point to another .pretty.txt manuscript. An address beginning with # refers to a passage in the current manuscript.
+
+To address a title, write #, the title type, and the complete visible wording in straight double quotation marks. The types are main, tit1, tit2, tit3, tit4, and tit5. Match the entire title at that level. Ignore capitalization and preserve distinctions in accents, spaces, and punctuation. When several titles match, the first is the default. Add a positive number in square brackets to choose a later match, counting from the start of the manuscript.
+
+#main"The Moon Ferry"
+#tit2"A receipt for the tide"
+otherdocs/ADoc.pretty.txt#tit2"Notes"[2]
+
+Quotation marks and parentheses can belong to the title itself. In ◖Read◗ (#tit1"A 12" board (draft"[2]), the target is the second Title 1 whose exact wording is A 12" board (draft. The inch mark after 12 and the opening parenthesis before draft both belong to the wording.
+
+To address a regular paragraph, write #p followed by its opening whole words in straight double quotation marks. Compare the words in order from the start of the paragraph. Ignore capitalization, emphasis marks, screen wrapping, and an automatic list number before the words. A positive occurrence number in square brackets chooses among matching paragraphs, just as it does for titles.
+
+#p"the clock"
+otherdocs/ADoc.pretty.txt#p"the clock in the empty station"[2]
+
+In Pretty Writer™, Copy Title Address copies the manuscript filename and the whole title. Copy Paragraph Address copies the filename and up to ten opening words. Both commands include the occurrence number when needed. Paste the copied address into another manuscript’s Hyperlink dialog and the editor supplies the path relative to that manuscript. Formatted exports retain the link. A plain-text export shows the visible words followed by the address in parentheses.
+
+─ Images ─
+
+An image reference stores the location of a picture. Begin with a filled circle ● (U+25CF) and a space. Write any options, then the picture’s file path or web address. End with a space and a hollow circle ○ (U+25CB). A filename may contain spaces. Resolve a relative path from the folder containing the manuscript. Keep the address even if the image is unavailable so the reader can locate the missing picture.
+
+● images/Barcelona harbor.jpg ○
+● (-) images/Barcelona harbor.jpg ○
+● (320x180,>,~) images/Barcelona harbor.jpg ○
+● (50%,|) images/Barcelona harbor.jpg ○
+
+Write options in the order size, position, text flow. Put the supplied options inside one pair of parentheses, separated by commas. Omit unused options and their commas. With all defaults, omit the parentheses altogether. The first and second examples above describe the same placement.
+
+For a fixed size, give the width and height in pixels with a lowercase x between them. For a proportional size, give a percentage of the available text width. A 50% image occupies half that width and keeps its proportions. With no size option, use the original size, shrinking proportionally if the image is too wide. Inside a table cell, measure the available width inside that cell.
+
+For position, < aligns the picture left, | centers it, and > aligns it right. The default is left. For text flow, - gives the picture its own displayed line and ~ lets text wrap beside it. The default is its own line. Beside a centered wrapped image, read the text to the left of the picture first, then to the right on the same line. Giving a picture its own line on screen leaves the surrounding manuscript paragraph intact.
+
+An image within a run of linked words can leave the words on either side linked to the same destination. A backslash immediately before ● makes the circle literal. Put an ordinary space between a literal backslash and the start of an image reference when the manuscript needs both. Pretty Writer™ inserts that space when necessary during rich-text import.
+
+─ Tables ─
+
+A table is a rectangular grid drawn with characters. The top border sets the width of each column. Corners and intersections identify the border style. A row can span several physical lines. Read all paragraphs in the first cell, then all paragraphs in the cell to its right. Continue across the row before starting the next row. A formatted editor may wrap cell text at a different width on screen. The following four examples show the border characters for each style.
+
+Fine
+┌──────┬──────┐
+│ Name │ Port │
+├──────┼──────┤
+│ Ada  │ Vigo │
+└──────┴──────┘
+
+Thick
+┏━━━━━━┳━━━━━━┓
+┃ Name ┃ Port ┃
+┣━━━━━━╋━━━━━━┫
+┃ Ada  ┃ Vigo ┃
+┗━━━━━━┻━━━━━━┛
+
+Mixed
+┏━━━━━━┯━━━━━━┓
+┃ Name │ Port ┃
+┠──────┼──────┨
+┃ Ada  │ Vigo ┃
+┗━━━━━━┷━━━━━━┛
+
+Double
+╔══════╦══════╗
+║ Name ║ Port ║
+╠══════╬══════╣
+║ Ada  ║ Vigo ║
+╚══════╩══════╝
+
+Count a table’s width in display columns. Include the two outer borders, each column separator, and one fixed column of padding on either side of every cell’s contents. For N columns, add the content widths and then add 3N + 1. Pretty Writer™ suggests a total width of 100 columns. Narrower and wider grids are valid. A wide character uses its full display width. The thick and mixed borders look identical around a single cell. Pretty Writer™ interprets that case as thick.
+
+Keep indentation at the beginning of a cell paragraph. A tab there advances to the next configured tab stop and becomes spaces. Between words in a cell, a tab or a run of ordinary spaces becomes one space. When words wrap, the first word on the next line starts just after the fixed left padding. A line break can stand for the space between two words even when the previous word exactly fills its line.
+
+A nonbreaking space (U+00A0) in the left padding starts a new paragraph in the same cell. Use it for every explicit paragraph after the first, including an empty paragraph. The nonbreaking space replaces the usual padding character without changing the table’s width. In the cell below, the space immediately before next is an actual U+00A0. The words first and next begin separate paragraphs.
+
+┌───────┐
+│ first │
+│ next  │
+└───────┘
+
+Two uses of figure space (U+2007) distinguish joins that would otherwise be ambiguous. A figure space in the left padding joins the text on that line directly to the fragment above it. A figure space in the preceding line’s right padding carries one separating ordinary space to the next fragment when the two would otherwise join directly. To preserve an authored trailing ordinary space, fill the remaining width and the right padding with nonbreaking spaces (U+00A0). These markers occupy existing padding positions. Empty display lines beside a taller neighboring cell fill out the grid and add no paragraphs to the shorter cell.
+
+Identify the whole table before reading its cells. A sequence that looks like a title inside a cell belongs to the cell text. Inside a monospaced block, table-shaped text belongs to the block. A formatted export may reproduce the grid as editable cells. A plain-text export can keep the grid at its original width, and a Markdown export can enclose it in a fenced block.
+
+─ Files and exchange ─
+
+The manuscript contains everything a reader needs to interpret its written formatting. An editor can store optional information in companion files. Pretty Writer™ keeps the manuscript and its four optional companions together in one folder. For a manuscript called Harbor.v2.pretty.txt, the shared base name is Harbor.v2, including the period.
+
+Harbor.v2.pretty.txt                UTF-8 Pretty Text manuscript
+Harbor.v2.pretty.characters.txt     Character names and aliases
+Harbor.v2.pretty.recurring.txt      Recurring terms and aliases
+Harbor.v2.pretty.bookmarks.json     Named bookmarks, categories, and passage locations
+Harbor.v2.pretty.dictionary.txt     Accepted spelling words
+
+In Pretty Writer™, Save As adds .pretty.txt once and copies existing companions under the new base name. Its settings.ini stores preferences shared across manuscripts. The .fmt, .conf, and .config files used by earlier manuscript tools are outside the v2 format.
+
+To examine a manuscript in Pretty Writer™, choose View → Pretty Text. The editor shows the source for the current manuscript, including unsaved edits, and initially protects it from typing. Edit Pretty Text enables direct changes. Done Editing returns to read-only display. Writing View uses the same source to present formatted text. Preserve authored line breaks, language labels, and reference addresses when exchanging native manuscripts.
+
+─ Importing Pretty Text v1 ─
+
+Crumb Writer 4.1.3 uses Pretty Text v1. A v1 manuscript and an ordinary text file can contain the same punctuation with different meanings. In Pretty Writer™, choose File → Import and select the Crumb Writer (*.txt) file type to request v1 conversion. The following rules describe what that importer carries into v2.
+
+In a Generic manuscript, the v1 main title “━ The ferry” becomes “━ The ferry ━”. A Title 1 using an em dash, “— The captain”, becomes “─ The captain ─”. For Titles 2 through 5, replace the spaced en dashes with the matching number of light horizontal bars. Keep the surrounding blank lines and paragraph breaks. In a Crumb manuscript, preserve the collection title and each crumb’s header, number, title, and body.
+
+Convert «red» to ◂red▸ for bold and ‹blue› to ◃blue▹ for italics. Keep nested emphasis and leave an unmatched guillemet visible. Preserve the punctuation and wording of an inline-footnote such as ‹{the pilot’s note}›. V2 also recognizes {{double braces}}. When emphasis changes inside a brace-delimited note, the importer preserves the wording and any emphasis common to the entire note and reports partial emphasis that it cannot carry over. Protect literal v2 symbols with a backslash. For example, v1 A━B becomes v2 A\━B.
+
+A v1 divider is a line of 25 two-em dashes (U+2E3A). Convert the whole line to a fine v2 divider of 100 light bars (U+2500). Read v1 tables using their original row boundaries, widths, and padding. Preserve each cell’s paragraphs, convert its emphasis, and wrap the result according to the v2 cell rules. The importer keeps a table as literal text if its boundaries cannot be determined.
+
+Pretty Writer™ looks beside the v1 manuscript for Characters, Recurring, bookmarks, and dictionary companions. When the writer saves the converted manuscript, the editor carries aliases, autocomplete exclusions, bookmark categories, and spelling words into the corresponding v2 files. Bookmarks continue to point to the same passages if a table changes height. The imported manuscript opens unsaved. Saving the converted copy leaves the original manuscript and companions intact.
+
+─ Publication ─
+
+Pretty Text v2 specification. Copyright © 2026 Alfredo Llaquet-Alsina.
+
+This specification and its examples are licensed under Creative Commons Attribution 4.0 International (CC BY 4.0). Attribute the specification to Alfredo Llaquet-Alsina. The canonical text is published at https://github.com/AlfredoLlaquet/prettytext. The license is available at https://creativecommons.org/licenses/by/4.0/. Pretty Writer™ includes this specification under Help → Pretty Text Format Specification.
