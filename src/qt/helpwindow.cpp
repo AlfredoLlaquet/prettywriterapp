@@ -116,19 +116,28 @@ void addHelp(QListWidget *list)
 {
     const auto readme = contents(":/help/README.md");
     const QRegularExpression heading("^#{1,6} (.+)$");
+    const QRegularExpression illustratedHeading(
+        R"html(^<a href="([^"]+)"><img align="right" [^>]*alt="([^"]+)"[^>]*></a> (.+)$)html");
     bool fenced = false;
     QString title, body;
-    for (const auto &line : readme.split(u'\n')) {
+    for (auto line : readme.split(u'\n')) {
         if (line.startsWith("~~~") || line.startsWith("\x60\x60\x60")) fenced = !fenced;
         if (!fenced) {
             const auto match = heading.match(line);
             if (match.hasMatch()) {
-                // Artwork before the first heading belongs to the opening topic.
-                if (!title.isEmpty()) {
-                    addTopic(list, title, body, true, true);
-                    body.clear();
-                }
+                if (!title.isEmpty()) addTopic(list, title, body, true, true);
+                body.clear();
                 title = match.captured(1);
+                const auto illustration = illustratedHeading.match(title);
+                if (illustration.hasMatch()) {
+                    // The linked PNG is the full-size artwork. Use the README's
+                    // image description as a selectable caption in the desktop font.
+                    title = illustration.captured(3);
+                    line = line.left(match.capturedStart(1)) + title;
+                    body = QStringLiteral("<table style=\"float:right; margin-bottom:6px\"><tr><td align=\"center\">"
+                        "<img src=\"%1\" width=\"150\" height=\"150\" alt=\"%2\"><br>%2</td></tr></table>\n")
+                        .arg(illustration.captured(1).toHtmlEscaped(), illustration.captured(2).toHtmlEscaped());
+                }
             }
         }
         body += line + u'\n';

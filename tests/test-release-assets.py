@@ -52,7 +52,9 @@ class ReleaseAssets(unittest.TestCase):
     def test_readme_navigation(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         attribution = "Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**."
-        self.assertIn(f"# Pretty Writer™\n\n{attribution}\n\n", readme)
+        main_title, introduction = readme.split("\n\n", 1)
+        self.assertTrue(main_title.startswith("# ") and main_title.endswith(" Pretty Writer™"))
+        self.assertTrue(introduction.startswith(attribution + "\n\n"))
         headings = re.findall(r"^## (.+)$", readme, re.MULTILINE)
         self.assertEqual(headings[-1], "Nerd Section")
         self.assertEqual(headings[-2], "About the Author")
@@ -60,11 +62,15 @@ class ReleaseAssets(unittest.TestCase):
                       "How Words Are Counted", "Working with several documents", "Find and replace",
                       "Characters, Recurring, and spelling", "Statistics and daily count", "Bookmarks and saves"):
             self.assertIn(topic, headings, "The inherited reader guide and its offline Help topic must stay available")
-        before_title = readme.split("# Pretty Writer™\n", 1)[0]
-        self.assertIn('<table align="right"', before_title)
-        self.assertIn('src="data/prettywriter-mascot.png"', before_title)
-        self.assertIn("Project mascot", before_title)
-        self.assertTrue((ROOT / "data/prettywriter-mascot.png").is_file())
+        artwork = ElementTree.fromstring(main_title.removeprefix("# ").removesuffix(" Pretty Writer™"))
+        self.assertEqual(artwork.get("href"), "data/prettywriter-mascot.png")
+        image = artwork.find("img")
+        self.assertEqual(image.get("align"), "right")
+        self.assertEqual(image.get("alt"), "Project mascot")
+        self.assertTrue((ROOT / artwork.get("href")).is_file())
+        badge = ElementTree.parse(ROOT / image.get("src"))
+        caption = badge.find("{http://www.w3.org/2000/svg}text")
+        self.assertEqual(caption.text, image.get("alt"))
 
         anchors = set()
         for heading in re.findall(r"^#{1,6} (.+)$", readme, re.MULTILINE):

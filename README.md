@@ -1,6 +1,4 @@
-<table align="right" style="float:right; margin-bottom:6px"><tr><td align="center"><img src="data/prettywriter-mascot.png" alt="The smiling Pretty Writer™ mascot" width="150" height="150"><br><sub style="vertical-align:baseline">Project mascot</sub></td></tr></table>
-
-# Pretty Writer™
+# <a href="data/prettywriter-mascot.png"><img align="right" src="data/prettywriter-mascot-caption.svg" width="158" height="174" alt="Project mascot" /></a> Pretty Writer™
 
 Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**.
 
