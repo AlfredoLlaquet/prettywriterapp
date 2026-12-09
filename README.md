@@ -20,13 +20,13 @@ Write a novel in Generic mode, or keep a collection of numbered pieces in Crumb 
 
 ## Install the FreeBSD development build
 
-The 0.6.2 development package runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and [download the FreeBSD package ZIP](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48314432814/artifacts/16292151575). Extract `prettywriter-0.6.2-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™. FreeBSD obtains the required libraries and dictionaries from your configured package repositories.
+The 0.7.0 development package runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and open the [FreeBSD builds for the development branch](https://github.com/AlfredoLlaquet/prettywriterapp/actions/workflows/check.yml?query=branch%3Adevelopment). Open the successful build for the project you want to test. Under **Artifacts**, download **freebsd15-installer**. Extract `prettywriter-0.7.0-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™.
 
 ~~~sh
-pkg install ./prettywriter-0.6.2-FreeBSD-15-amd64.pkg
+pkg install ./prettywriter-0.7.0-FreeBSD-15-amd64.pkg
 ~~~
 
-`pkg query %v prettywriter` and **Help → About Pretty Writer™** show version 0.6.2. Open **Pretty Writer™** from your desktop’s applications menu or run `prettywriter`. From a terminal, `prettywriter Harbor.pretty.txt` opens that manuscript. Pretty Writer™ can be installed alongside Crumb Writer and keeps its own settings.
+Open **Pretty Writer™** from your desktop’s applications menu or run `prettywriter`. From a terminal, `prettywriter Harbor.pretty.txt` opens that manuscript. **Help → About Pretty Writer™** shows the installed version.
 
 For an update, save your manuscripts, close Pretty Writer™, and run the install command for the new package. To uninstall, run `pkg delete prettywriter` as root. Your manuscripts and their companions stay in their folders. This development delivery contains one FreeBSD package. For OpenBSD, Linux, Windows, and macOS, see [source builds](#build-and-run-from-source).
 
@@ -564,7 +564,7 @@ In Crumb mode the daily counter tracks how many of today’s new crumbs remain. 
 
 ## Bookmarks and saves
 
-Live saving starts enabled at **300 seconds**. In **Settings → Writing**, enter **3600** for one hour or **7200** for two hours. The field accepts whole seconds from 1 through 2,147,483,647. The interval counts from the first unsaved edit, including while you continue typing. <kbd data-command="save">Ctrl+S</kbd> saves immediately. **Copy deleted text to the clipboard** starts off. Explicit Cut still copies.
+To save automatically as you write, turn on **Save live while typing** in **Settings → Writing**. Use **Save interval (seconds)** to choose how often to save. You can save immediately with **File → Save** or <kbd data-command="save">Ctrl+S</kbd>. Live saving starts enabled. The default interval is 300 seconds (five minutes).
 
 <kbd data-command="add-bookmark">Ctrl+Shift+B</kbd> bookmarks the current line. Choose a category and give the bookmark a name, or press <kbd data-command="bookmark-store">Enter</kbd> to use the next number in the last category. <kbd data-command="bookmarks">Alt+B</kbd> (Ctrl+Shift+F7 by default on macOS) opens your bookmarks as a searchable tree or list. Each one shows its line number and crumb title or the start of its paragraph. A category with one bookmark opens that bookmark directly. Insert a paragraph above a bookmarked line 200 and the bookmark moves to 201. Delete the bookmarked line and it points to the following line. At the end of the file it moves to the last remaining line, or line 1 in an empty document. Undo and Redo move bookmarks with the edit. To move one deliberately, place the manuscript caret at its new paragraph or crumb, open Bookmarks, select the bookmark, and choose **Move**. Its name and category stay the same. Hover over any button for an explanation.
 
@@ -572,15 +572,21 @@ For `Harbor.pretty.txt`, bookmarks live in `Harbor.pretty.bookmarks.json` beside
 
 **Compare with Startup Backup** opens a read-only view of the paragraphs that have changed since this file was opened. The backup appears on the left and your current text on the right. Use <kbd data-command="backup-next">F3</kbd> and <kbd data-command="backup-previous">Shift+F3</kbd> to move through changes, <kbd data-command="backup-reload">F5</kbd> to compare again after editing, or <kbd data-command="dialog-close">Escape</kbd> to close the comparison.
 
-By default, Pretty Writer™ makes a dated backup beside the document before you start editing and saves in the background while you write. When closing with unsaved changes, choose **Save and Close**, **Discard Unsaved Changes**, or **Keep Editing**. With session restoration enabled, **Save and Restore Tabs** also keeps untitled work for your next launch. **Save and Close** waits until your latest edit reaches disk. If saving fails, the window stays open.
+Pretty Writer™ makes a dated backup beside each named manuscript when you open it if **Make a backup before editing** is on. When you close a tab or window with unsaved changes, the **Unsaved Changes** dialog names the manuscripts and gives you three choices.
 
-If the saved file changes in another application, Pretty Writer™ pauses saving and shows the error. Use **Save As** with a different name to keep your edits alongside the external version. When a save fails, Pretty Writer™ also tries to save a private recovery draft. A recovered manuscript opens as untitled work. Use **Save As** to keep it under a name of your choice.
+- **Save and Close** saves your latest edits, then closes the manuscript. An untitled manuscript needs a filename when you close its tab. When you close a window with **Restore open windows and tabs at startup** turned on, the dialog lists the untitled manuscripts that will reopen as drafts. If you cancel the filename dialog or a save fails, your manuscript stays open.
+- **Discard and Close** keeps the last successful save of a named manuscript, including any edits already saved while you typed. An untitled draft you discard will not reopen. If you edit a manuscript after the dialog opens, Pretty Writer™ keeps the manuscript open so you can review the new edits.
+- **Keep Editing** returns you to your manuscript. Pressing **Escape** or closing the dialog has the same effect.
+
+If a named manuscript changes in another application, Pretty Writer™ preserves that application’s changes. A notice identifies the manuscript and tells you whether Pretty Writer™ saved a recovery draft. Choose **File → Save As** and enter a different filename to keep your own edits. After an unexpected exit, Pretty Writer™ reopens available recovery drafts. Choose **File → Save As** to give a recovered draft a name.
 
 ## About the Author
 
 Alfredo Llaquet-Alsina is a BSD enthusiast and a writer. His literary work is freely available at [www.TheCrumbs.org](https://www.thecrumbs.org/).
 
 ## Nerd Section
+
+A live save becomes due one configured interval after the first unsaved edit. The editor then looks for a 300-millisecond pause. After five more seconds of continuous input it saves between completed edits. Each open manuscript has its own queue. The worker writes the text and matching companion data it received for that revision. Only a successful write can mark that revision saved. See [DocumentStore](src/qt/documentstore.cpp) and the [regression checks](tests/regression/).
 
 Pretty Writer™ forked [Crumb Writer 4.1.3](https://github.com/AlfredoLlaquet/crumbwriter) at commit [2e1e85d](https://github.com/AlfredoLlaquet/crumbwriter/commit/2e1e85d82920cf66d398d7a0b4e84593e95b0a38). The reader guide, examples, and package instructions on this branch apply to Pretty Writer™. Development and test builds come from `development`. The [Pretty Text v2 reference](docs/Pretty-Text-Format.txt) documents the exact notation. The [maintenance guide](BETTER_AGENTS.md) records decisions, history, test procedures, and the source map.
 
@@ -715,10 +721,11 @@ The full release recipe assembles a native app on each architecture, collects th
 
 ### Verify a download
 
-The SHA-256 checksum of `prettywriter-0.6.2-FreeBSD-15-amd64.pkg` is `09ed3e7fbca941ad0d0014a5b043226bd145eae64320591818de1062c3bd6d84`. The [FreeBSD build](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48314432814) produced the package from [source commit `a840ebc`](https://github.com/AlfredoLlaquet/prettywriterapp/commit/a840ebcdadb0e10e47c39d1ba771fe40bc532df5). The package ZIP includes the same checksum in `SHA256SUMS`. Run the following command in the folder containing the extracted package. Its output should match the checksum printed here.
+Each development build includes `SHA256SUMS` in the same ZIP as its FreeBSD package. Run these commands in the folder containing the two extracted files. Compare the 64 hexadecimal digits printed by the first command with the digits beside the package name in the second.
 
 ~~~sh
-sha256 -q prettywriter-0.6.2-FreeBSD-15-amd64.pkg
+sha256 -q prettywriter-0.7.0-FreeBSD-15-amd64.pkg
+cat SHA256SUMS
 ~~~
 
 The native build records the source commit in the package manifest. To inspect the locally installed package, run `pkg info prettywriter`. To check the files it installed against the package database, run `pkg check -s prettywriter`. A future release has its own checksums. The release workflow includes preparation of GitHub artifact attestations, which can be verified for a published asset using `gh attestation verify FILE --repo AlfredoLlaquet/prettywriterapp`. [Release workflow](https://github.com/AlfredoLlaquet/prettywriterapp/blob/development/.github/workflows/release.yml) · [GitHub CLI verification](https://cli.github.com/manual/gh_attestation_verify)

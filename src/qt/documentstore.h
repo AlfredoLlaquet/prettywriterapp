@@ -12,7 +12,7 @@
 // document. The snapshot provider is invoked once when a write is dispatched.
 class DocumentStore final : public QObject {
 public:
-    explicit DocumentStore(QObject *parent = nullptr);
+    explicit DocumentStore(QObject *parent = nullptr, std::function<void()> beforeWrite = {});
     ~DocumentStore() override;
 
     bool open(const QString &path, bool backup, QString *text, QString *error, const QString& encoding = {});
@@ -47,11 +47,15 @@ public:
     void keepEditing();
     void saveAndClose(bool keepDraft = false);
     bool draftIsCurrent() const;
+    void cancelUnpublishedWrites();
     void discardAndClose();
 
     // A canceled Save As dialog calls keepEditing(). On Save As success,
     // onPathChanged runs before onReadyToClose; a sidecar failure may call
     // keepEditing() here to keep the document open.
+    // A nested event loop may deliver a timer before a compound edit returns.
+    std::function<bool()> editInProgress;
+    std::function<QString()> documentLabel;
     std::function<void()> onChanged;
     std::function<void(const QString &)> onError;
     std::function<void(const QString &oldPath, const QString &newPath)> onPathChanged;

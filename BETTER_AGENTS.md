@@ -2,7 +2,15 @@ In this file, the agents must maintain the change history, record the decisions 
 
 # Pretty Writer™
 
-Version 0.6.2. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+Version 0.7.0 in development, Project 1 of 6. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+
+## Resume Project 1 of 6 — interruption checkpoint
+
+**In progress.** Start from the latest `development` commit containing this note. The incoming version was `cab2a678efe4aa6193b4be2cc0628b9a389a2d8e`. Both agents’ product code, test code, workflow changes and reader instructions are in this tree. The first implementation covers the pause before live saving, a limit during continuous typing, matching recovery data, the three close choices, and protection for edits made after a discard prompt opened. A clean-install test runs the packaged executable through a separate Qt input driver. Keep the product at 0.7.0 and build only the FreeBSD 15 amd64 package.
+
+**Already observed.** The incoming full suite passed on Linux. An independent run reproduced the old close-button wording. The revised storage tests, window tests and README release checks passed locally during integration. The installed Linux driver passed the 18-step editing session, 16-step close session, 292-command inventory and bounded generated edits. Thirteen of 15 initial interchange cases passed. The two plain-text export expectations need review. The workflow references a visual witness script still being written. These results precede final integration. The latest full suite, all generated and file-format cases, and clean installed FreeBSD Plasma Wayland and X11 results still need confirmation. The native package and its SHA-256 have not yet been verified. GitHub returned 404 for `AlfredoLlaquet/prettywriterapp-tests`. The development push runs the large batch in the meantime.
+
+**Resume.** Inspect the two Actions runs for the latest development commit. Run `make check`; exercise `tests/regression/run.py` with the installed binary and independent driver, and `tests/regression/formats.py` with `test-formats-regression`. Check the first differing action and saved bytes. Complete the baseline visual witnesses, wrong-answer detection, and the full close, settings and recovery matrix. Confirm both clean-install jobs used the same package and record their run, package name and SHA-256 here. Project 2 starts after these checks pass. The original implementation specification remains the acceptance checklist.
 
 ## Current development guide
 
@@ -28,7 +36,7 @@ Read this document before changing the repository. When changing behavior, recor
 
 ### Decisions and implementation
 
-- **Branches and builds.** Version 0.6.2 is developed on `development`. The public `main` branch starts with an empty commit. An ordinary push to `development` builds the FreeBSD 15.1 amd64 package and tests installation. Publish other installers or promote `main` when Alfredo requests it.
+- **Branches and builds.** The six projects for version 0.7.0 run consecutively on `development`. Identify a project build by its source commit and Actions run. The public `main` branch starts with an empty commit. An ordinary push to `development` builds the FreeBSD 15.1 amd64 package and tests installation. Publish other installers or promote `main` when Alfredo requests it.
 - **Documents.** The writer works in Writing View. Pretty Text shows the serialized text with decoded line endings, including unsaved edits. Each visit opens read-only. Source editing requires a separate command. Reserved signs typed as text are escaped anywhere in prose. Main title and Title 1 have closing bars. The three emphasis combinations use the small triangle pairs. Keep source offsets and visible selections consistent at escaped characters, title bars, and opening/closing marks.
 - **Identity and settings.** Pretty Writer™ has its own executable, desktop ID, recovery directory and application preferences. GNU GPL-3.0-only covers the software. CC BY 4.0 covers the Pretty Text v2 specification and its examples. Use `data/RSC_prettywriter_symbol.png` as the original artwork for desktop and installer icons. The README and offline Help share `data/prettywriter-mascot.png`, which adds a ™ beside the hair. Both guides label the character “Project mascot” and wrap the title and opening text to the left of the image. A native manuscript is `name.pretty.txt`. `ManuscriptPath` derives the four optional siblings, retaining every period in the base name. They store names, recurring terms, bookmarks and dictionary words. All preferences, including font and spacing, live in the account's `settings.ini`. Save As, cleanup and crash recovery use the same path rules and safeguard external changes.
 - **Crumb Writer import.** Only an explicit choice of **Crumb Writer** in File → Import interprets a text file as 4.1.3 Pretty Text v1. Read the original manuscript and its four optional authored companions into a new unsaved session. Keep their source paths separate from the new save destination. Derive all output filenames from the selected base and check the entire set for collisions, including a companion left over from a different manuscript. Omit retired manuscript settings. The [reader instructions](README.md#import-a-crumb-writer-manuscript) give the filename mapping.
@@ -55,6 +63,15 @@ On FreeBSD, use base make or CMake with Qt 6, KF6 Syntax Highlighting, GLib, lib
 An ordinary push to `development` uses the FreeBSD 15 development path in [Build and test](.github/workflows/check.yml). Check that GitHub recorded the run for the intended commit and that the install job exercised the package from the build job. Other release platform recipes remain in the repository for an authorized release. The [build asset rules](packaging/release/assets.py), [FreeBSD installation check](packaging/unix/test-install.sh) and [release publication workflow](.github/workflows/release.yml) have distinct purposes. Workflow runs are recorded by repository. Crumb Writer’s old runs remain available in its own Actions history.
 
 ### Change history
+
+**Version 0.7.0 · Project 1 of 6 · Saving, closing, and regression testing.** The incoming revision was [0.6.2, cab2a67](https://github.com/AlfredoLlaquet/prettywriterapp/commit/cab2a678efe4aa6193b4be2cc0628b9a389a2d8e). Each tab takes its first save deadline from its earliest unsaved edit. After the deadline, allow 300 milliseconds of quiet, capped at five additional seconds of continuous typing. Even at that limit, wait for an indivisible edit or Undo to finish before capturing the text. An input method’s uncommitted letters belong to its display. Only committed text enters the manuscript. A manual save has priority. Writing the files does not move the selection, change the scroll position, or end a typing Undo group.
+
+Each manuscript owns its worker, revision numbers and private recovery draft. Edits made while the worker is busy start the next interval. An explicit save or the next eligible live save captures the newest revision. Publish that revision’s manuscript and companion changes together. Record recovery failures per draft revision and suppress repeated automatic warnings while the same problem persists. A failed write must retain the original path and backup even if the worker fails before it opens the destination.
+
+Use the same three buttons for closing tabs, windows, and the application. **Save and Close** is the default. List the names of untitled drafts that will reopen in the dialog body. Take the revision numbers for **Discard and Close** when the dialog opens. At the writer’s choice, cancel all unpublished writes in the group before deleting an individual draft. Recheck the revisions before closing. A newer edit keeps the document open. **Keep Editing**, Escape, and the dialog’s window-close button return to the editor. The README supplies the same instructions to offline Help.
+
+Run the inherited suite and the independent interface and file tests on every development push. Use the same FreeBSD package for the clean installation checks on X11 and Wayland. Keep the matching commit, package checksum, environment, exact actions, first unexpected result, and screenshots with the Actions run. Hand the tested commit to Project 2. Later projects add their assigned command cases and run this suite again. Project 1 leaves the published Pretty Text v2 reference intact.
+
 
 **December 9, 2026 · Version 0.6.2.** The README and offline Help show the same 150-pixel-wide, captioned mascot in the upper-right corner. The visible caption identifies the character as the project mascot beside the author credit. The new artwork adds the trademark symbol to the original transparent portrait. Keep the unmarked image for desktop icons, including the 16-pixel size. The README places the illustration inside its main heading so GitHub draws the heading’s underline behind the illustration. The captioned SVG uses a 450-pixel copy of the marked PNG for high-density screens. In offline Help, the viewer reads the title, the image link, and its description from that heading. It displays the full-size PNG at 150 pixels wide and uses the description as a selectable caption. The Help test checks that the title and credit sit beside the mascot. The appearance audit opens the guide from the Help menu and captures its opening page in each theme. The installed-package check opens the bundled image.
 
@@ -112,6 +129,17 @@ Each entry gives the file’s role. Paired headers and implementations share a r
 - [Navigation, search and writing tools](#navigation-search-and-writing-tools)
 - [Tests and desktop fixtures](#tests-and-desktop-fixtures)
 - [Vendored MyThes engine](#vendored-mythes-engine)
+
+### Project 1 saving and verification files
+
+| File | Purpose |
+| --- | --- |
+| [livesaveschedule.h](src/qt/livesaveschedule.h) | Calculate the next eligible save from the first and most recent edit using a monotonic clock. |
+| [documentstore.h](src/qt/documentstore.h), [documentstore.cpp](src/qt/documentstore.cpp) | Schedule snapshots and serialize publication, recovery and discard for one manuscript. The optional worker callback lets a test hold an actual save in progress. |
+| [manuscriptsession.cpp](src/qt/manuscriptsession.cpp), [manuscripttools.cpp](src/qt/manuscripttools.cpp), [bookmarkfile.cpp](src/qt/bookmarkfile.cpp) | Capture committed editor text and companion changes for the same revision, identify the manuscript in a failure notice, and acknowledge only published bookmark positions. |
+| [manuscripttabs.cpp](src/qt/manuscripttabs.cpp) | Show the close choices, verify the revision covered by a discard, and coordinate decisions for multiple tabs. |
+| [test-installed-x11.sh](packaging/unix/test-installed-x11.sh), [test-plasma-wayland.sh](packaging/unix/test-plasma-wayland.sh), [test-install.sh](packaging/unix/test-install.sh) | Install the native package on a clean FreeBSD machine and drive its actual executable from a desktop account. The Plasma job checks its window manager and desktop shell. |
+| [regression.yml](.github/workflows/regression.yml), [check.yml](.github/workflows/check.yml) | Run development regression checks independently of packaging. Build the FreeBSD package and test that exact download on clean installations. |
 
 ### Manuscript references and illustrations
 

@@ -127,6 +127,7 @@ public:
     std::function<void()> onTypedText;
     std::function<void(const QString&)> onPasteRefused;
     void finishTyping();
+    bool editInProgress() const { return editing_ || replaying_; }
     void prepareSearch();
     void clearEditorSelection();
     void startViSelection();

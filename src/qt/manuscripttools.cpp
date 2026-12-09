@@ -20,7 +20,8 @@
 
 void ManuscriptSession::companionChanged()
 {
-    if (!loading_ && !syncingCompanions_ && (pendingLegacy_ || !suggestedImportPath_.isEmpty())) store_->markEdited();
+    if (!loading_ && !syncingCompanions_ &&
+        (pendingLegacy_ || !suggestedImportPath_.isEmpty() || companionsPending())) store_->markEdited();
     changed();
 }
 
@@ -91,7 +92,6 @@ bool ManuscriptSession::updateCompanions(CompanionAction action, const QString &
         bool ok = true;
         switch (action) {
         case CompanionAction::Open:   ok = companion->openManuscript(manuscript, &error); break;
-        case CompanionAction::Draft:
         case CompanionAction::SaveAs: ok = companion->saveAs(manuscript, &error); break;
         case CompanionAction::Flush:
             if (companion->hasPending()) ok = companion->flush(&error);

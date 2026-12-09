@@ -1,0 +1,44 @@
+#!/bin/sh
+# Run as the desktop account in an empty working directory on the installation VM.
+set -eu
+test "$(id -u)" != 0
+export HOME="$PWD" XDG_CONFIG_HOME="$PWD/config" XDG_DATA_HOME="$PWD/data"
+export XDG_RUNTIME_DIR="$PWD/runtime" XDG_CACHE_HOME="$PWD/cache"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR" "$XDG_CACHE_HOME"
+chmod 700 "$XDG_RUNTIME_DIR"
+unset WAYLAND_DISPLAY DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS
+export QT_QPA_PLATFORM=xcb XDG_SESSION_TYPE=x11 QT_QUICK_BACKEND=software
+dbus-run-session -- sh -eu <<'DESKTOP'
+server= manager= shell_pid=
+cleanup() {
+    for pid in "$shell_pid" "$manager" "$server"; do
+        [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
+    done
+}
+trap cleanup EXIT
+Xvfb -screen 0 1280x800x24 -nolisten tcp -displayfd 1 > display &
+server=$!
+for attempt in $(jot 60); do
+    kill -0 "$server"
+    [ ! -s display ] || break
+    sleep 1
+done
+read -r number < display
+export DISPLAY=":$number"
+if [ "$PRETTYWRITER_WAYLAND_DESKTOP" = plasma ]; then
+    export XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6
+    dbus-update-activation-environment DISPLAY XDG_CURRENT_DESKTOP KDE_SESSION_VERSION QT_QPA_PLATFORM
+    KWIN_COMPOSE=N kwin_x11 --replace > kwin.log 2>&1 &
+    manager=$!
+    gdbus wait --session --timeout 60 org.kde.KWin
+    gdbus wait --session --activate=org.kde.ActivityManager --timeout 60 org.kde.ActivityManager
+    plasmashell --no-respawn > plasmashell.log 2>&1 &
+    shell_pid=$!
+    gdbus wait --session --timeout 90 org.kde.plasmashell
+    gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
+        --method org.freedesktop.DBus.Properties.Get org.kde.PlasmaShell shell | grep -F org.kde.plasma.desktop
+fi
+/usr/local/bin/prettywriter --smoke-test
+python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/x11"
+if [ -n "$manager" ]; then kill -0 "$manager" "$shell_pid"; fi
+DESKTOP

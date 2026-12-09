@@ -116,6 +116,7 @@ private:
     void requestClose(const QList<ManuscriptSession *> &sessions, bool wholeWindow);
     void showCloseDialog();
     void refreshCloseDialog();
+    bool discardStillConfirmed();
     void continueClose();
     void closeReady(ManuscriptSession *session);
     void cancelClose();

@@ -301,7 +301,7 @@ void testRecoveredTabCompanions(const QTemporaryDir &tmp)
     CHECK(window.openDocumentInTab(discarded, true));
     CHECK(read(ManuscriptPath::companion(promoted, ".characters")) == settings);
     window.closeCurrentTab();
-    pressChoice(window, "Discard Unsaved Changes");
+    pressChoice(window, "Discard and Close");
     CHECK(until([&] { return window.tabCount() == 1; }));
     CHECK(!QFileInfo::exists(discarded) && !QFileInfo::exists(ManuscriptPath::companion(discarded, ".characters")));
     CHECK(window.close());
@@ -375,7 +375,7 @@ void testModePanelAndCounts(const QTemporaryDir &tmp)
         key(Qt::Key_Tab, Qt::ControlModifier | Qt::ShiftModifier);
         CHECK(until([&] { return window.editor() == crumb && characters->isVisible() && characters->height() == chosen; }));
     }
-    if (!window.close()) pressChoice(window, "Discard Unsaved Changes");
+    if (!window.close()) pressChoice(window, "Discard and Close");
     CHECK(until([&] { return !window.isVisible(); }));
 }
 
@@ -625,7 +625,7 @@ void testDuplicateHistory(const QTemporaryDir &tmp)
     key(Qt::Key_Y, Qt::ControlModifier);
     CHECK(!ed->manuscriptText().contains("Alpha"));
     CHECK(!window.close());
-    pressChoice(window, "Discard Unsaved Changes");
+    pressChoice(window, "Discard and Close");
     CHECK(until([&] { return !window.isVisible(); }));
     CHECK(read(path) == bytes);
 }
@@ -743,7 +743,7 @@ void testMentionCommands(const QTemporaryDir &tmp)
     key(Qt::Key_Z, Qt::ControlModifier);
     CHECK(editor->textCursor().selectedText() == "lunar auditor");
     CHECK(editor->textCursor().anchor() == oldAnchor && editor->textCursor().position() == oldPosition);
-    if (!window.close()) pressChoice(window, "Discard Unsaved Changes");
+    if (!window.close()) pressChoice(window, "Discard and Close");
 }
 
 void testGenreSpelling(const QTemporaryDir &tmp)

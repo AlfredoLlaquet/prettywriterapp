@@ -1,5 +1,7 @@
 #include "storage.h"
 #include "qt/documentstore.h"
+#include "qt/livesaveschedule.h"
+#include <QSemaphore>
 #include "qt/manuscriptpath.h"
 
 #include <QCoreApplication>
@@ -437,6 +439,72 @@ void paragraphSnapshotDuringSave(const QString& path)
     CHECK(contents(path) == f.text.toUtf8() && !f.store.isDirty());
 }
 
+void oneSecondTargetUsesQuietTimeAndRemainsBounded()
+{
+    LiveSaveSchedule schedule;
+    CHECK(schedule.delayUntilSave(0, 1000) == -1);
+    schedule.edited(10);
+    CHECK(schedule.delayUntilSave(100, 1000) == 910);
+    schedule.edited(920);
+    CHECK(schedule.delayUntilSave(1010, 1000) == 210);
+    CHECK(schedule.delayUntilSave(1219, 1000) == 1);
+    CHECK(schedule.delayUntilSave(1220, 1000) == 0);
+    for (qint64 now = 1100; now <= 5900; now += 100) schedule.edited(now);
+    CHECK(schedule.delayUntilSave(6000, 1000) == 10);
+    schedule.edited(6009);
+    CHECK(schedule.delayUntilSave(6010, 1000) == 0);
+    schedule.reset();
+    CHECK(schedule.delayUntilSave(6010, 1000) == -1);
+    schedule.edited(9010);
+    CHECK(schedule.delayUntilSave(9010, 1000) == 1000);
+}
+void blockedWriterAndSecondManuscript(const QTemporaryDir &tmp)
+{
+    const QString first = tmp.filePath(QStringLiteral("Cèlia.pretty.txt"));
+    const QString second = tmp.filePath("Second.pretty.txt");
+    writeFile(first, "Original");
+    QSemaphore entered, resume;
+    DocumentStore blocked(nullptr, [&] { entered.release(); resume.acquire(); });
+    QString text, error;
+    QStringList publications, errors;
+    CHECK(blocked.open(first, false, &text, &error));
+    blocked.setSnapshotProvider([&] { return text; });
+    blocked.captureMetadata = [&] { return text.toUtf8(); };
+    blocked.onPublished = [&](const QString &path, const QByteArray &snapshot) {
+        CHECK(path == first);
+        publications << QString::fromUtf8(snapshot);
+    };
+    blocked.onError = [&](const QString &message) { errors << message; };
+    blocked.configureLiveSave(true, 1);
+    text = "First complete revision";
+    blocked.markEdited();
+    WAIT_FOR(blocked, error, entered.available() > 0);
+    entered.acquire();
+    for (int i = 0; i < 20; ++i) {
+        text += QChar(u'a' + i);
+        blocked.markEdited();
+    }
+    const QString latest = text;
+    CHECK(publications.isEmpty() && contents(first) == "Original" && blocked.isDirty());
+    Fixture other(second, "Other");
+    other.edit(QStringLiteral("Second manuscript — independent.\n\n"));
+    other.store.save();
+    WAIT_FOR(other.store, other.error, !other.store.isDirty());
+    CHECK(contents(second) == other.text.toUtf8());
+    CHECK(other.published.size() == 1 && other.published.first().second == other.text.toUtf8());
+    blocked.save();
+    resume.release();
+    WAIT_FOR(blocked, error, entered.available() > 0);
+    entered.acquire();
+    CHECK(publications == QStringList{"First complete revision"} && blocked.isDirty());
+    CHECK(contents(first) == "First complete revision");
+    resume.release();
+    WAIT_FOR(blocked, error, !blocked.isSaving() && !blocked.isDirty());
+    CHECK(publications.size() == 2 && publications.last() == latest && contents(first) == latest.toUtf8());
+    CHECK(errors.isEmpty());
+    DocumentStore reopened;
+    CHECK(reopened.open(first, false, &text, &error) && text == latest);
+}
 void rejectUnrepresentableSnapshot(const QString &path)
 {
     Fixture f(path, "legible");
@@ -456,6 +524,8 @@ int main(int argc, char **argv)
     CHECK(work.isValid());
     qputenv("XDG_DATA_HOME", QFile::encodeName(work.filePath("private-data")));
     QCoreApplication application(argc, argv);
+    oneSecondTargetUsesQuietTimeAndRemainsBounded();
+    blockedWriterAndSecondManuscript(work);
     datedBackupAndLatestClose(work.filePath(QStringLiteral("Títol 日本 🐦.txt")));
     oldSnapshotCannotMarkNewEditSaved(work.filePath("revisions.txt"));
     closeWithNewerQueuedEdit(work.filePath("discard-queued.txt"));

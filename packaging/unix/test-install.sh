@@ -114,6 +114,13 @@ verify_docs
 prettywriter --smoke-test
 if [ -n "${PRETTYWRITER_WAYLAND_USER:-}" ]; then
     chmod 711 "$work"
+    if [ -n "${PRETTYWRITER_REGRESSION_EVIDENCE:-}" ]; then
+        mkdir -p "$PRETTYWRITER_REGRESSION_EVIDENCE" "$work/x11"
+        cp "$scripts/test-installed-x11.sh" "$work/x11/"
+        chown "$PRETTYWRITER_WAYLAND_USER" "$PRETTYWRITER_REGRESSION_EVIDENCE"
+        chown -R "$PRETTYWRITER_WAYLAND_USER" "$work/x11"
+        (cd "$work/x11" && su -m "$PRETTYWRITER_WAYLAND_USER" -c 'sh ./test-installed-x11.sh')
+    fi
     mkdir "$work/wayland"
     cp "$name" "$stem".*.txt "$stem".bookmarks.json "$scripts/test-plasma-wayland.sh" "$work/wayland/"
     chown -R "$PRETTYWRITER_WAYLAND_USER" "$work/wayland"

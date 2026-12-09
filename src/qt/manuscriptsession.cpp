@@ -113,7 +113,8 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
     options_ = new ManuscriptOptions(editor_, store_, this);
     TextCompanion::preparePublication = [](const QString& path, QString*) {
         auto* tab = MainWindow::findOpen(path);
-        if (tab && ManuscriptPath::same(path, tab->path()) && tab->pendingLegacy_)
+        if (tab && (tab->path().isEmpty() ||
+                    (tab->pendingLegacy_ && ManuscriptPath::same(path, tab->path()))))
             return TextCompanion::Publication::Deferred;
         return TextCompanion::Publication::Ready;
     };
@@ -135,6 +136,7 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
         setStatusMessage(prompt.isEmpty() ? store_->status() : host_->shortcuts_
             ? host_->shortcuts_->adjustText(prompt, ShortcutContext::Movement) : prompt);
     };
+    store_->editInProgress = [this] { return editor_->editInProgress(); };
     store_->setParagraphSnapshotProvider([this] { return editor_->model().snapshotParagraphs(); });
     store_->captureMetadata = [this] {
         bookmarks_->captureForSave();
@@ -149,7 +151,6 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
                 prefs_.settings().setValue(importDraftKey(path), suggestedImportPath_);
                 prefs_.settings().sync();
             }
-            if (store_->path().isEmpty()) updateCompanions(CompanionAction::Draft, path);
         }
         if (path == store_->path()) {
             const bool converted = pendingLegacy_;
@@ -183,6 +184,7 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
     words_->onNotice = [this](const QString &message) { showNavigationStatus(message); };
     connectWritingTools();
     editor_->model().onDailyCountError = [this](const QString &error) { showNotice(error); };
+    store_->documentLabel = [this] { return label(); };
     store_->onChanged = [this] { changed(); if (host_->workspaceChanged) host_->workspaceChanged(false); };
     store_->onError = [this](const QString &error) {
         pendingSavePath_.clear();
@@ -240,6 +242,8 @@ ManuscriptSession::~ManuscriptSession()
 {
     editor_->onViPrompt = {};
     editor_->model().onDailyCountError = {};
+    store_->documentLabel = {};
+    store_->editInProgress = {};
     store_->onChanged = {};
     store_->onError = {};
     store_->onSaveAsNeeded = {};

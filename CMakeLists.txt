@@ -114,6 +114,14 @@ if(BUILD_TESTING)
         add_test(NAME ${suite} COMMAND test-${suite})
     endforeach()
     set_tests_properties(prettytext PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_executable(test-formats-regression tests/qt/test-formats-regression.cpp)
+    target_link_libraries(test-formats-regression PRIVATE crumbgui)
+    if(UNIX AND NOT APPLE)
+        find_package(Python3 REQUIRED COMPONENTS Interpreter)
+        add_test(NAME independent-document-formats COMMAND "${Python3_EXECUTABLE}"
+                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/regression/formats.py"
+                 "$<TARGET_FILE:test-formats-regression>" "${CMAKE_CURRENT_BINARY_DIR}/format-evidence")
+    endif()
     # Run on a native desktop so the images show the controls people use.
     add_executable(test-gui-audit tests/qt/test-gui-audit.cpp tests/qt/gui-audit-windows.cpp)
     target_link_libraries(test-gui-audit PRIVATE crumbgui)

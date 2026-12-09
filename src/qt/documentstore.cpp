@@ -3,6 +3,7 @@
 #include "storage.h"
 #include "draft.h"
 #include "documentstore.h"
+#include "livesaveschedule.h"
 #include "manuscriptpath.h"
 #include "genericparagraph.h"
 #include "manuscriptspacing.h"
@@ -16,7 +17,7 @@
 #include <QMetaObject>
 #include <QThreadPool>
 #include <QTimer>
-#include <QDeadlineTimer>
+#include <QElapsedTimer>
 #include <climits>
 
 #include <algorithm>
@@ -105,7 +106,7 @@ public:
                       bool named, QString *error)
     {
         GError *failure = nullptr;
-        if (!format || (!named && !format->imported)) {
+        if (!format || format->companions.isEmpty()) {
             if (cw_draft_write(&draft, text.constData(), &failure)) return true;
             *error = takeError(failure);
             return false;
@@ -149,8 +150,30 @@ public:
 
 
     Result perform(const Request &request, const QString &snapshot, int provisionalMarker,
-                   bool literalGuillemets, bool needRecovery,
-                   CwWriteGate *gate)
+                   bool literalGuillemets, bool needRecovery, CwWriteGate *gate)
+    {
+        Result result;
+        if (request.operation != Operation::Discard &&
+            (snapshot.contains(QChar::Null) || !snapshot.isValidUtf16())) {
+            result.error = QObject::tr("The manuscript contains a NUL or an invalid Unicode character.");
+        } else {
+            const QByteArray utf8 = manuscriptBytes(snapshot, provisionalMarker, literalGuillemets);
+            result = write(request, utf8, gate);
+            if (!result.ok && !result.canceled && needRecovery &&
+                (request.operation == Operation::Save || request.operation == Operation::SaveAs)) {
+                QString failure;
+                result.recovered = saveRecovery(utf8, request.format, file != nullptr, &failure);
+                result.error += result.recovered ? QObject::tr(" Your edits are in the recovery draft %1.").arg(localPath(draft))
+                    : QObject::tr(" The recovery draft could not be saved. %1").arg(failure);
+            }
+        }
+        result.path = localPath(cw_file_path(file));
+        result.backup = localPath(cw_file_backup_path(file));
+        result.draft = localPath(draft);
+        return result;
+    }
+
+    Result write(const Request &request, const QByteArray &utf8, CwWriteGate *gate)
     {
         Result result;
         GError *error = nullptr;
@@ -161,20 +184,12 @@ public:
             } else {
                 result.error = QStringLiteral("Could not remove the recovery draft %1.").arg(localPath(draft));
             }
-        } else if (snapshot.contains(QChar::Null) || !snapshot.isValidUtf16()) {
-            result.error = QStringLiteral("The manuscript contains a NUL or an invalid Unicode character.");
         } else {
-            const QByteArray utf8 = manuscriptBytes(snapshot, provisionalMarker, literalGuillemets);
             const QString source = localPath(cw_file_path(file));
             const bool copying = request.operation == Operation::SaveAs
                 && !ManuscriptPath::same(source, request.destination);
             const QString target = copying ? request.destination : source;
             const bool named = request.operation != Operation::Draft && !target.isEmpty() && request.format.has_value();
-            // An error before the C writer runs must leave the session attached
-            // to its source, including its original startup backup and draft.
-            result.path = source;
-            result.backup = localPath(cw_file_backup_path(file));
-            result.draft = localPath(draft);
             std::unique_ptr<QLockFile> lock;
             bool transaction = false;
             if (named) {
@@ -191,12 +206,13 @@ public:
                     }
                 }
                 if (!FormatCompanion::finish(target, &result.error)) return result;
-                transaction = copying || request.format->legacy;
-                if (transaction) {
-                    if (!FormatCompanion::canCarry(source, request.format->companions, copying, &result.error)
-                        || !FormatCompanion::stage(target, utf8,
-                            request.format->companions, copying, &result.error, request.requireUnused)) return result;
-                }
+                transaction = copying || request.format->legacy ||
+                    std::any_of(request.format->companions.cbegin(), request.format->companions.cend(),
+                        [](const FormatCompanion::Sidecar &entry) { return entry.opened != entry.value; });
+                if ((copying || request.format->legacy) &&
+                    !FormatCompanion::canCarry(source, request.format->companions, copying, &result.error)) return result;
+                if (transaction && !FormatCompanion::stage(target, utf8, request.format->companions,
+                                                          copying, &result.error, request.requireUnused)) return result;
             }
             // Adopt a Save As destination only after all of its files are recoverable.
             std::unique_ptr<CwFile, decltype(&cw_file_free)> copy(nullptr, cw_file_free);
@@ -238,19 +254,8 @@ public:
             } else if (error) {
                 result.canceled = g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED);
                 result.error = takeError(error);
-                if (!result.canceled && needRecovery && request.operation != Operation::Draft) {
-                    QString recoveryError;
-                    result.recovered = saveRecovery(utf8, request.format, !source.isEmpty(), &recoveryError);
-                    if (result.recovered) {
-                        result.error += QStringLiteral(" A private recovery draft is saved.");
-                    } else
-                        result.error += QStringLiteral(" Recovery draft: ") + recoveryError;
-                }
             }
         }
-        result.path = localPath(cw_file_path(file));
-        result.backup = localPath(cw_file_backup_path(file));
-        result.draft = localPath(draft);
         return result;
     }
 };
@@ -259,17 +264,24 @@ public:
 
 class DocumentStore::State {
 public:
-    explicit State(DocumentStore *owner) : owner(owner)
+    State(DocumentStore *owner, std::function<void()> beforeWrite)
+        : owner(owner), beforeWrite(std::move(beforeWrite))
     {
         workers.setMaxThreadCount(1);
+        elapsed.start();
         timer.setSingleShot(true);
+        timer.setTimerType(Qt::PreciseTimer);
         QObject::connect(&timer, &QTimer::timeout, owner, [this] {
-            if (!nextSave.hasExpired()) {
-                timer.start(int(qMin<qint64>(INT_MAX, nextSave.remainingTime())));
+            if (!eligible()) return;
+            if (timing.delayUntilSave(elapsed.elapsed(), qint64(interval) * 1000) != 0) {
+                schedule();
                 return;
             }
-            autoDue = true;
-            pump();
+            if (this->owner->editInProgress && this->owner->editInProgress()) {
+                timer.start(50);
+                return;
+            }
+            dispatch({name.isEmpty() || manuscriptFailed ? Operation::Draft : Operation::Save, {}, false, true});
         });
     }
 
@@ -281,8 +293,10 @@ public:
     }
 
     DocumentStore *owner;
+    const std::function<void()> beforeWrite;
     QTimer timer;
-    QDeadlineTimer nextSave;
+    QElapsedTimer elapsed;
+    LiveSaveSchedule timing;
     QThreadPool workers;
     DiskDocument disk;
     std::shared_ptr<CwWriteGate> gate;
@@ -296,7 +310,8 @@ public:
     int interval = 300;
     bool live = true;
     bool manuscriptFailed = false;
-    bool autoDue = false;
+    std::optional<quint64> failedDraftRevision;
+    bool draftFailureReported = false;
     bool awaitingName = false;
     bool activeAutomatic = false;
     Closing closing = Closing::No;
@@ -323,7 +338,9 @@ public:
     void reset(bool recovery)
     {
         timer.stop();
-        autoDue = false;
+        timing.reset();
+        failedDraftRevision.reset();
+        draftFailureReported = false;
         closing = Closing::No;
         awaitingName = false;
         manuscriptFailed = false;
@@ -337,14 +354,23 @@ public:
         notify();
     }
 
+    bool eligible() const
+    {
+        if (!live || closing != Closing::No || busy() || !dirty()) return false;
+        if (!name.isEmpty() && !manuscriptFailed) return true;
+        return draftRevision != revision && failedDraftRevision != revision;
+    }
+
     void schedule()
     {
-        if (!live || closing != Closing::No || !dirty() || timer.isActive() || autoDue)
-            return;
-        if ((!name.isEmpty() && !manuscriptFailed) || draftRevision != revision) {
-            nextSave = QDeadlineTimer(qint64(interval) * 1000);
-            timer.start(int(qMin<qint64>(INT_MAX, nextSave.remainingTime())));
+        if (!eligible() || timer.isActive()) return;
+        const auto now = elapsed.elapsed();
+        auto delay = timing.delayUntilSave(now, qint64(interval) * 1000);
+        if (delay < 0) {
+            timing.edited(now);
+            delay = qint64(interval) * 1000;
         }
+        timer.start(int(qMin<qint64>(INT_MAX, delay)));
     }
 
     void needName()
@@ -375,6 +401,8 @@ public:
                 owner->onError(message);
             return;
         }
+        timer.stop();
+        timing.reset();
         const quint64 captured = revision;
         // The parsed model already owns the exact UTF-16 for each paragraph.
         // Capture their shared strings and the matching metadata on the GUI
@@ -396,6 +424,7 @@ public:
                                                          QStringLiteral("Saving");
         workers.start([this, request, snapshot, pendingMarker, literalQuotes, captured, metadata, writingGate, needRecovery] {
             const auto text = snapshot.size() == 1 ? snapshot.first() : snapshot.join(u'\n');
+            if (beforeWrite) beforeWrite();
             Result result = disk.perform(request, text, pendingMarker, literalQuotes, needRecovery, writingGate.get());
             QMetaObject::invokeMethod(owner, [this, request, captured, metadata, result = std::move(result)] {
                 completed(request, captured, result, metadata);
@@ -422,8 +451,6 @@ public:
                 needName();
                 schedule();
             } else {
-                timer.stop();
-                autoDue = false;
                 dispatch(next);
             }
             return;
@@ -442,20 +469,14 @@ public:
                 finishClose();
             return;
         }
-        if (autoDue) {
-            autoDue = false;
-            if (live && dirty()) {
-                if (!name.isEmpty() && !manuscriptFailed)
-                    dispatch({Operation::Save, {}, false, true});
-                else if (draftRevision != revision)
-                    dispatch({Operation::Draft, {}, false, true});
-            }
-        }
+        schedule();
     }
 
     void completed(const Request &request, quint64 captured, const Result &result, const QByteArray &metadata)
     {
         gate.reset();
+        activeAutomatic = false;
+        bool reportFailure = !result.ok && !result.canceled;
         const QString oldName = name;
         name = result.path;
         backup = result.backup;
@@ -465,10 +486,14 @@ public:
             return;
         }
         if (result.ok && request.operation == Operation::Draft) {
+            failedDraftRevision.reset();
+            draftFailureReported = false;
             draftRevision = captured;
             message = name.isEmpty() ? QStringLiteral("Draft saved") :
                                        QStringLiteral("Recovery draft saved · manuscript save paused");
         } else if (result.ok) {
+            failedDraftRevision.reset();
+            draftFailureReported = false;
             savedRevision = captured;
             draftRevision = 0;
             manuscriptFailed = false;
@@ -478,8 +503,15 @@ public:
         } else {
             if (result.recovered)
                 draftRevision = captured;
-            if (request.operation == Operation::Save)
+            if (request.operation == Operation::Save) {
                 manuscriptFailed = true;
+                if (!result.recovered) failedDraftRevision = captured;
+            }
+            if (request.operation == Operation::Draft) {
+                failedDraftRevision = captured;
+                reportFailure = !request.automatic || !draftFailureReported;
+                draftFailureReported = true;
+            }
             message = request.operation == Operation::Draft ? QStringLiteral("Recovery draft failed") :
                                                               QStringLiteral("Save failed");
             if (closing == Closing::Saving || closing == Closing::KeepingDraft || request.operation == Operation::Discard)
@@ -488,15 +520,18 @@ public:
         const QString publishedPath = result.recovered || (result.ok && request.operation == Operation::Draft)
                                     ? result.draft : result.ok ? result.path : QString();
         if (owner->onFormatPublished && (result.companionsPublished ||
-            (!publishedPath.isEmpty() && name.isEmpty() && request.format && request.format->imported)))
+            (!publishedPath.isEmpty() && name.isEmpty() && request.format)))
             owner->onFormatPublished(publishedPath, *request.format);
         if (oldName != name && owner->onPathChanged)
             owner->onPathChanged(oldName, name);
         if (!publishedPath.isEmpty() && owner->onPublished)
             owner->onPublished(publishedPath, metadata);
         notify();
-        if (!result.ok && !result.canceled && closing != Closing::Discarding && owner->onError)
-            owner->onError(result.error);
+        if (reportFailure && closing != Closing::Discarding && owner->onError) {
+            const QString target = request.operation == Operation::SaveAs ? request.destination : name;
+            const QString label = target.isEmpty() && owner->documentLabel ? owner->documentLabel() : target;
+            owner->onError(QObject::tr("%1: %2").arg(label.isEmpty() ? QObject::tr("Untitled") : label, result.error));
+        }
         pump();
     }
 
@@ -513,7 +548,8 @@ public:
     }
 };
 
-DocumentStore::DocumentStore(QObject *parent) : QObject(parent), state(std::make_unique<State>(this)) {}
+DocumentStore::DocumentStore(QObject *parent, std::function<void()> beforeWrite)
+    : QObject(parent), state(std::make_unique<State>(this, std::move(beforeWrite))) {}
 DocumentStore::~DocumentStore() = default;
 
 bool DocumentStore::load(const QString &path, bool backup, bool recovery, QString *text, QString *error, const QString& encoding)
@@ -589,6 +625,7 @@ void DocumentStore::markEdited()
 {
     const bool wasDirty = isDirty();
     ++state->revision;
+    state->timing.edited(state->elapsed.elapsed());
     if (!wasDirty) {
         if (!isSaving())
             state->message = QStringLiteral("Unsaved changes");
@@ -605,7 +642,6 @@ void DocumentStore::configureLiveSave(bool live, int seconds)
     state->live = live;
     state->interval = seconds;
     state->timer.stop();
-    state->autoDue = false;
     state->schedule();
 }
 
@@ -639,8 +675,9 @@ void DocumentStore::saveAs(const QString &path, bool backup, bool closeAfter, bo
         state->notify();
         const QString error = failure ? takeError(failure)
             : tr("%1 already exists. Choose a new name for the imported manuscript.").arg(path);
-        if (onError)
-            onError(error);
+        if (onError) onError(tr("Could not save %1. %2").arg(path, error));
+        if (state->dirty() && !draftIsCurrent())
+            state->requestSave({Operation::Draft, {}, false, false});
         return;
     }
     if (closeAfter)
@@ -656,7 +693,6 @@ void DocumentStore::beginCloseConfirmation()
         return;
     state->closing = Closing::Confirming;
     state->timer.stop();
-    state->autoDue = false;
     if (state->activeAutomatic)
         cw_write_gate_cancel(state->gate.get());
 }
@@ -680,18 +716,20 @@ void DocumentStore::saveAndClose(bool keepDraft)
         return;
     state->closing = keepDraft && state->name.isEmpty() ? Closing::KeepingDraft : Closing::Saving;
     state->timer.stop();
-    state->autoDue = false;
     state->pump();
+}
+
+void DocumentStore::cancelUnpublishedWrites()
+{
+    state->timer.stop();
+    state->pending.clear();
+    cw_write_gate_cancel(state->gate.get());
 }
 
 void DocumentStore::discardAndClose()
 {
-    if (state->closing == Closing::Done)
-        return;
+    if (state->closing == Closing::Done) return;
     state->closing = Closing::Discarding;
-    state->timer.stop();
-    state->autoDue = false;
-    state->pending.clear();
-    cw_write_gate_cancel(state->gate.get());
+    cancelUnpublishedWrites();
     state->pump();
 }

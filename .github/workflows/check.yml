@@ -109,6 +109,7 @@ jobs:
             c++ --version
             python3 tests/test-release-assets.py
             make -j2 prettywriter tests/qt/test-gui-audit
+            sh tests/installed-editing.sh build /tmp/prettywriter-regression-driver
             if [ '${{ needs.targets.outputs.full }}' = true ]; then
               python3 packaging/unix/build.py --source-commit '${{ github.sha }}' --upgrade-fixture /tmp/prettywriter-packages
             else
@@ -161,6 +162,16 @@ jobs:
           path: ${{ runner.temp }}/gui-audit
           if-no-files-found: warn
           retention-days: 14
+      - name: Retrieve the native Qt test driver
+        run: |
+          mkdir -p "$RUNNER_TEMP/driver"
+          ssh freebsd 'tar -C /tmp/prettywriter-regression-driver -czf - generic run.py command-coverage.tsv' > "$RUNNER_TEMP/driver/driver.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: regression-driver-freebsd-${{ matrix.major }}
+          path: ${{ runner.temp }}/driver/driver.tar.gz
+          if-no-files-found: error
+          retention-days: 7
       - name: Retrieve the native FreeBSD packages
         run: |
           mkdir -p "$RUNNER_TEMP/packages"
@@ -211,6 +222,10 @@ jobs:
         with:
           name: freebsd${{ matrix.major }}-installer
           path: packages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: regression-driver-freebsd-${{ matrix.major }}
+          path: regression-driver
       - if: needs.targets.outputs.full == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -240,6 +255,10 @@ jobs:
             if [ '${{ matrix.release }}' = '15.1' ]; then
               if [ '${{ matrix.desktop }}' = 'Plasma release_1' ]; then
                 pkg install -y -r FreeBSD-ports plasma6-plasma-desktop plasma6-plasma-workspace plasma6-kactivitymanagerd
+                if ! command -v kwin_x11 >/dev/null; then
+                  pkg install -y -r FreeBSD-ports plasma6-kwin-x11
+                fi
+                command -v kwin_x11
                 command -v kwin_wayland
                 command -v plasmashell
                 test -r /usr/local/share/plasma/shells/org.kde.plasma.desktop/metadata.json
@@ -258,7 +277,23 @@ jobs:
               '15.1:Plasma release_1') export PRETTYWRITER_WAYLAND_DESKTOP=plasma ;;
             esac
             if [ -n "${PRETTYWRITER_WAYLAND_DESKTOP:-}" ]; then export PRETTYWRITER_WAYLAND_USER=pwdesktop; fi
+            mkdir -p /tmp/prettywriter-regression-driver
+            tar -C /tmp/prettywriter-regression-driver -xzf regression-driver/driver.tar.gz
+            export PRETTYWRITER_REGRESSION_EVIDENCE=/tmp/prettywriter-installed-evidence
             sh packaging/unix/test-install.sh packages
+      - name: Retrieve observed editing states from the clean installation
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/installed-evidence"
+          ssh freebsd 'tar -C /tmp/prettywriter-installed-evidence -cf - .' | tar -C "$RUNNER_TEMP/installed-evidence" -xf -
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: installed-editing-freebsd-${{ matrix.release }}-${{ matrix.desktop }}
+          path: ${{ runner.temp }}/installed-evidence
+          if-no-files-found: warn
+          retention-days: 7
 
   linux:
     needs: targets

@@ -57,7 +57,7 @@ private:
     bool companionsPending() const;
     bool needsConfirmation() const;
     bool removeDraftCompanions(QString *error);
-    enum class CompanionAction { Open, SaveAs, Draft, Flush };
+    enum class CompanionAction { Open, SaveAs, Flush };
     bool updateCompanions(CompanionAction action, const QString &manuscript = {});
 
     MainWindow *host_;

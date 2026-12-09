@@ -292,14 +292,17 @@ bool BookmarkFile::store(Data next, QString *error)
     if (readBlocked_)
         return fail(error, QStringLiteral("Reload the bookmark file after correcting its read error."));
     anchors_.capture(next.entries);
-    if (!deferPublication_ && !manuscript_.isEmpty() && !writeBytes(encode(next), error))
-        return false;
+    const auto publication = deferPublication_ || manuscript_.isEmpty() ? TextCompanion::Publication::Deferred :
+        TextCompanion::preparePublication ? TextCompanion::preparePublication(manuscript_, error) :
+                                            TextCompanion::Publication::Ready;
+    if (publication == TextCompanion::Publication::Failed ||
+        (publication == TextCompanion::Publication::Ready && !writeBytes(encode(next), error))) return false;
     data_ = std::move(next);
     // A bookmark added, removed or renamed while a manuscript write is in
     // flight must never be rolled back by that write's metadata.
     captured_.reset();
     ++revision_;
-    pending_ = manuscript_.isEmpty() || deferPublication_;
+    pending_ = publication == TextCompanion::Publication::Deferred;
     return true;
 }
 
@@ -482,6 +485,10 @@ void BookmarkFile::adoptSnapshot(const QString& path, const QVector<FormatCompan
         if (entry.suffix != QStringLiteral(".bookmarks")) continue;
         manuscript_ = absolute(path);
         baseline_ = entry.value;
+        if (captured_ && captured_->bytes == entry.value) {
+            pending_ = captured_->revision != revision_;
+            captured_.reset();
+        }
         break;
     }
     deferPublication_ = false;

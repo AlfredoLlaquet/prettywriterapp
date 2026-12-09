@@ -250,24 +250,35 @@ void MainWindow::requestClose(const QList<ManuscriptSession *> &sessions, bool w
     for (auto *session : sessions) {
         session->editor_->finishTyping();
         session->editor_->model().confirmMarkerOutside(-1);
-        if (session->needsConfirmation()) {
-            session->store_->beginCloseConfirmation();
-            pending = true;
-        }
+        discardRevisions_.insert(session, session->store_->editRevision());
+        pending |= session->needsConfirmation();
     }
-    if (pending) showCloseDialog();
-    else continueClose();
+    if (pending) {
+        for (auto *session : sessions) session->store_->beginCloseConfirmation();
+        showCloseDialog();
+    } else {
+        closeQueue_ = sessions;
+        continueClose();
+    }
 }
 
 void MainWindow::refreshCloseDialog()
 {
-    QStringList names;
-    for (auto *s : closeTargets_) {
-        if (s->needsConfirmation()) names.append(s->path().isEmpty() ? s->label() : s->path());
+    QStringList names, drafts;
+    const bool restoreTabs = closingWindow_ && workspaceChanged && prefs_.enabled("reopen-last");
+    for (auto *session : closeTargets_) {
+        if (!session->needsConfirmation()) continue;
+        names.append(session->path().isEmpty() ? session->label() : session->path());
+        if (restoreTabs && session->path().isEmpty()) drafts.append(session->label());
     }
-    closeDialog_->setText(names.size() <= 1 ? tr("Save the pending changes before closing this manuscript?")
-        : tr("Save the pending changes in these %1 manuscripts before closing this window?").arg(names.size()));
-    closeDialog_->setInformativeText(names.join(u'\n'));
+    closeDialog_->setText(names.size() > 1 ? tr("Save changes to these manuscripts before closing?")
+                                          : tr("Save changes before closing?"));
+    QString body = names.join(u'\n');
+    if (!drafts.isEmpty()) {
+        body += tr("\n\nSave and Close will keep the following manuscripts as drafts and reopen them the next time you start Pretty Writer™:\n%1")
+                    .arg(drafts.join(u'\n'));
+    }
+    closeDialog_->setInformativeText(body);
 }
 
 void MainWindow::showCloseDialog()
@@ -279,8 +290,8 @@ void MainWindow::showCloseDialog()
     box->setTextFormat(Qt::PlainText);
     refreshCloseDialog();
     box->setWindowModality(Qt::NonModal);
-    auto *saveButton = box->addButton(closingWindow_ && workspaceChanged && prefs_.enabled("reopen-last") ? tr("Save and Restore Tabs") : tr("Save and Close"), QMessageBox::AcceptRole);
-    auto *discard = box->addButton(tr("Discard Unsaved Changes"), QMessageBox::DestructiveRole);
+    auto *saveButton = box->addButton(tr("Save and Close"), QMessageBox::AcceptRole);
+    auto *discard = box->addButton(tr("Discard and Close"), QMessageBox::DestructiveRole);
     auto *keep = box->addButton(tr("Keep Editing"), QMessageBox::RejectRole);
     box->setDefaultButton(saveButton);
     box->setEscapeButton(keep);
@@ -292,7 +303,8 @@ void MainWindow::showCloseDialog()
         }
         discarding_ = box->clickedButton() == discard;
         if (discarding_) {
-            for (auto *s : closeTargets_) discardRevisions_.insert(s, s->store_->editRevision());
+            if (!discardStillConfirmed()) return;
+            for (auto *session : closeTargets_) session->store_->cancelUnpublishedWrites();
         }
         closeQueue_ = closeTargets_;
         continueClose();
@@ -321,19 +333,22 @@ void MainWindow::cancelClose()
     restoreEditorFocus();
 }
 
+bool MainWindow::discardStillConfirmed()
+{
+    for (auto it = discardRevisions_.cbegin(); it != discardRevisions_.cend(); ++it) {
+        auto *session = it.key();
+        if (session->store_->editRevision() == it.value()) continue;
+        cancelClose();
+        selectSession(session);
+        showNotice(tr("This manuscript changed after the Unsaved Changes dialog opened. Review your edits before closing."));
+        return false;
+    }
+    return true;
+}
+
 void MainWindow::continueClose()
 {
-    if (discarding_) {
-        for (auto it = discardRevisions_.cbegin(); it != discardRevisions_.cend(); ++it) {
-            if (it.key()->store_->editRevision() != it.value()) {
-                auto *modified = it.key();
-                cancelClose();
-                selectSession(modified);
-                showNotice(tr("Closing stopped because this manuscript changed after you chose Discard."));
-                return;
-            }
-        }
-    }
+    if (discarding_ && !discardStillConfirmed()) return;
     while (!closeQueue_.isEmpty()) {
         auto *s = closeQueue_.takeFirst();
         s->editor_->finishTyping();
@@ -385,6 +400,7 @@ void MainWindow::closeReady(ManuscriptSession *session)
 {
     if (closingSession_ != session) return;
     if (discarding_) {
+        if (!discardStillConfirmed()) return;
         if (session->path().isEmpty()) omittedDrafts_.insert(session);
         QString error;
         if (!session->removeDraftCompanions(&error)) {

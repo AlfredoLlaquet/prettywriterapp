@@ -165,6 +165,9 @@ tests/qt/test-symbols tests/qt/test-synonymwriting tests/qt/test-appearance test
 tests/qt/test-gui-audit: tests/qt/test-gui-audit.cpp tests/qt/gui-audit-windows.cpp tests/qt/gui-audit.h $(APP_OBJECTS)
 	$(TEST_LINK) tests/qt/gui-audit-windows.cpp $(APP_OBJECTS) $(LIBS)
 
+tests/qt/test-formats-regression: tests/qt/test-formats-regression.cpp $(APP_OBJECTS)
+	$(TEST_LINK) $(APP_OBJECTS) $(LIBS)
+
 check-core: tests/test-crumb tests/test-storage
 	./tests/test-crumb
 	./tests/test-storage
@@ -174,7 +177,7 @@ check-gui: $(QT_TESTS)
 		echo "$$test_program"; "./$$test_program" || result=1; \
 	done; exit $$result
 
-check: check-core check-gui
+check: check-core check-gui tests/qt/test-formats-regression
 
 install: prettywriter
 	install -d "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/share/applications" "$(DESTDIR)$(PREFIX)/share/doc/prettywriter"
@@ -192,6 +195,6 @@ install: prettywriter
 	install -m 644 data/bsd-first-LICENSE "$(DESTDIR)$(PREFIX)/share/doc/prettywriter/COPYING-BSD-first"
 
 clean:
-	rm -f $(APP_OBJECTS) src/qt/main.o data/qt-icons.cpp prettywriter tests/test-crumb tests/test-storage $(QT_TESTS) tests/qt/test-gui-audit
+	rm -f $(APP_OBJECTS) src/qt/main.o data/qt-icons.cpp prettywriter tests/test-crumb tests/test-storage $(QT_TESTS) tests/qt/test-gui-audit tests/qt/test-formats-regression
 
 .PHONY: all check check-core check-gui install clean

@@ -663,7 +663,7 @@ void auditReloadWarnings(GuiAudit &audit, MainWindow &window)
     // removing its temporary directory or reopening the untouched original.
     window.closeCurrentTab();
     auto *closing = visible<QMessageBox>(window, "confirmClose");
-    button(*closing, "Discard Unsaved Changes")->click();
+    button(*closing, "Discard and Close")->click();
     waitFor([&] { return window.path() != copy; }, "The disposable conflict tab did not close");
     if (!window.openDocumentInTab(original)) throw std::runtime_error("Could not reopen the original manuscript");
 }

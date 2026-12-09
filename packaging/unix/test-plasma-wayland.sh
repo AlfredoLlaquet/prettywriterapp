@@ -79,6 +79,10 @@ if [ "$PRETTYWRITER_WAYLAND_DESKTOP" = plasma ]; then
 fi
 phase='launching the installed editor'
 /usr/local/bin/prettywriter --smoke-test
+if [ -n "${PRETTYWRITER_REGRESSION_EVIDENCE:-}" ]; then
+    phase='editing, saving, closing and reopening with the installed editor'
+    python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/wayland"
+fi
 set -- ./*.pretty.txt
 test "$#" = 1
 name=$1
