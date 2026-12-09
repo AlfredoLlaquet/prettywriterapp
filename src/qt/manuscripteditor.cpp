@@ -436,25 +436,14 @@ private:
         QTextCharFormat base;
         base.setFont(editor_->prettyTextFont());
         setFormat(0, text.size(), base);
-        const auto parsed = PrettyText::literalLine(text);
         int state = 0;
         const int prior = range.open == currentBlock().previous() ? -1 : previousBlockState();
-        for (const auto& run : code_.formats(parsed.words, range.language, editor_->palette(), prior, &state)) {
-            if (run.length <= 0) continue;
-            const int start = parsed.source[run.start], end = parsed.source[run.start + run.length - 1] + 1;
+        for (const auto& run : code_.formats(text, range.language, editor_->palette(), prior, &state)) {
             auto style = base;
             style.merge(run.format);
-            setFormat(start, end - start, style);
+            setFormat(run.start, run.length, style);
         }
         setCurrentBlockState(state);
-        if (parsed.source.size() != text.size()) {
-            const auto hidden = hiddenSyntax();
-            int previous = 0;
-            for (const int offset : parsed.source) {
-                if (offset > previous) setFormat(previous, offset - previous, hidden);
-                previous = offset + 1;
-            }
-        }
     }
 
     void applyInlineFormatting(const QString &text)
@@ -739,9 +728,7 @@ void ManuscriptEditor::settleVisibleCursor()
         if (const auto mono = Monoblock::at(b)) {
             if (b == mono->open && b.next() != mono->close) return b.next().position();
             if (b == mono->close && b.previous() != mono->open) return b.position() - 1;
-            const auto literal = PrettyText::literalLine(line);
-            const int visible = literal.visibleOffset(pos - b.position());
-            return b.position() + (visible ? literal.source[visible - 1] + 1 : 0);
+            return pos;
         }
         if (const auto grid = tableAt(b)) {
             const auto cell = grid->parsed.layout.position(b.blockNumber() - grid->firstBlock, pos - b.position());

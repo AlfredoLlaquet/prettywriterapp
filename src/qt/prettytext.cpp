@@ -57,22 +57,6 @@ const QString& oldDivider()
     return line;
 }
 
-QString upgradeDividers(const QString& text)
-{
-    QString converted;
-    qsizetype copied = 0;
-    for (auto at = text.indexOf(oldDivider()); at >= 0; at = text.indexOf(oldDivider(), at + oldDivider().size())) {
-        const auto end = at + oldDivider().size();
-        if ((at && text[at - 1] != u'\n') || (end < text.size() && text[end] != u'\n')) continue;
-        converted += QStringView(text).mid(copied, at - copied);
-        converted += rule();
-        copied = end;
-    }
-    if (!copied) return text;
-    converted += QStringView(text).mid(copied);
-    return converted;
-}
-
 bool reserved(QChar ch)
 {
     return QStringView(u"─━═◃▹◂▸◖◗●○").contains(ch);
@@ -297,13 +281,9 @@ QString Line::replace(QStringView original, int start, int end, const QString& t
 Line literalLine(QStringView text)
 {
     Line out;
-    out.words.reserve(text.size());
+    out.words = text.toString();
     out.source.reserve(text.size());
-    for (int i = 0; i < text.size(); ++i) {
-        if (text[i] == u'\\' && i + 1 < text.size() && reserved(text[i + 1])) continue;
-        out.words += text[i];
-        out.source.append(i);
-    }
+    for (int i = 0; i < text.size(); ++i) out.source.append(i);
     out.styles.fill(Plain, out.words.size());
     return out;
 }

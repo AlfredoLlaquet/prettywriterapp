@@ -268,7 +268,7 @@ QString fromMarkdown(const QString &text)
                 flush(true);
                 const auto open = label.compare(u"text", Qt::CaseInsensitive) ? Monoblock::opening(label) : Monoblock::opening();
                 result.append(open.isEmpty() ? Monoblock::opening() : open);
-                for (const auto& words : body) result.append(PrettyText::escapeLiteral(words));
+                result.append(body);
                 result.append(Monoblock::closing());
                 i = end;
                 continue;

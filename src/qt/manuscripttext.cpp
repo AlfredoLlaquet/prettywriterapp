@@ -133,7 +133,6 @@ std::optional<PrettyText::Line> ManuscriptText::writingProjection(const QTextBlo
 {
     if (const auto mono = Monoblock::at(block)) {
         if (mono->boundary(block)) return PrettyText::Line{};
-        if (source.contains(u'\\')) return PrettyText::literalLine(source);
     } else {
         const bool generic = !block.document()->property("crumbMode").toBool();
         if (PrettyText::hasPresentation(source, generic)) return PrettyText::analyze(source, generic);
@@ -161,10 +160,10 @@ QString ManuscriptText::selectedText(const QTextCursor &cursor)
         const auto text = blockText(block);
         const int start = qMax(0, cursor.selectionStart() - block.position());
         const int end = qMin(block.length() - 1, cursor.selectionEnd() - block.position());
-        if (raw)
+        if (raw || mono)
             result += text.mid(start, end - start);
         else {
-            const auto p = mono ? PrettyText::literalLine(text) : PrettyText::analyze(text, generic);
+            const auto p = PrettyText::analyze(text, generic);
             const int from = p.visibleOffset(start);
             result += p.words.mid(from, p.visibleOffset(end) - from);
         }
@@ -268,6 +267,12 @@ void ManuscriptText::replaceVisibleRange(QTextCursor &cursor, const QString &tex
         insert(cursor, text);
         return;
     }
+    const auto first = doc->findBlock(cursor.selectionStart()), last = doc->findBlock(cursor.selectionEnd());
+    const auto mono = Monoblock::at(first);
+    if (mono && first != mono->open && last.blockNumber() < mono->close.blockNumber()) {
+        insert(cursor, text);
+        return;
+    }
     if (!cursor.hasSelection() && !text.contains(u'\n')) {
         const auto previous = doc->characterAt(cursor.position() - 1), next = doc->characterAt(cursor.position());
         if (!PrettyText::reserved(previous) && !PrettyText::reserved(next) && previous != u'\\' && next != u'\\') {
@@ -277,7 +282,6 @@ void ManuscriptText::replaceVisibleRange(QTextCursor &cursor, const QString &tex
             return;
         }
     }
-    const auto first = doc->findBlock(cursor.selectionStart()), last = doc->findBlock(cursor.selectionEnd());
     const bool generic = !doc->property("crumbMode").toBool();
     const auto firstText = blockText(first), lastText = first == last ? firstText : blockText(last);
     if (!PrettyText::hasPresentation(firstText, generic) && !PrettyText::hasPresentation(lastText, generic)) {

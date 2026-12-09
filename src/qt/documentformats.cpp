@@ -55,7 +55,7 @@ QString plainExport(ManuscriptEditor* editor, int width)
     for (int i = 0; i < lines.size(); ++i) {
         const auto block = editor->document()->findBlockByNumber(i);
         if (const auto mono = Monoblock::at(block)) {
-            if (!mono->boundary(block)) output << PrettyText::literalLine(lines[i]).words;
+            if (!mono->boundary(block)) output << lines[i];
             continue;
         }
         QString paragraph = lines[i];

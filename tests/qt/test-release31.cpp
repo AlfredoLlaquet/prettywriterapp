@@ -7,6 +7,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
 #include <QDir>
@@ -145,6 +146,15 @@ void offlineHelp(MainWindow &window)
     auto *source = reference->findChild<QTextBrowser *>();
     auto *find = reference->findChild<QLineEdit *>();
     QFile bundled(":/help/Pretty-Text-Format.txt");
+    auto *sourceToggle = reference->findChild<QCheckBox *>();
+    check(sourceToggle && !sourceToggle->isChecked(), "The reference opens with the examples formatted for reading");
+    auto ferry = source->document()->find(QStringLiteral("━ The Moon Ferry ━"));
+    check(!ferry.isNull() && ferry.blockFormat().nonBreakableLines(),
+          "The help viewer displays the title marks in the five-line literal example");
+    const auto inner = source->document()->find(QStringLiteral("━[C++]"));
+    check(!inner.isNull() && inner.blockFormat().nonBreakableLines(),
+          "The inner C++ opening remains visible as part of the example");
+    sourceToggle->setChecked(true);
     source->selectAll();
     source->copy();
     check(source->isReadOnly() && source->lineWrapMode() == QTextEdit::WidgetWidth &&

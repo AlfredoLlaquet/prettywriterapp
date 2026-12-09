@@ -46,7 +46,31 @@ struct Mark {
     QString language;
     bool operator==(const Mark& other) const { return line == other.line && open == other.open && language == other.language; }
 };
-struct Pair { int first, last; QString language; };
+void recordBoundary(QList<Mark>& marks, int line, QStringView text)
+{
+    if (text == closing()) marks.append({line, false, {}});
+    else if (auto language = openingLanguage(text)) marks.append({line, true, *language});
+}
+
+QList<SourceRange> matchBoundaries(const QList<Mark>& marks)
+{
+    QList<int> openings;
+    QList<int> partners(marks.size(), -1);
+    for (int i = 0; i < marks.size(); ++i) {
+        if (marks[i].open) openings.append(i);
+        else if (!openings.isEmpty()) partners[openings.takeLast()] = i;
+    }
+    // A matched outer pair owns all lines between it, including inner pairs.
+    // An unmatched opening leaves later complete blocks available to the reader.
+    QList<SourceRange> ranges;
+    for (int i = 0; i < marks.size(); ++i) {
+        const int end = partners[i];
+        if (end < 0) continue;
+        ranges.append({marks[i].line, marks[end].line, marks[i].language});
+        i = end;
+    }
+    return ranges;
+}
 
 class Index final : public QObject {
 public:
@@ -61,7 +85,7 @@ public:
     std::optional<Range> range(int line) const
     {
         auto it = std::lower_bound(pairs.cbegin(), pairs.cend(), line,
-            [](const Pair& pair, int value) { return pair.last < value; });
+            [](const SourceRange& pair, int value) { return pair.last < value; });
         if (it == pairs.cend() || it->first > line) return {};
         return Range{document->findBlockByNumber(it->first), document->findBlockByNumber(it->last), it->language};
     }
@@ -88,9 +112,7 @@ private:
         QList<Mark> found;
         for (auto block = first; block.isValid() && block.blockNumber() < end; block = block.next()) {
             if (block.length() <= boundaryWidth) continue;
-            const auto text = block.text();
-            if (text == closing()) found.append({block.blockNumber(), false, {}});
-            else if (auto language = openingLanguage(text)) found.append({block.blockNumber(), true, *language});
+            recordBoundary(found, block.blockNumber(), block.text());
         }
         auto byLine = [](const Mark& mark, int line) { return mark.line < line; };
         auto from = std::lower_bound(marks.begin(), marks.end(), first.blockNumber(), byLine);
@@ -102,21 +124,12 @@ private:
         auto tail = marks.erase(from, to);
         if (delta) for (; tail != marks.end(); ++tail) tail->line += delta;
         for (int i = 0; i < found.size(); ++i) marks.insert(insertAt + i, found[i]);
-        pairs.clear();
-        const Mark* open = nullptr;
-        for (const auto& mark : std::as_const(marks)) {
-            if (mark.open) {
-                if (!open) open = &mark;
-            } else if (open) {
-                pairs.append({open->line, mark.line, open->language});
-                open = nullptr;
-            }
-        }
+        pairs = matchBoundaries(marks);
         if (changed) ++version;
     }
     QTextDocument* document;
     QList<Mark> marks;
-    QList<Pair> pairs;
+    QList<SourceRange> pairs;
     int previousSize = 0;
 };
 
@@ -131,6 +144,14 @@ Index* index(const QTextDocument* doc)
     }
     return cached;
 }
+}
+
+QList<SourceRange> sourceRanges(const QStringList& lines)
+{
+    QList<Mark> marks;
+    for (int i = 0; i < lines.size(); ++i)
+        if (lines[i].size() >= boundaryWidth) recordBoundary(marks, i, lines[i]);
+    return matchBoundaries(marks);
 }
 
 std::optional<Range> at(const QTextBlock& block)

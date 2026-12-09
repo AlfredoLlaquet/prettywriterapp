@@ -748,7 +748,7 @@ bool ManuscriptEditor::moveVisibleCharacter(QTextCursor& c, bool backward, bool 
         if (!b.isValid())
             return false;
         const auto text = b.text();
-        if (Monoblock::at(b)) return text.contains(u'\\');
+        if (Monoblock::at(b)) return false;
         return PrettyText::hasPresentation(text, model().isGeneric());
     };
     const bool structuredHere = structured(block);
@@ -762,7 +762,8 @@ bool ManuscriptEditor::moveVisibleCharacter(QTextCursor& c, bool backward, bool 
     const int pos = parsed.visibleOffset(c.positionInBlock());
     if (backward ? pos == 0 : pos == parsed.words.size()) {
         if (neighbor.isValid()) {
-            const auto next = PrettyText::analyze(neighbor.text(), model().isGeneric());
+            const auto next = Monoblock::at(neighbor) ? PrettyText::literalLine(neighbor.text())
+                : PrettyText::analyze(neighbor.text(), model().isGeneric());
             const int prefix = PrettyText::prefixSize(next.headingStyle);
             const int column = backward ? (next.source.isEmpty() ? prefix : next.source.last() + 1)
                                         : next.source.value(0, prefix);

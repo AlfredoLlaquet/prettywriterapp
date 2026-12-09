@@ -2,7 +2,7 @@ In this file, the agents must maintain the change history, record the decisions 
 
 # Pretty Writer™
 
-Version 0.6.0. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+Version 0.6.1. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
 
 ## Current development guide
 
@@ -28,7 +28,7 @@ Read this document before changing the repository. When changing behavior, recor
 
 ### Decisions and implementation
 
-- **Branches and builds.** Version 0.6.0 is developed on `development`. The public `main` branch starts with an empty commit. An ordinary push to `development` builds the FreeBSD 15.1 amd64 package and tests installation. Publish other installers or promote `main` when Alfredo requests it.
+- **Branches and builds.** Version 0.6.1 is developed on `development`. The public `main` branch starts with an empty commit. An ordinary push to `development` builds the FreeBSD 15.1 amd64 package and tests installation. Publish other installers or promote `main` when Alfredo requests it.
 - **Documents.** The writer works in Writing View. Pretty Text shows the serialized text with decoded line endings, including unsaved edits. Each visit opens read-only. Source editing requires a separate command. Reserved signs typed as text are escaped anywhere in prose. Main title and Title 1 have closing bars. The three emphasis combinations use the small triangle pairs. Keep source offsets and visible selections consistent at escaped characters, title bars, and opening/closing marks.
 - **Identity and settings.** Pretty Writer™ has its own executable, desktop ID, recovery directory and application preferences. GNU GPL-3.0-only covers the software. CC BY 4.0 covers the Pretty Text v2 specification and its examples. The PNG in `data/RSC_prettywriter_symbol.png` is the canonical logo. A native manuscript is `name.pretty.txt`. `ManuscriptPath` derives the four optional siblings, retaining every period in the base name. They store names, recurring terms, bookmarks and dictionary words. All preferences, including font and spacing, live in the account's `settings.ini`. Save As, cleanup and crash recovery use the same path rules and safeguard external changes.
 - **Crumb Writer import.** Only an explicit choice of **Crumb Writer** in File → Import interprets a text file as 4.1.3 Pretty Text v1. Read the original manuscript and its four optional authored companions into a new unsaved session. Keep their source paths separate from the new save destination. Derive all output filenames from the selected base and check the entire set for collisions, including a companion left over from a different manuscript. Omit retired manuscript settings. The [reader instructions](README.md#import-a-crumb-writer-manuscript) give the filename mapping.
@@ -55,6 +55,8 @@ On FreeBSD, use base make or CMake with Qt 6, KF6 Syntax Highlighting, GLib, lib
 An ordinary push to `development` uses the FreeBSD 15 development path in [Build and test](.github/workflows/check.yml). Check that GitHub recorded the run for the intended commit and that the install job exercised the package from the build job. Other release platform recipes remain in the repository for an authorized release. The [build asset rules](packaging/release/assets.py), [FreeBSD installation check](packaging/unix/test-install.sh) and [release publication workflow](.github/workflows/release.yml) have distinct purposes. Workflow runs are recorded by repository. Crumb Writer’s old runs remain available in its own Actions history.
 
 ### Change history
+
+**December 9, 2026 · Version 0.6.1.** A monospaced block preserves every source character, including backslashes and complete inner block boundaries. Creating a block wraps the selected manuscript source. The editor displays only the outer pair as formatting. Clipboard, editing, search, paste, and supported exports must agree on the literal contents. The specification in `docs/Pretty-Text-Format.txt` matches `AlfredoLlaquet/prettytext` and gives each set of worked examples its own text block. Verify the nested fruit and C++ example in the native FreeBSD 15 package.
 
 **December 9, 2026 · Version 0.6.0.** The development branch contains the complete desktop editor, character and bookmark companions, Pretty Text v2 editing and interchange, and the Crumb Writer 4.1.3 manuscript importer. The Software License and Help menus, package metadata, documentation and distribution recipes identify GNU GPL-3.0-only. The independent format specification is published at [AlfredoLlaquet/prettytext](https://github.com/AlfredoLlaquet/prettytext) under CC BY 4.0. Keep its published bytes identical to `docs/Pretty-Text-Format.txt`. Use the complete name Pretty Writer™ throughout the interface and public material. Include Alfredo’s warranty and trademark notices in About, the reader guide, the offline notices and the installed package.
 
@@ -130,6 +132,7 @@ Each entry gives the file’s role. Paired headers and implementations share a r
 | [docs/Pretty-Text-Format.txt](docs/Pretty-Text-Format.txt) | Defines the UTF-8 manuscript notation with literal source examples for titles, emphasis, dividers, tables, code, links, images, escaping, and conversion from Crumb Writer 4.1.3. The Help menu opens the embedded copy. |
 | [packaging/macos/highlighting.py](packaging/macos/highlighting.py) | Builds the pinned KDE highlighting library for both macOS architectures. |
 | [packaging/release/changes/4.0.md](packaging/release/changes/4.0.md) | Preserves the Crumb Writer 4.0 release notes introducing Pretty Text v1, heading controls and its original spacing settings. |
+| [packaging/release/changes/0.6.1.md](packaging/release/changes/0.6.1.md) | Describes literal monospaced blocks, nested examples, and the updated format specification. |
 | [packaging/release/changes/0.6.0.md](packaging/release/changes/0.6.0.md) | Supplies version-specific release notes for importing Crumb Writer 4.1.3 manuscripts and companions into Pretty Writer™. |
 | [src/qt/commandshortcuts.cpp](src/qt/commandshortcuts.cpp) | Owns live bindings, context conflicts, sequence recording and dispatch, restoration, and persistence. |
 | [src/qt/commandshortcuts.h](src/qt/commandshortcuts.h) | Owns live bindings, context conflicts, sequence recording and dispatch, restoration, and persistence. |
@@ -153,7 +156,7 @@ Each entry gives the file’s role. Paired headers and implementations share a r
 | [src/qt/writingspacing.h](src/qt/writingspacing.h) | Defines separate prose/list blank-line settings, the before/after title heights, ordinary blank height, Crumb and Generic margins, and tab-stop width. |
 | [tests/qt/test-interchange.cpp](tests/qt/test-interchange.cpp) | Checks encoding detection, ordinary and fixed-width text import, export, and the Crumb Writer import dialog through saving and reopening the converted files. |
 | [tests/qt/test-manuscriptwhitespace.cpp](tests/qt/test-manuscriptwhitespace.cpp) | Exercises virtual lines, source-column tabs, cleanup, list spacing, punctuation and actual blank-line repaint. |
-| [tests/qt/test-monoblocks.cpp](tests/qt/test-monoblocks.cpp) | Exercises literal block editing, code highlighting and interchange, scrolling and exact fences. |
+| [tests/qt/test-monoblocks.cpp](tests/qt/test-monoblocks.cpp) | Exercises literal editing and copying, nested boundaries, preserving source when a block is created, highlighting, scrolling, and interchange. |
 | [tests/qt/test-prettyediting.cpp](tests/qt/test-prettyediting.cpp) | Exercises typing, deletion, caret placement and rich copy/paste across visible prose, folded source symbols, title and divider lines, and direct source editing. |
 | [tests/qt/test-prettytext.cpp](tests/qt/test-prettytext.cpp) | Verifies v2 marks, escaped literals, source offsets, styles, dividers, title parsing, and exact v1-to-v2 examples. |
 | [tests/qt/test-shortcuts.cpp](tests/qt/test-shortcuts.cpp) | Exercises native keystrokes, assignment conflicts, settings, scoped dispatch, and hints across windows. |

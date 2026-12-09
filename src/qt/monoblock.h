@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QStringView>
+#include <QStringList>
 #include <QTextBlock>
 #include <optional>
 
@@ -19,6 +20,8 @@ struct Range {
 QString opening(QStringView language = {});
 const QString& closing();
 std::optional<QString> openingLanguage(QStringView source);
+struct SourceRange { int first, last; QString language; };
+QList<SourceRange> sourceRanges(const QStringList& lines);
 std::optional<Range> at(const QTextBlock& block);
 quint64 structureVersion(const QTextDocument* document);
 int boundaryCount(const QTextDocument* document);

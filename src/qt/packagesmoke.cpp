@@ -6,6 +6,7 @@
 #include "documentformats.h"
 #include "manuscripteditor.h"
 #include "monohighlighter.h"
+#include "monoblock.h"
 #include "mainwindow.h"
 #include "preferences.h"
 #include "spellwords.h"
@@ -15,6 +16,7 @@
 
 #include <QApplication>
 #include <QDebug>
+#include <QClipboard>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QIcon>
@@ -93,6 +95,15 @@ int runPackageSmokeTest()
         return fail("The integrated guide or third-party notices are missing.");
     if (!readBytes(":/help/Pretty-Text-Format.txt").contains("U+25C2"))
         return fail("The offline Pretty Text specification is missing.");
+    const QString innerTitle = QStringLiteral("━ The Moon Ferry ━");
+    const QString literal = QStringLiteral("\\◂one\\▸  ◂one▸\t");
+    const auto inner = Monoblock::opening(u"C++") + u'\n' + literal + u'\n' + Monoblock::closing();
+    const auto body = innerTitle + u'\n' + inner + u'\n' + QStringLiteral("Pears        3");
+    window.editor()->loadText(Monoblock::opening() + u'\n' + body + u'\n' + Monoblock::closing());
+    window.editor()->jumpTo(window.editor()->document()->findBlockByNumber(3).position(), false);
+    window.editor()->copyMonospacedBlock();
+    if (Monoblock::boundaryCount(window.editor()->document()) != 2 || QApplication::clipboard()->text() != body)
+        return fail("The installed editor changed the contents or boundaries of a nested monospaced block.");
     QString conversionError;
     window.editor()->loadText("━ A Book ━\nA short PDF proof.");
     const auto pdf = directory.filePath(QStringLiteral("Prova Núria 東京.pdf"));

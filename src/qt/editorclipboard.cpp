@@ -89,10 +89,13 @@ QString htmlForFragment(const QString& source, const ManuscriptEditor* editor)
     QTextCursor out(&doc);
     const bool generic = editor->model().isGeneric();
     bool unused = true;
-    std::optional<QString> mono;
-    int group = 0;
+    const auto ranges = Monoblock::sourceRanges(lines);
+    auto range = ranges.cbegin();
     for (int i = 0; i < lines.size();) {
         const auto& raw = lines[i];
+        const bool mono = range != ranges.cend() && i >= range->first;
+        if (mono && i == range->last) { ++range; ++i; continue; }
+        if (mono && i == range->first) { ++i; continue; }
         if (generic && !mono && PrettyTable::isOpening(raw)) {
             if (const auto grid = PrettyTable::parse(lines, i)) {
                 DocumentFormats::insertFormattedTable(out, *grid, unused, editor);
@@ -102,18 +105,13 @@ QString htmlForFragment(const QString& source, const ManuscriptEditor* editor)
             }
         }
         ++i;
-        if (generic && !mono) {
-            mono = Monoblock::openingLanguage(raw);
-            if (mono) { ++group; continue; }
-        }
-        if (mono && raw == Monoblock::closing()) { mono.reset(); continue; }
         if (!unused) out.insertBlock();
         unused = false;
         const auto parsed = mono ? PrettyText::literalLine(raw) : PrettyText::analyze(raw, generic);
         QTextBlockFormat block;
         if (mono) {
-            block.setProperty(QTextFormat::BlockCodeLanguage, *mono);
-            block.setProperty(MonoblockExport::Group, group);
+            block.setProperty(QTextFormat::BlockCodeLanguage, range->language);
+            block.setProperty(MonoblockExport::Group, range->first + 1);
         } else if (parsed.horizontal) {
             block.setProperty(DocumentFormats::DividerStyleProperty, int(*PrettyText::dividerStyle(raw)));
             block.setProperty(QTextFormat::BlockTrailingHorizontalRulerWidth, QVariant::fromValue(QTextLength(QTextLength::PercentageLength, 100)));
@@ -145,7 +143,15 @@ QString ManuscriptEditor::cellFragment(const QString& source)
 {
     const auto lines = source.split(u'\n');
     QStringList result;
+    const auto ranges = Monoblock::sourceRanges(lines);
+    auto range = ranges.cbegin();
     for (int i = 0; i < lines.size();) {
+        if (range != ranges.cend() && i == range->first) {
+            for (++i; i < range->last; ++i) result.append(PrettyText::escapeLiteral(lines[i]));
+            ++range;
+            ++i;
+            continue;
+        }
         if (PrettyTable::isOpening(lines[i])) {
             if (const auto grid = PrettyTable::parse(lines, i)) {
                 for (const auto& row : grid->table.rows) result += row;
@@ -178,11 +184,18 @@ QString ManuscriptEditor::clipboardFragment(const QTextCursor& cursor, QString* 
         const int a = qBound(0, first - block.position(), int(raw.size()));
         const int b = qBound(0, last - block.position(), int(raw.size()));
         const auto mono = Monoblock::at(block);
-        if (mono && mono->boundary(block)) {
-            if (first <= mono->open.position() && last >= mono->close.position() + mono->close.length() - 1)
-                native.append(raw);
+        if (mono) {
+            const bool whole = first <= mono->open.position()
+                && last >= mono->close.position() + mono->close.length() - 1;
+            if (mono->boundary(block)) {
+                if (whole) native.append(raw);
+            } else {
+                const auto words = raw.mid(a, b - a);
+                plain.append(words);
+                native.append(whole ? words : PrettyText::escapeLiteral(words));
+            }
         } else {
-            const auto parsed = mono ? PrettyText::literalLine(raw) : PrettyText::analyze(raw, model().isGeneric());
+            const auto parsed = PrettyText::analyze(raw, model().isGeneric());
             const int lo = parsed.visibleOffset(a), hi = parsed.visibleOffset(b);
             plain.append(parsed.horizontal && a < b ? raw : parsed.words.mid(lo, hi - lo));
             if (parsed.horizontal) native.append(a < b ? raw : QString());

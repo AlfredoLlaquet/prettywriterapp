@@ -1,10 +1,28 @@
 #include "documentformats.h"
 #include "prettytable.h"
 #include "prettytext.h"
+#include "monoblock.h"
 #include "crumb.h"
 #include <QMap>
 #include <QRegularExpression>
 #include <glib.h>
+
+QString PrettyText::upgradeDividers(const QString& text)
+{
+    if (!text.contains(oldDivider())) return text;
+    auto lines = text.split(u'\n');
+    const auto blocks = Monoblock::sourceRanges(lines);
+    auto block = blocks.cbegin();
+    for (int i = 0; i < lines.size(); ++i) {
+        if (block != blocks.cend() && i == block->first) {
+            i = block->last;
+            ++block;
+        } else if (lines[i] == oldDivider()) {
+            lines[i] = rule();
+        }
+    }
+    return lines.join(u'\n');
+}
 
 namespace DocumentFormats {
 int displayColumns(QStringView text, int startColumn)
@@ -79,7 +97,15 @@ QVector<LineKind> classify(const QStringList& lines)
 {
     QVector<LineKind> kinds;
     kinds.reserve(lines.size());
+    const auto blocks = Monoblock::sourceRanges(lines);
+    auto block = blocks.cbegin();
     for (int i = 0; i < lines.size(); ++i) {
+        if (block != blocks.cend() && i == block->first) {
+            kinds.append(QVector<LineKind>(block->last - i + 1, LineKind{false}));
+            i = block->last;
+            ++block;
+            continue;
+        }
         const auto &line = lines[i];
         if (PrettyTable::isOpening(line)) {
             if (const auto grid = PrettyTable::parse(lines, i)) {

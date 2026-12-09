@@ -5,11 +5,13 @@
 #include "monohighlighter.h"
 #include "documentformats.h"
 #include "prettytext.h"
+#include "manuscripttext.h"
 
 #include <QApplication>
 #include <QAction>
 #include <QDialog>
 #include <QLineEdit>
+#include <QMimeData>
 #include <QListWidget>
 #include <QTimer>
 #include <QClipboard>
@@ -95,9 +97,9 @@ int main(int argc, char** argv)
     editor.finishTyping();
     editor.copyMonospacedBlock();
     check(app.clipboard()->text() == "\n\t--   one   \n\t2. two", "Code Enter, Tab and smart punctuation are literal");
-    editor.insertLiteral(QStringLiteral("\n") + close + u'\n' + QString(250, u'x'));
+    editor.insertLiteral(QStringLiteral("\n") + Monoblock::opening() + QStringLiteral("\ninner\n") + close + u'\n' + QString(250, u'x'));
     const auto manuscript = editor.manuscriptText();
-    check(manuscript.contains(PrettyText::escapeLiteral(close)), "Exact closing boundary can be inserted as content");
+    check(manuscript.contains(QStringLiteral("\ninner\n") + close + u'\n'), "An inner closing boundary stays literal in the saved manuscript");
     body = editor.textCursor().block();
     app.processEvents();
     editor.cursorRect();
@@ -116,9 +118,11 @@ int main(int argc, char** argv)
     check(!Monoblock::at(editor.textCursor().block()) && editor.manuscriptText().contains(PrettyText::escapeLiteral(close)), "Conversion protects literal notation");
     editor.undo();
     check(editor.manuscriptText() == manuscript, "Conversion is one undo operation");
-    const QString words = QStringLiteral("\tconst x = 1;   \n\n  // ``` and ━");
+    const QString words = QStringLiteral("\tconst x = 1;   \n\n  // ``` and ━, ◂one▸, \\◂one\\▸\n")
+        + Monoblock::opening(u"C++") + QStringLiteral("\nint count = 12;\n") + close
+        + u'\n' + Monoblock::opening() + u'\n' + QStringLiteral(" \\═").repeated(50) + u'\n' + close;
     const auto sample = QStringLiteral("Before\n") + Monoblock::opening(u"JavaScript") + u'\n'
-        + PrettyText::escapeLiteral(words) + u'\n' + close + QStringLiteral("\nAfter");
+        + words + u'\n' + close + QStringLiteral("\nAfter");
     editor.loadText(sample);
     const auto formatted = DocumentFormats::formattedDocument(&editor);
     check(DocumentFormats::fromRichText(*formatted) == sample, "Rich document recovers literal code and language");
@@ -182,7 +186,7 @@ int main(int argc, char** argv)
     app.processEvents();
     check(wide > 0 && editor.horizontalScrollBar()->maximum() < wide, "Shortening the longest code line shrinks its scroll range");
     const auto unicode = QString::fromUtf8("◂e\xCC\x81z");
-    editor.loadText(Monoblock::opening() + u'\n' + PrettyText::escapeLiteral(unicode) + u'\n' + close);
+    editor.loadText(Monoblock::opening() + u'\n' + unicode + u'\n' + close);
     editor.jumpTo(editor.document()->findBlockByNumber(1).position(), false);
     editor.setOverwriteMode(true);
     key(editor, Qt::Key_A, "a");
@@ -196,6 +200,96 @@ int main(int argc, char** argv)
     key(editor, Qt::Key_Return, "\r");
     check(!editor.hasListProposal() && editor.manuscriptText() == Monoblock::opening()
         + QStringLiteral("\n9.   list\n\n") + close + u'\n', "Smart lists and automatic blank lines stay suspended inside code");
+
+    const auto title = QStringLiteral("━ The Moon Ferry ━");
+    const auto link = QStringLiteral("Read ◖the departure notes◗ (#tit2\"A receipt for the tide\").");
+    const auto marks = QStringLiteral("  ◂one▸  \\◂one\\▸\t\\a  ");
+    const auto passage = title + u'\n' + marks + u'\n' + link;
+    editor.loadText(passage);
+    editor.selectRange(0, passage.size(), false);
+    editor.createMonospacedBlock({});
+    check(editor.manuscriptText() == Monoblock::opening() + u'\n' + passage + u'\n' + close + u'\n',
+          "Creating a block wraps the exact source of a title, backslashes, emphasis and a link");
+    const auto middle = editor.document()->findBlockByNumber(2);
+    app.processEvents();
+    editor.cursorRect(QTextCursor(middle));
+    const auto row = middle.layout()->lineAt(0);
+    for (int i = 0; i < marks.size(); ++i) {
+        if (marks[i] == u'\\' || PrettyText::reserved(marks[i]))
+            check(row.cursorToX(i + 1) > row.cursorToX(i), "Each literal backslash and triangle occupies visible space in Writing View");
+    }
+    editor.jumpTo(middle.position(), false);
+    editor.copyMonospacedBlock();
+    check(app.clipboard()->text() == passage, "Copy Block Contents keeps every source character");
+    editor.selectRange(middle.position(), middle.position() + marks.size(), false);
+    editor.copy();
+    check(app.clipboard()->text() == marks, "Copying a selection preserves both backslashes and both triangles");
+    editor.jumpTo(middle.position(), false);
+    app.clipboard()->setText(marks);
+    editor.paste();
+    check(ManuscriptText::blockText(middle) == marks + marks, "Pasting into a block inserts the original characters");
+    editor.undo();
+    key(editor, 0, QStringLiteral("◂"));
+    editor.finishTyping();
+    check(ManuscriptText::blockText(middle) == QStringLiteral("◂") + marks, "Typing a reserved symbol adds no backslash");
+    editor.undo();
+    ManuscriptText::VisibleText searchText;
+    check(searchText.reset(editor.document(), true).contains(marks), "Search sees all literal backslashes in a block");
+
+    const auto label = Monoblock::opening(u"C++");
+    const auto opening = Monoblock::opening();
+    const auto backslashes = QStringLiteral(" \\═").repeated(50);
+    const auto nestedBody = QStringLiteral("Name     Count\nApples      12\n\nPears        3\n\n")
+        + label + QStringLiteral("\nint count = 12;\n") + close + QStringLiteral("\n\n")
+        + opening + u'\n' + backslashes + u'\n' + close + u'\n';
+    const auto nested = opening + u'\n' + nestedBody + u'\n' + close;
+    editor.loadText(nested);
+    app.processEvents();
+    check(Monoblock::boundaryCount(editor.document()) == 2, "Two complete inner blocks belong to the single outer block");
+    for (auto line = editor.document()->begin().next(); line != editor.document()->lastBlock(); line = line.next()) {
+        const auto owner = Monoblock::at(line);
+        check(owner && owner->open == editor.document()->begin() && owner->close == editor.document()->lastBlock()
+            && !owner->boundary(line) && line.isVisible(), "Every inner boundary and blank line is visible in the outer block");
+    }
+    editor.jumpTo(editor.document()->findBlockByNumber(6).position(), false);
+    editor.copyMonospacedBlock();
+    check(app.clipboard()->text() == nestedBody, "Copying from the inner C++ opening copies the entire outer body");
+    check(DocumentFormats::importText(nested, true) == nested, "Plain-text import preserves all physical lines of nested examples");
+    const auto surrounding = QStringLiteral("Before\n") + nested + QStringLiteral("\nAfter");
+    editor.loadText(surrounding);
+    editor.selectRange(0, surrounding.size(), false);
+    editor.copy();
+    const auto* mime = app.clipboard()->mimeData();
+    check(mime->data("application/x-prettywriter-fragment-v2") == surrounding.toUtf8() &&
+        DocumentFormats::fromPrettyHtml(mime->html()) == std::optional<QString>(surrounding),
+        "Native and HTML clipboard selections preserve one complete outer block and all inner boundaries");
+    editor.loadText(label + QStringLiteral("\nint count = 12;\n") + close);
+    const auto codeLine = editor.document()->findBlockByNumber(1);
+    editor.selectRange(codeLine.position(), codeLine.position() + codeLine.length() - 1, false);
+    check(editor.canCreateMonospacedBlock(), "Selecting all the contents of a block can enclose it in an outer block");
+    editor.createMonospacedBlock({});
+    check(editor.manuscriptText() == opening + u'\n' + label + QStringLiteral("\nint count = 12;\n")
+        + close + u'\n' + close + u'\n', "Enclosing an existing block keeps its original labeled boundaries exactly");
+    const auto tableText = QStringLiteral("┌────────┐\n│ a   b  │\n└────────┘");
+    const auto tableExample = opening + u'\n' + label + u'\n' + close + u'\n' + tableText + u'\n' + close;
+    check(PrettyTable::normalizeImportedCells(tableExample, 4) == tableExample, "A table-shaped example after an inner close stays literal");
+    auto pairs = Monoblock::sourceRanges((opening + u'\n' + nested + u'\n' + label + u'\n' + close).split(u'\n'));
+    check(pairs.size() == 2 && pairs[0].first == 1 && pairs[1].language == u"C++", "An unmatched opening leaves later complete blocks intact");
+    QFile reference(":/help/Pretty-Text-Format.txt");
+    check(reference.open(QIODevice::ReadOnly), "The format specification opens offline");
+    const auto spec = QString::fromUtf8(reference.readAll());
+    check(spec.contains(nested), "The published nested example contains the exact fruit list, C++ block and backslashed strokes");
+    editor.loadText(spec);
+    const auto at = spec.indexOf(title);
+    editor.jumpTo(at, false);
+    editor.copyMonospacedBlock();
+    check(app.clipboard()->text().split(u'\n').size() == 5 && app.clipboard()->text().startsWith(title)
+        && app.clipboard()->text().endsWith(link), "The miniature manuscript copies as exactly five source lines");
+    const auto exampleTitle = QStringLiteral("━ Main title ━");
+    editor.jumpTo(spec.indexOf(exampleTitle), false);
+    editor.copyMonospacedBlock();
+    check(app.clipboard()->text().split(u'\n').size() == 6 && app.clipboard()->text().startsWith(exampleTitle)
+        && app.clipboard()->text().endsWith(u"─ ─ ─ ─ ─ Title 5"), "The title examples copy as a separate six-line block");
 
     Preferences prefs(files.filePath("settings.ini"));
     MainWindow window(prefs);

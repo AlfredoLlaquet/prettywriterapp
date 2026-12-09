@@ -398,12 +398,13 @@ QString normalizeImportedCells(const QString &source, int tabWidth)
 {
     if (!source.contains(u'┌') && !source.contains(u'┏') && !source.contains(u'╔')) return source;
     const auto lines = source.split(u'\n');
-    const auto lastCodeEnd = lines.lastIndexOf(Monoblock::closing());
+    const auto blocks = Monoblock::sourceRanges(lines);
+    auto block = blocks.cbegin();
     QStringList output;
     for (int i = 0; i < lines.size();) {
-        if (i < lastCodeEnd && Monoblock::openingLanguage(lines[i])) {
-            const auto end = lines.indexOf(Monoblock::closing(), i + 1);
-            while (i <= end) output.append(lines[i++]);
+        if (block != blocks.cend() && i == block->first) {
+            while (i <= block->last) output.append(lines[i++]);
+            ++block;
             continue;
         }
         auto grid = isOpening(lines[i]) ? parse(lines, i) : std::nullopt;

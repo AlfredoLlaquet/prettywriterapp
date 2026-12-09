@@ -105,7 +105,7 @@ int main(int argc, char **argv)
     auto withEmoji = PrettyTable::Table::create(1, 1, 5, PrettyTable::Border::Fine).value();
     withEmoji.rows[0][0] = "A";
     const auto exampleGrid = withEmoji.render().lines.join(u'\n');
-    const auto codeAndTable = Monoblock::opening() + u'\n' + PrettyText::escapeLiteral(exampleGrid)
+    const auto codeAndTable = Monoblock::opening() + u'\n' + exampleGrid
         + u'\n' + Monoblock::closing() + u'\n' + exampleGrid;
     editor.loadText(codeAndTable);
     require(exportFile(file, Format::Markdown, {}, &editor, &error), error);

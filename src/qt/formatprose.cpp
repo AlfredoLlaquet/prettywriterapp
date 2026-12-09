@@ -38,7 +38,7 @@ std::unique_ptr<QTextDocument> formattedDocument(ManuscriptEditor *editor)
             QTextCharFormat style;
             style.setFont(editor->prettyTextFont());
             cursor.setBlockCharFormat(style);
-            cursor.insertText(PrettyText::literalLine(ManuscriptText::blockText(block)).words, style);
+            cursor.insertText(ManuscriptText::blockText(block), style);
             continue;
         }
         const auto &rec = editor->model().record(block.blockNumber());
@@ -138,7 +138,7 @@ QString fromRichText(const QTextDocument &document, bool markdown)
         if (MonoblockExport::isCode(code)) {
             if (!block.previous().isValid() || !MonoblockExport::same(block.previous().blockFormat(), code))
                 lines.append(Monoblock::opening(MonoblockExport::language(code)));
-            lines.append(PrettyText::escapeLiteral(block.text()));
+            lines.append(block.text());
             if (!block.next().isValid() || !MonoblockExport::same(block.next().blockFormat(), code))
                 lines.append(Monoblock::closing());
             continue;
@@ -473,7 +473,7 @@ std::optional<QString> fromPrettyHtml(const QString& html)
         if (tag == "pre") {
             const auto open = Monoblock::opening(p.attribute("data-language"));
             lines << (open.isEmpty() ? Monoblock::opening() : open)
-                  << PrettyText::escapeLiteral(p.text()) << Monoblock::closing();
+                  << p.text() << Monoblock::closing();
             continue;
         }
         if (tag == "table") {

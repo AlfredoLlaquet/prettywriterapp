@@ -1,8 +1,11 @@
 #include "mainwindow.h"
 #include "commandshortcuts.h"
 #include "preferences.h"
+#include "monoblock.h"
+#include "prettytext.h"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -23,6 +26,43 @@ namespace {
 class FormatReferenceView final : public QTextBrowser {
 public:
     using QTextBrowser::QTextBrowser;
+    void showReference(const QString& source, const QFont& monospace, bool showSource)
+    {
+        if (showSource) {
+            document()->setDefaultFont(monospace);
+            setPlainText(source);
+            return;
+        }
+        clear();
+        document()->setDefaultFont(font());
+        QTextCursor out(document());
+        const auto lines = source.split(u'\n');
+        const auto blocks = Monoblock::sourceRanges(lines);
+        auto block = blocks.cbegin();
+        bool first = true;
+        for (int i = 0; i < lines.size(); ++i) {
+            const bool example = block != blocks.cend() && i >= block->first;
+            if (example && i == block->last) { ++block; continue; }
+            if (example && i == block->first) continue;
+            const auto& line = lines[i];
+            const int heading = example ? 0 : PrettyText::heading(line);
+            QTextBlockFormat paragraph;
+            QTextCharFormat style;
+            if (example) {
+                paragraph.setLeftMargin(12);
+                paragraph.setNonBreakableLines(true);
+                paragraph.setBackground(palette().alternateBase());
+                style.setFont(monospace);
+            } else if (heading) {
+                style.setFontWeight(QFont::Bold);
+                paragraph.setHeadingLevel(heading < 0 ? 1 : heading + 1);
+            }
+            if (first) { out.setBlockFormat(paragraph); first = false; }
+            else out.insertBlock(paragraph, style);
+            out.insertText(heading ? PrettyText::analyze(line).words : line, style);
+        }
+        moveCursor(QTextCursor::Start);
+    }
 protected:
     QMimeData *createMimeDataFromSelection() const override
     {
@@ -312,13 +352,21 @@ void MainWindow::showFormatReference()
     auto *find = new QLineEdit(dialog);
     find->setAccessibleName(tr("Find in the specification"));
     find->setPlaceholderText(tr("Find in the specification"));
-    layout->addWidget(find);
+    auto *sourceToggle = new QCheckBox(tr("Show Pretty Text source"), dialog);
+    auto *tools = new QHBoxLayout;
+    tools->addWidget(find, 1);
+    tools->addWidget(sourceToggle);
+    layout->addLayout(tools);
     auto *reader = new FormatReferenceView(dialog);
     reader->setAccessibleName(tr("Pretty Text format reference"));
     reader->setReadOnly(true);
-    reader->setFont(prefs_.rawFont());
     reader->setLineWrapMode(QTextEdit::WidgetWidth);
-    reader->setPlainText(contents(":/help/Pretty-Text-Format.txt"));
+    const auto source = contents(":/help/Pretty-Text-Format.txt");
+    const auto show = [reader, source, monospace = prefs_.rawFont()](bool showSource) {
+        reader->showReference(source, monospace, showSource);
+    };
+    show(false);
+    connect(sourceToggle, &QCheckBox::toggled, reader, show);
     layout->addWidget(reader);
     const auto search = [find, reader](bool previous) {
         if (find->text().isEmpty()) return;
