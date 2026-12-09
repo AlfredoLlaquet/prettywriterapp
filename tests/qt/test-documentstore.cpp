@@ -2,6 +2,7 @@
 #include "qt/documentstore.h"
 #include "qt/livesaveschedule.h"
 #include <QSemaphore>
+#include <QDirIterator>
 #include "qt/manuscriptpath.h"
 
 #include <QCoreApplication>
@@ -458,6 +459,57 @@ void oneSecondTargetUsesQuietTimeAndRemainsBounded()
     schedule.edited(9010);
     CHECK(schedule.delayUntilSave(9010, 1000) == 1000);
 }
+void automaticSaveWaitsForAnIndivisibleEdit(const QString &path)
+{
+    Fixture f(path, "Original");
+    bool pasteInProgress = true;
+    f.store.editInProgress = [&] { return pasteInProgress; };
+    f.store.configureLiveSave(true, 1);
+    f.edit("Partial paste");
+    bool deadlinePassed = false;
+    QTimer::singleShot(1350, [&] { deadlinePassed = true; });
+    WAIT_FOR(f.store, f.error, deadlinePassed);
+    CHECK(f.snapshots == 0 && contents(path) == "Original");
+    f.edit(QStringLiteral("Complete paste — including the end.\n\n"));
+    pasteInProgress = false;
+    WAIT_FOR(f.store, f.error, !f.store.isDirty());
+    CHECK(f.snapshots == 1 && contents(path) == f.text.toUtf8());
+}
+
+void discardCancelsAnUntitledDraftBeforePublication()
+{
+    const auto previousDrafts = DocumentStore::recoveryDrafts();
+    QSemaphore entered, resume;
+    DocumentStore store(nullptr, [&] { entered.release(); resume.acquire(); });
+    int published = 0, closed = 0;
+    QString error;
+    store.setSnapshotProvider([] { return QStringLiteral("Untitled draft to discard"); });
+    store.captureFormat = [] {
+        DocumentStore::FormatState format;
+        format.companions.append({".characters", std::nullopt, "Cèlia, the pilot\n"});
+        return format;
+    };
+    store.onPublished = [&](const QString &, const QByteArray &) { ++published; };
+    store.onReadyToClose = [&] { ++closed; };
+    store.onError = [&](const QString &message) { error=message; };
+    store.configureLiveSave(true,1);
+    store.markEdited();
+    WAIT_FOR(store,error,entered.available()>0);
+    entered.acquire();
+    store.beginCloseConfirmation();
+    store.discardAndClose();
+    // Discard must finish only after the worker can no longer publish.
+    resume.release(2);
+    WAIT_FOR(store,error,closed==1 && !store.isSaving());
+    CHECK(published == 0 && error.isEmpty() && store.draftPath().isEmpty());
+    CHECK(DocumentStore::recoveryDrafts()==previousDrafts);
+    const QDir stateDir(QDir(QString::fromUtf8(qgetenv("XDG_DATA_HOME"))).filePath("prettywriter/drafts"));
+    if (stateDir.exists()) {
+        QDirIterator entries(stateDir.path(),QStringList{"*.characters*","*.companions-pending"},QDir::Files,QDirIterator::Subdirectories);
+        CHECK(!entries.hasNext());
+    }
+}
+
 void blockedWriterAndSecondManuscript(const QTemporaryDir &tmp)
 {
     const QString first = tmp.filePath(QStringLiteral("Cèlia.pretty.txt"));
@@ -526,6 +578,8 @@ int main(int argc, char **argv)
     QCoreApplication application(argc, argv);
     oneSecondTargetUsesQuietTimeAndRemainsBounded();
     blockedWriterAndSecondManuscript(work);
+    automaticSaveWaitsForAnIndivisibleEdit(work.filePath("long-paste.pretty.txt"));
+    discardCancelsAnUntitledDraftBeforePublication();
     datedBackupAndLatestClose(work.filePath(QStringLiteral("Títol 日本 🐦.txt")));
     oldSnapshotCannotMarkNewEditSaved(work.filePath("revisions.txt"));
     closeWithNewerQueuedEdit(work.filePath("discard-queued.txt"));

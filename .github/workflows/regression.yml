@@ -15,7 +15,7 @@ jobs:
       - name: Install the test desktop and independent document readers
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates build-essential pkgconf qt6-base-dev qt6-qpa-plugins libkf6syntaxhighlighting-dev libglib2.0-dev libarchive-dev libhunspell-dev hunspell-en-us mythes-en-us poppler-utils python3 xvfb xauth libxcb-cursor0 fonts-dejavu-core fonts-noto-color-emoji
+          apt-get install -y --no-install-recommends git ca-certificates build-essential pkgconf qt6-base-dev qt6-qpa-plugins libkf6syntaxhighlighting-dev libglib2.0-dev libarchive-dev libhunspell-dev hunspell-en-us mythes-en-us poppler-utils python3 python3-pil xvfb xauth libxcb-cursor0 fonts-dejavu-core fonts-noto-color-emoji
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

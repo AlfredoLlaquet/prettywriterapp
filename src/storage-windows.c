@@ -359,8 +359,9 @@ still_named(const wchar_t *wide, const gchar *path, const CwFileIdentity *origin
 
 gboolean
 cw_disk_write(const gchar *path, const CwDiskSnapshot *disk, const gchar *bytes, gsize size,
-              CwWriteGate *gate, CwFileIdentity *next, GError **error)
+              gboolean private_file, CwWriteGate *gate, CwFileIdentity *next, GError **error)
 {
+    (void)private_file; /* The private draft directory supplies its inherited access permissions. */
     g_autofree wchar_t *wide = native_path(path);
     HANDLE old = INVALID_HANDLE_VALUE;
     if (disk->bytes) {

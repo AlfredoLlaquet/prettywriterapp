@@ -249,7 +249,7 @@ commit_bytes(CwFile *file, const TextFormat *format, const gchar *text, CwWriteG
     if (!raw)
         return FALSE;
     CwFileIdentity next;
-    if (!cw_disk_write(file->path, &file->disk, raw, size, gate, &next, error))
+    if (!cw_disk_write(file->path, &file->disk, raw, size, FALSE, gate, &next, error))
         return FALSE;
     if (file->disk.bytes && file->disk.size == size && !memcmp(raw, file->disk.bytes, size))
         return TRUE;

@@ -16,7 +16,7 @@ gboolean cw_disk_read(const gchar *path, const CwTargetStamp *stamp, CwDiskSnaps
                       GError **error);
 gchar *cw_disk_backup(const gchar *path, const CwDiskSnapshot *snapshot, GError **error);
 gboolean cw_disk_write(const gchar *path, const CwDiskSnapshot *snapshot, const gchar *bytes,
-                       gsize size, CwWriteGate *gate, CwFileIdentity *next, GError **error);
+                       gsize size, gboolean private_file, CwWriteGate *gate, CwFileIdentity *next, GError **error);
 
 void cw_disk_changed(GError **error, const gchar *path);
 gboolean cw_disk_may_write(CwWriteGate *gate, gboolean publish, GError **error);

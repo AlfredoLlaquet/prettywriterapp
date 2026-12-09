@@ -1,4 +1,5 @@
 #include "draft.h"
+#include "storage-platform.h"
 #include <errno.h>
 #include <glib/gstdio.h>
 #include <string.h>
@@ -27,14 +28,21 @@ cw_draft_prepare(gchar **path, GError **error)
 }
 
 gboolean
-cw_draft_write(gchar **path, const gchar *text, GError **error)
+cw_draft_write_guarded(gchar **path, const gchar *text, CwWriteGate *gate, GError **error)
 {
-    if (!cw_draft_prepare(path, error))
+    if (!cw_disk_may_write(gate, FALSE, error) || !cw_draft_prepare(path, error))
         return FALSE;
     while (g_str_has_prefix(text, "\357\273\277"))
         text += 3;
-    return g_file_set_contents_full(*path, text, -1,
-               G_FILE_SET_CONTENTS_CONSISTENT | G_FILE_SET_CONTENTS_DURABLE, 0600, error);
+
+    CwTargetStamp stamp;
+    CwDiskSnapshot disk = { 0 };
+    if (!cw_file_stamp_target(*path, &stamp, error) ||
+        (stamp.exists && !cw_disk_read(*path, &stamp, &disk, error))) return FALSE;
+    CwFileIdentity next;
+    gboolean ok = cw_disk_write(*path, &disk, text, strlen(text), TRUE, gate, &next, error);
+    g_free(disk.bytes);
+    return ok;
 }
 
 void

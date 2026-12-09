@@ -42,7 +42,12 @@ class HTML(HTMLParser):
 
 
 def check_export(fmt, path):
-    if fmt in ("txt","fixed"): assert path.read_text()==SOURCE
+    if fmt in ("txt","fixed"):
+        # Writing View exports the link as its label followed by the address.
+        # Fixed-column export uses two spaces after a sentence.
+        text=SOURCE.replace("◖notes◗","notes")
+        if fmt=="fixed": text=text.replace(". Read", ".  Read")
+        assert path.read_bytes()==text.encode()
     elif fmt=="pdf":
         text=subprocess.check_output(["pdftotext","-layout",str(path),"-"],text=True)
         for word in ("Harbor","bold","italic","notes","Seed"): assert word in text,word

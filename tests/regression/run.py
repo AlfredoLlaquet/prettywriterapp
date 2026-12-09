@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import random
 import subprocess
 import sys
@@ -77,6 +78,52 @@ def closing():
           step("confirm","Save and Close",state("Anchor",6,dirty=False),wait=True),
           step("menu","Window|Reopen closed tab",state("Kept"+BEGIN,4,dirty=False),wait=True)]
     return s, "Kept"+BEGIN
+
+
+def file_commands():
+    text="Now"+BEGIN
+    return [step("key","Ctrl+PgUp",state(BEGIN,0,dirty=False)),
+            step("type","Now",state(text,3)),
+            step("backup","",state(text,3),wait=True),
+            step("menu","File|Save As…",{"text":text,"dirty":True}),
+            step("cancel-chooser","",state(text,3),wait=True),
+            step("open-pretty-source","",{"text":"Source","dirty":False,"tabs":3,"focus":True},wait=True)], BEGIN
+
+
+def settings():
+    text="Now"+BEGIN
+    return [step("settings","turn on",state(BEGIN,len(BEGIN)-1,dirty=False),wait=True),
+            step("key","Ctrl+PgUp",state(BEGIN,0,dirty=False)),
+            step("type","Now",state(text,3)),
+            step("compose","pending",state(text,3,dirty=False),wait=True),
+            step("commit","é",state("Nowé"+BEGIN,4)),
+            step("inspect","",state("Nowé"+BEGIN,4,dirty=False),wait=True)],"Nowé"+BEGIN
+
+
+def stale_confirmation():
+    text="New"+BEGIN
+    return [step("key","Ctrl+PgUp",state(BEGIN,0,dirty=False)),step("type","New",state(text,3)),
+            step("menu","Window|Close tab",{"dirty":True,"focus":False}),
+            step("late-edit","er",{"dirty":True,"text":"Newer"+BEGIN,"focus":False}),
+            step("confirm","Discard and Close",state("Newer"+BEGIN,5),names=[NAME],wait=True)], BEGIN
+
+
+def application_close(restore,live,choice,window=False):
+    first="Saved"+BEGIN
+    steps=[step("key","Ctrl+PgUp",state(BEGIN,0,dirty=False)),
+           step("type","Saved",state(first,5)),
+           step("menu","File|New File",{"text":"","focus":True,"dirty":False,"tabs":3},wait=True),
+           step("type","Untitled draft",{"text":"Untitled draft","focus":True,"dirty":True})]
+    for response in ("Keep Editing", choice):
+        steps.append(step("window-close" if window else "menu","" if window else "File|Quit Pretty Writer™",
+                          {"text":"Untitled draft","focus":False}))
+        names=[NAME,"Untitled"] + (["draft"] if restore else [])
+        steps.append(step("confirm",response,{} if response!="Keep Editing" else {"text":"Untitled draft","dirty":True,"focus":True},
+                          names=names,wait=True))
+    if choice=="Save and Close" and not restore:
+        steps.append(step("cancel-chooser","",{"text":"Untitled draft","dirty":True,"focus":True},wait=True))
+    else: steps.append(step("finish-quit","",{}))
+    return steps,first if choice=="Save and Close" else BEGIN
 
 
 def generated(initial, operations):
@@ -212,6 +259,29 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
             if location.exists(): print(location.read_text(),file=sys.stderr)
             else: print((out/"process.log").read_text()[-2400:], file=sys.stderr)
             raise AssertionError(f"{case}: installed editing failed ({result.returncode})")
+        if case=="settings" or case.startswith("application-close"):
+            # Start a new installed process with the original profile. Supply
+            # no filenames on restart so draft and tab restoration are real.
+            restart=out/"restart"
+            restart.mkdir(exist_ok=True)
+            env["PRETTYWRITER_TEST_DIRECTORY"]=str(restart.resolve())
+            if case=="settings":
+                restart_steps=[step("settings","verify",{})]
+                arguments=[str(binary),"--",str(document)]
+            else:
+                restore="restore-on" in case
+                saved_draft=restore and "save" in case
+                if saved_draft: wanted={"text":"Untitled draft","tabs":3}
+                elif restore: wanted={"tabs":2}
+                else: wanted={"text":"","tabs":1}
+                restart_steps=[step("inspect","",wanted)]
+                arguments=[str(binary)]
+            write_json(restart/"steps.json",restart_steps)
+            with (restart/"process.log").open("w") as log:
+                restarted=subprocess.run(arguments,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=25)
+            if restarted.returncode or not (restart/"passed").exists():
+                diff=restart/"first-difference.json"
+                raise AssertionError(f"{case}: restart differs: {diff.read_text() if diff.exists() else restarted.returncode}")
         if case=="inventory":
             with Path(__file__).with_name("command-coverage.tsv").open() as reference:
                 coverage={row["command_id"]: row for row in csv.DictReader(reference,delimiter="\t")}
@@ -230,13 +300,13 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary",type=Path)
     parser.add_argument("evidence",type=Path)
-    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","all"),default="all")
+    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","file-commands","settings","stale-confirmation","application-close","all"),default="all")
     parser.add_argument("--seed",type=int,default=None)
     parser.add_argument("--operations",type=int,default=20)
     parser.add_argument("--replay",type=Path)
     args=parser.parse_args()
     binary=args.binary.resolve()
-    cases={"scripted":scripted,"closing":closing,"inventory":lambda:([step("inventory","",{})],BEGIN)}
+    cases={"scripted":scripted,"closing":closing,"file-commands":file_commands,"settings":settings,"stale-confirmation":stale_confirmation,"inventory":lambda:([step("inventory","",{})],BEGIN)}
     errors=[]
     for name,factory in cases.items():
         if args.case not in ("all",name): continue
@@ -245,6 +315,19 @@ def main():
             drive(binary,args.evidence/name,name,BEGIN,steps,expected)
         except (OSError,ValueError,AssertionError,subprocess.SubprocessError) as error:
             print(error,file=sys.stderr); errors.append(name)
+    if args.case in ("all","application-close"):
+        for restore in (False,True):
+            for live in (False,True):
+                for choice in ("Save and Close","Discard and Close"):
+                    case=f"application-close-{'restore-on' if restore else 'restore-off'}-live-{int(live)}-{'save' if choice.startswith('Save') else 'discard'}"
+                    try:
+                        steps,expected=application_close(restore,live,choice,window=live)
+                        # A long live interval leaves the confirmation data
+                        # dirty while keeping automatic saving enabled.
+                        config=f"[editor]\nlive-save={str(live).lower()}\nsave-delay=600\nreopen-last={str(restore).lower()}\n"
+                        drive(binary,args.evidence/case,case,BEGIN,steps,expected,config)
+                    except (OSError,ValueError,AssertionError,subprocess.SubprocessError) as error:
+                        print(error,file=sys.stderr);errors.append(case)
     if args.case in ("all","generated"):
         try: run_generated(binary,args.evidence/"generated",args.seed if args.seed is not None else random.SystemRandom().getrandbits(63),args.operations,args.replay)
         except (OSError,ValueError,AssertionError,subprocess.SubprocessError) as error:

@@ -16,6 +16,13 @@
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPlainTextEdit>
+#include <QLabel>
+#include <QCheckBox>
+#include <QSpinBox>
+#include <QInputMethodEvent>
+#include <QLineEdit>
+#include <QFrame>
+#include <QStyleFactory>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QTabWidget>
@@ -68,6 +75,13 @@ QJsonObject snapshot(QWidget *w) {
             {"line",cursor.blockNumber()}, {"scroll",e->verticalScrollBar()->value()},
             {"readonly",e->isReadOnly()}, {"tab",title}, {"tabs",tabs->count()}};
 }
+void returnToWriter(QWidget *window,QPlainTextEdit *editor)
+{
+    // Finish the dialog gesture by activating the manuscript surface. No
+    // editor command or cursor movement is involved.
+    window->activateWindow();
+    editor->setFocus(Qt::OtherFocusReason);
+}
 QString perform(const QJsonObject &s, QWidget *w) {
     const auto op = s.value("action").toString(), argument = s.value("value").toString();
     auto *e = editor(w);
@@ -97,9 +111,78 @@ QString perform(const QJsonObject &s, QWidget *w) {
             }
         }
         return "Cannot find enabled menu command " + argument;
+    } else if (op == "open-pretty-source") {
+        const auto sibling=QDir::cleanPath(QDir(QString::fromUtf8(qgetenv("XDG_CONFIG_HOME"))+"/..").absoluteFilePath("Source.pretty.txt"));
+        QFile source(sibling);
+        if (!source.open(QIODevice::WriteOnly) || source.write("Source")!=6) return "Cannot create source fixture.";
+        source.close();
+        QTimer choose;
+        choose.setInterval(15);
+        QObject::connect(&choose,&QTimer::timeout,[&] {
+            auto *picker=qobject_cast<QFileDialog *>(QApplication::activeModalWidget());
+            if (!picker) return;
+            auto *filename=picker->findChild<QLineEdit *>("fileNameEdit");
+            if (!filename) return;
+            picker->setDirectory(QFileInfo(sibling).absolutePath());
+            filename->setText(QFileInfo(sibling).fileName());
+            if (picker->selectedFiles()!=QStringList{sibling}) return;
+            choose.stop();
+            static_cast<QDialog *>(picker)->accept();
+        });
+        choose.start();
+        return perform({{"action","menu"},{"value","File|Open as Pretty Text…"}},w);
+    } else if (op == "backup") {
+        const auto error=perform({{"action","menu"},{"value","Tools|Compare with startup backup…"}},w);
+        if (!error.isEmpty()) return error;
+        auto *box=w->findChild<QDialog *>("backupComparisonDialog");
+        if (!box || !waitFor([&] { return box->isVisible(); })) return "No startup backup comparison.";
+        auto *oldPane=box->findChild<QWidget *>("startupBackup")->findChild<QPlainTextEdit *>();
+        auto *nowPane=box->findChild<QWidget *>("currentManuscript")->findChild<QPlainTextEdit *>();
+        if (!waitFor([&] { return oldPane->toPlainText()=="Moon" && nowPane->toPlainText()=="NowMoon"; }))
+            return "The startup backup comparison did not show the old and edited first line.";
+        box->close();
+        returnToWriter(w,e);
+    } else if (op == "settings") {
+        const auto error=perform({{"action","menu"},{"value","Settings|Settings…"}},w);
+        if (!error.isEmpty()) return error;
+        QSpinBox *interval=nullptr;
+        if (!waitFor([&] {
+            for (auto *widget : QApplication::topLevelWidgets())
+                if (widget->isVisible() && (interval=widget->findChild<QSpinBox *>("liveSaveInterval"))) return true;
+            return false;
+        })) return "Settings did not open the save interval control.";
+        auto *dialog=interval->window();
+        QCheckBox *live=nullptr;
+        for (auto *box : dialog->findChildren<QCheckBox *>())
+            if (label(box->text())=="Save live while typing") live=box;
+        if (!live) return "The Save live while typing checkbox is missing.";
+        if (argument=="turn on") {
+            if (!live->isChecked()) live->click();
+            interval->setFocus();
+            interval->selectAll();
+            key(interval,Qt::Key_1,{},"1");
+            key(interval,Qt::Key_Tab);
+        }
+        if (!live->isChecked() || interval->value()!=1) return "The saved interval or checkbox differs.";
+        dialog->close();
+        returnToWriter(w,e);
+    } else if (op == "compose" || op == "commit") {
+        QInputMethodEvent input(op=="compose" ? argument : QString(), {});
+        if (op=="commit") input.setCommitString(argument);
+        QApplication::sendEvent(e,&input);
+    } else if (op == "late-edit") {
+        // Model a previously queued edit delivered while confirmation is open.
+        auto cursor=e->textCursor();
+        cursor.insertText(argument);
+        e->setTextCursor(cursor);
+    } else if (op == "window-close") {
+        w->close();
     } else if (op == "confirm") {
         auto *box = w->findChild<QMessageBox *>("confirmClose");
         if (!box || !box->isVisible()) return "The close confirmation did not open.";
+        for (const auto &name : s.value("names").toArray())
+            if (!box->informativeText().contains(name.toString(),Qt::CaseInsensitive))
+                return "The confirmation does not name " + name.toString() + ": " + box->informativeText();
         QStringList found;
         for (auto *b : box->buttons()) found << label(b->text());
         const QStringList expected{"Discard and Close", "Keep Editing", "Save and Close"};
@@ -113,6 +196,52 @@ QString perform(const QJsonObject &s, QWidget *w) {
                 if (label(b->text()) == argument) { b->click(); return {}; }
             return "Unknown close decision.";
         }
+    } else if (op == "appearance") {
+        const QDir outputDir(QString::fromUtf8(qgetenv("PRETTYWRITER_TEST_DIRECTORY")));
+        QApplication::setCursorFlashTime(0);
+        w->resize(1400,800);
+        QApplication::processEvents();
+        for (auto c : QString("the")) key(e, c.toUpper().unicode(), {}, QString(c));
+        auto *ghost = e->findChild<QLabel *>("synonymCompletionHint");
+        auto *footer = w->findChild<QAbstractButton *>("crumbsWebsite");
+        if (!ghost || !waitFor([&] { return ghost->isVisible(); }) || !footer || !footer->isVisible())
+            return "The installed window lacks the reference inline suggestion or footer.";
+        auto *viewport = e->viewport();
+        const QRect rect(ghost->mapTo(viewport,QPoint(0,0))+QPoint(2,-3),ghost->size()+QSize(-2,6));
+        auto suffix = [&](const char *name) { viewport->grab(rect).save(outputDir.filePath(name)); };
+        const auto ending=ghost->text();
+        const auto ghostSize=ghost->size();
+        ghost->setFixedSize(ghostSize);
+        suffix("suffix-suggested.png");
+        ghost->setText({}); suffix("suffix-empty.png"); ghost->setText(ending);
+        const auto global=viewport->mapToGlobal(rect.topLeft());
+        QJsonObject geometry{{"logical_x",global.x()},{"logical_y",global.y()},
+                             {"logical_width",rect.width()},{"logical_height",rect.height()},
+                             {"device_pixel_ratio",viewport->devicePixelRatioF()},{"suffix",ending}};
+        output(outputDir.filePath("region.json"),QJsonDocument(geometry).toJson());
+        key(e,Qt::Key_F5);
+        if (!waitFor([&] { return e->toPlainText().contains("the pilot"); })) return "F5 did not accept the measured suffix.";
+        key(e,Qt::Key_Home);
+        suffix("suffix-accepted.png");
+        key(e,Qt::Key_Z,Qt::ControlModifier);
+        key(e,Qt::Key_Escape);
+        key(e,Qt::Key_Home);
+        suffix("suffix-accepted-empty.png");
+        footer->setFixedSize(footer->size());
+        const auto text=footer->text();
+        auto footerPair=[&](const QString& name) {
+            footer->setText(text);
+            footer->grab().save(outputDir.filePath("footer-"+name+".png"));
+            footer->setText("");
+            footer->grab().save(outputDir.filePath("footer-"+name+"-blank.png"));
+            footer->setText(text);
+        };
+        footerPair("original");
+        footer->setStyleSheet("color:#ffffff;background:#242424;border:0;padding:0;");
+        footerPair("readable");
+        footer->setStyleSheet("color:#303030;background:#242424;border:0;padding:0;");
+        footerPair("unreadable");
+        w->grab().save(outputDir.filePath("accepted-window.png"));
     } else if (op == "inventory") {
         key(e, Qt::Key_F1);
         QTreeWidget *table = nullptr;
@@ -154,7 +283,19 @@ void run() {
     if (!trace.open(QIODevice::WriteOnly | QIODevice::Truncate)) qFatal("Cannot write observed states");
     for (int i=0; i<steps.size(); ++i) {
         const auto step = steps.at(i).toObject();
+        if (step.value("action")=="finish-quit") {
+            // A successful close must end the real process through its own
+            // application event loop. There is deliberately no artificial quit.
+            const auto directory=outputDir.absolutePath();
+            QObject::connect(qApp,&QCoreApplication::aboutToQuit,qApp,[directory,i] {
+                if (manuscriptWindow()) return;
+                output(QDir(directory).filePath("passed"),QByteArray::number(i+1));
+            });
+            QTimer::singleShot(15000,qApp,[] { QApplication::exit(19); });
+            return;
+        }
         auto error = perform(step,w);
+        if (i+1<steps.size() && steps.at(i+1).toObject().value("action")=="finish-quit" && error.isEmpty()) continue;
         const auto expected = step.value("expect").toObject();
         QJsonObject actual;
         const auto matches = [&] {
@@ -187,6 +328,7 @@ class InstalledEditingPlugin final : public QGenericPlugin {
 public:
     QObject *create(const QString &key, const QString &) override {
         if (key != "prettywriter-regression" || qEnvironmentVariableIsEmpty("PRETTYWRITER_TEST_DIRECTORY")) return nullptr;
+        QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
         QTimer::singleShot(0, run);
         return new QObject;
     }

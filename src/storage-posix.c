@@ -350,7 +350,7 @@ lock_original(const gchar *path, const CwDiskSnapshot *disk, struct stat *curren
 
 gboolean
 cw_disk_write(const gchar *path, const CwDiskSnapshot *disk, const gchar *raw, gsize size,
-              CwWriteGate *gate, CwFileIdentity *next, GError **error)
+              gboolean private_file, CwWriteGate *gate, CwFileIdentity *next, GError **error)
 {
     struct stat current = { 0 };
     gint fd = -1;
@@ -366,7 +366,8 @@ cw_disk_write(const gchar *path, const CwDiskSnapshot *disk, const gchar *raw, g
         }
     }
 
-    mode_t mode = existing ? current.st_mode & 07777 : 0666;
+    mode_t mode = private_file ? 0600 : 0666;
+    if (existing && !private_file) mode = current.st_mode & 07777;
     g_autofree gchar *stage = stage_bytes(path, raw, size, mode, existing, next, error);
     gboolean ok = FALSE;
     if (stage && (!existing || still_current(fd, path, &current,

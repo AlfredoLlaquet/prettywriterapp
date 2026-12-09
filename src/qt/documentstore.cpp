@@ -38,6 +38,19 @@ QByteArray manuscriptBytes(const QString &snapshot, int provisionalMarker, bool 
 enum class Operation { Save, SaveAs, Draft, Discard };
 enum class Closing { No, Confirming, Saving, KeepingDraft, Discarding, Done };
 
+// A named save can fail after claiming its atomic replacement. Its fallback
+// draft needs a separate publication claim so Discard can still cancel it.
+struct WritePermission {
+    CwWriteGate manuscript{};
+    CwWriteGate recovery{};
+
+    void cancel()
+    {
+        cw_write_gate_cancel(&manuscript);
+        cw_write_gate_cancel(&recovery);
+    }
+};
+
 struct Request {
     Operation operation = Operation::Save;
     QString destination;
@@ -103,13 +116,18 @@ public:
     QHash<QString, QByteArray> recoveryCompanionBytes;
 
     bool saveRecovery(const QByteArray &text, const std::optional<DocumentStore::FormatState> &format,
-                      bool named, QString *error)
+                      bool named, CwWriteGate *gate, bool &canceled, QString *error)
     {
         GError *failure = nullptr;
-        if (!format || format->companions.isEmpty()) {
-            if (cw_draft_write(&draft, text.constData(), &failure)) return true;
+        auto writeText = [&] {
+            if (cw_draft_write_guarded(&draft, text.constData(), gate, &failure)) return true;
+            canceled = g_error_matches(failure, G_IO_ERROR, G_IO_ERROR_CANCELLED);
             *error = takeError(failure);
             return false;
+        };
+        if (!format || format->companions.isEmpty()) {
+            if (draft && !FormatCompanion::recover(localPath(draft), error)) return false;
+            return writeText();
         }
         if (!cw_draft_prepare(&draft, &failure)) {
             *error = takeError(failure);
@@ -137,9 +155,8 @@ public:
         }
         if (!FormatCompanion::finish(path, error) ||
             !FormatCompanion::stage(path, text, snapshot, false, error)) return false;
-        if (!cw_draft_write(&draft, text.constData(), &failure)) {
+        if (!writeText()) {
             QFile::remove(path + ".companions-pending");
-            *error = takeError(failure);
             return false;
         }
         if (!FormatCompanion::finish(path, error)) return false;
@@ -150,7 +167,7 @@ public:
 
 
     Result perform(const Request &request, const QString &snapshot, int provisionalMarker,
-                   bool literalGuillemets, bool needRecovery, CwWriteGate *gate)
+                   bool literalGuillemets, bool needRecovery, WritePermission &permission)
     {
         Result result;
         if (request.operation != Operation::Discard &&
@@ -158,11 +175,11 @@ public:
             result.error = QObject::tr("The manuscript contains a NUL or an invalid Unicode character.");
         } else {
             const QByteArray utf8 = manuscriptBytes(snapshot, provisionalMarker, literalGuillemets);
-            result = write(request, utf8, gate);
+            result = write(request, utf8, &permission.manuscript);
             if (!result.ok && !result.canceled && needRecovery &&
                 (request.operation == Operation::Save || request.operation == Operation::SaveAs)) {
                 QString failure;
-                result.recovered = saveRecovery(utf8, request.format, file != nullptr, &failure);
+                result.recovered = saveRecovery(utf8, request.format, file != nullptr, &permission.recovery, result.canceled, &failure);
                 result.error += result.recovered ? QObject::tr(" Your edits are in the recovery draft %1.").arg(localPath(draft))
                     : QObject::tr(" The recovery draft could not be saved. %1").arg(failure);
             }
@@ -232,7 +249,7 @@ public:
                 break;
             }
             case Operation::Draft:
-                result.ok = saveRecovery(utf8, request.format, !source.isEmpty(), &result.error);
+                result.ok = saveRecovery(utf8, request.format, !source.isEmpty(), gate, result.canceled, &result.error);
                 break;
             case Operation::Discard:
                 break;
@@ -288,7 +305,7 @@ public:
     ~State()
     {
         timer.stop();
-        cw_write_gate_cancel(gate.get());
+        if (gate) gate->cancel();
         workers.waitForDone();
     }
 
@@ -299,7 +316,7 @@ public:
     LiveSaveSchedule timing;
     QThreadPool workers;
     DiskDocument disk;
-    std::shared_ptr<CwWriteGate> gate;
+    std::shared_ptr<WritePermission> gate;
     std::function<QStringList()> snapshotProvider;
     std::function<int()> provisionalMarker;
     std::function<bool()> literalGuillemets;
@@ -416,7 +433,7 @@ public:
         else if (request.requireUnused)
             request.format.emplace();
         const bool needRecovery = dirty() || request.operation == Operation::Save;
-        auto writingGate = std::make_shared<CwWriteGate>();
+        auto writingGate = std::make_shared<WritePermission>();
         gate = writingGate;
         activeAutomatic = request.automatic;
         message = request.operation == Operation::Discard ? QStringLiteral("Discarding unsaved changes") :
@@ -425,7 +442,7 @@ public:
         workers.start([this, request, snapshot, pendingMarker, literalQuotes, captured, metadata, writingGate, needRecovery] {
             const auto text = snapshot.size() == 1 ? snapshot.first() : snapshot.join(u'\n');
             if (beforeWrite) beforeWrite();
-            Result result = disk.perform(request, text, pendingMarker, literalQuotes, needRecovery, writingGate.get());
+            Result result = disk.perform(request, text, pendingMarker, literalQuotes, needRecovery, *writingGate);
             QMetaObject::invokeMethod(owner, [this, request, captured, metadata, result = std::move(result)] {
                 completed(request, captured, result, metadata);
             }, Qt::QueuedConnection);
@@ -693,8 +710,7 @@ void DocumentStore::beginCloseConfirmation()
         return;
     state->closing = Closing::Confirming;
     state->timer.stop();
-    if (state->activeAutomatic)
-        cw_write_gate_cancel(state->gate.get());
+    if (state->activeAutomatic && state->gate) state->gate->cancel();
 }
 
 void DocumentStore::keepEditing()
@@ -723,7 +739,7 @@ void DocumentStore::cancelUnpublishedWrites()
 {
     state->timer.stop();
     state->pending.clear();
-    cw_write_gate_cancel(state->gate.get());
+    if (state->gate) state->gate->cancel();
 }
 
 void DocumentStore::discardAndClose()
