@@ -20,7 +20,7 @@ Write a novel in Generic mode, or keep a collection of numbered pieces in Crumb 
 
 ## Install the FreeBSD development build
 
-This test build of Pretty Writer™ 0.7.0 runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub, open the latest successful [development build](https://github.com/AlfredoLlaquet/prettywriterapp/actions/workflows/check.yml?query=branch%3Adevelopment), and download the FreeBSD 15 package ZIP under **Artifacts**. Extract `prettywriter-0.7.0-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™.
+This test build of Pretty Writer™ 0.7.0 runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and [download the FreeBSD 15 package ZIP for Project 3](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48857864379/artifacts/16562712853). Extract `prettywriter-0.7.0-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™.
 
 ~~~sh
 pkg install ./prettywriter-0.7.0-FreeBSD-15-amd64.pkg
@@ -754,7 +754,7 @@ sha256 -q prettywriter-0.7.0-FreeBSD-15-amd64.pkg
 cat SHA256SUMS
 ~~~
 
-The FreeBSD build puts the SHA-256 checksum in `SHA256SUMS` alongside the package. Each [development build](https://github.com/AlfredoLlaquet/prettywriterapp/actions/workflows/check.yml?query=branch%3Adevelopment) identifies the tested source commit and publishes its installation reports.
+The Project 3 package from [source cf0418f](https://github.com/AlfredoLlaquet/prettywriterapp/commit/cf0418fbdaf6364f19f5422ebf260f1e80c14f44) has SHA-256 `bd4682ac9af8a96097a54964fc58670210a714ecafc477735a456e95e3a7a0c4`. The [FreeBSD build and installation reports](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48857864379) accompany the package.
 
 The native build records the source commit in the package manifest. To inspect the locally installed package, run `pkg info prettywriter`. To check the files it installed against the package database, run `pkg check -s prettywriter`. A future release has its own checksums. The release workflow includes preparation of GitHub artifact attestations, which can be verified for a published asset using `gh attestation verify FILE --repo AlfredoLlaquet/prettywriterapp`. [Release workflow](https://github.com/AlfredoLlaquet/prettywriterapp/blob/development/.github/workflows/release.yml) · [GitHub CLI verification](https://cli.github.com/manual/gh_attestation_verify)
 
