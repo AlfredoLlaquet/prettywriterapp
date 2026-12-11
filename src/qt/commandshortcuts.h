@@ -12,8 +12,11 @@ class QAction;
 class QEvent;
 class QKeyEvent;
 class MainWindow;
+class ManuscriptSession;
 class QMenu;
 class QSettings;
+class QTextCursor;
+class ManuscriptEditor;
 class QWidget;
 
 // The contexts are disjoint points of keyboard focus. A command may work at
@@ -58,12 +61,17 @@ public:
         std::function<void(QWidget *)> invoke;
         bool handledByWidget = false;
         bool nativeDefault = false;
+        QString menuPath = {};
+        bool isCurrentDestination() const;
+        bool enabled() const;
     };
     struct Binding { QString id; int slot; };
 
     explicit CommandShortcuts(MainWindow &window, QSettings &settings);
     ~CommandShortcuts();
     void showEditor();
+    bool availableAt(const QString &id, const QTextCursor &target) const;
+    bool invokeAt(const QString &id, const QTextCursor &target);
     bool filter(QWidget *widget, QEvent *event);
     void cancelPrefix();
     bool pending() const { return !prefix_.isEmpty(); }
@@ -83,7 +91,8 @@ public:
     static bool startsWith(const QKeySequence &value, const QKeySequence &start);
 private:
     QString adjustKeys(const QString &text, Mask scope, bool keyLabel) const;
-    void collectMenu(QMenu *menu, const QString &section);
+    void collectMenu(QMenu *menu, const QString &section, const QString &parent = {});
+    ManuscriptSession *sessionAt(const QTextCursor &target) const;
     void addLocalCommands();
     void add(const QString &id, const QString &name, const QString &where, Mask contexts,
              const QString &defaults, std::function<void(QWidget *)> invoke = {});

@@ -1,6 +1,10 @@
 // A standard Qt generic plugin drives the installed executable through its
 // widgets. It does not link to, import, or call Pretty Writer's editor code.
 #include <QAction>
+#include <QAccessible>
+#include <QScreen>
+#include <QTextDocument>
+#include <cmath>
 #include <QApplication>
 #include <QClipboard>
 #include <QDir>
@@ -13,6 +17,7 @@
 #include <QJsonObject>
 #include <QKeyEvent>
 #include <QMenu>
+#include <QMenuBar>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPlainTextEdit>
@@ -87,21 +92,26 @@ void captureWindow(QWidget *window, const QDir &directory, const QString &name)
         dialog->grab().save(directory.filePath(name + "-save-as.png"));
 }
 
-QJsonObject snapshot(QWidget *w) {
-    const auto *e = editor(w);
+#include "editing-observations.h"
+
+QJsonObject snapshot(QWidget *w, const QJsonObject &expected) {
+    auto *e = editor(w);
     const auto *tabs = w->findChild<QTabWidget *>("manuscript");
     if (!e || !tabs) return {};
     const auto *confirmation = visibleConfirmation(w);
     const auto *focused = QApplication::focusWidget();
     const auto cursor = e->textCursor();
     const auto title = tabs->tabText(tabs->currentIndex());
-    return {{"text",e->toPlainText()}, {"position",cursor.position()}, {"anchor",cursor.anchor()},
+    QJsonObject result{{"text",e->toPlainText()}, {"position",cursor.position()}, {"anchor",cursor.anchor()},
             {"focus",e->hasFocus()}, {"confirmationVisible",confirmation != nullptr},
             {"confirmationFocus",confirmation && focused && focused->window() == confirmation},
             {"saveAsVisible",visibleSaveAs(w) != nullptr},
             {"dirty",title.startsWith(QStringLiteral("• "))},
             {"line",cursor.blockNumber()}, {"scroll",e->verticalScrollBar()->value()},
             {"readonly",e->isReadOnly()}, {"tab",title}, {"tabs",tabs->count()}};
+    const auto details = inspectEditing(w,e,expected);
+    for (auto it = details.begin(); it != details.end(); ++it) result[it.key()] = it.value();
+    return result;
 }
 void returnToWriter(QWidget *window,QPlainTextEdit *editor)
 {
@@ -133,6 +143,7 @@ QString perform(const QJsonObject &s, QWidget *w) {
                 if (label(a->text()) != parts[1] || !a->isEnabled()) continue;
                 m->popup(w->mapToGlobal(QPoint(10,25)));
                 QApplication::processEvents();
+                if (parts[0] == "Format") return clickViewItem(m,a);
                 m->setActiveAction(a);
                 key(m, Qt::Key_Return);
                 return {};
@@ -282,7 +293,13 @@ QString perform(const QJsonObject &s, QWidget *w) {
         QJsonArray rows;
         for (int i=0; i<table->topLevelItemCount(); ++i) {
             const auto *item = table->topLevelItem(i);
+            QJsonArray shortcuts{item->text(1)}, defaults{item->text(2)};
+            for (int j = 0; j < item->childCount(); ++j) {
+                shortcuts.append(item->child(j)->text(1));
+                defaults.append(item->child(j)->text(2));
+            }
             rows.append(QJsonObject{{"id",item->data(0,Qt::UserRole).toString()},
+                                    {"shortcuts",shortcuts}, {"defaults",defaults},
                                     {"name",item->text(0)}, {"context",item->text(3)}});
         }
         output(QDir(QString::fromUtf8(qgetenv("PRETTYWRITER_TEST_DIRECTORY"))).filePath("commands.json"),
@@ -295,7 +312,7 @@ QString perform(const QJsonObject &s, QWidget *w) {
         if (!waitFor([&] { return (chooser = visibleSaveAs(w)) != nullptr; }, 9000))
             return "Save Manuscript As did not open.";
         chooser->reject();
-    } else return "Unknown editing action: " + op;
+    } else return editingAction(s,w,e);
     return {};
 }
 void run() {
@@ -330,13 +347,14 @@ void run() {
         const auto expected = step.value("expect").toObject();
         QJsonObject actual;
         const auto matches = [&] {
-            actual = snapshot(w);
+            actual = snapshot(w,expected);
             for (auto it=expected.begin(); it!=expected.end(); ++it)
                 if (actual.value(it.key()) != it.value()) return false;
             return true;
         };
         bool match = false;
         if (error.isEmpty()) match = waitFor(matches, step.value("wait").toBool() ? 9000 : 140);
+        else actual = snapshot(w,expected);
         QJsonObject record{{"step",i+1}, {"action",step}, {"observed",actual}};
         if (!error.isEmpty()) record.insert("error",error);
         const auto encoded = QJsonDocument(record).toJson(QJsonDocument::Compact);

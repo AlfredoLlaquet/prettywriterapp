@@ -5,6 +5,7 @@
 
 #include <QObject>
 #include <QPointer>
+#include <QTimer>
 
 class Bookmarks;
 class DocumentStore;
@@ -78,6 +79,7 @@ private:
     QPointer<SymbolPicker> symbols_;
     QPointer<StatisticsDialog> statistics_;
     JumpHistory trail_;
+    QTimer savedFeedback_;
     QString statusMessage_, noticeMessage_, synonymHint_, pendingSavePath_;
     QString companionDraft_;
     QString suggestedImportPath_;

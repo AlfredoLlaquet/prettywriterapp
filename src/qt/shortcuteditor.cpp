@@ -213,6 +213,8 @@ private:
                 row->setText(1, CommandShortcuts::display(keys.value(i)));
                 row->setText(2, CommandShortcuts::display(command->defaults.value(i)));
                 row->setText(3, command->where);
+                if (!command->menuPath.isEmpty())
+                    row->setToolTip(0, command->menuPath + QStringLiteral(" → ") + command->name);
                 row->setData(0, Qt::UserRole, command->id);
                 row->setData(1, Qt::UserRole, i);
                 if (select.id == command->id && select.slot == i) tree_->setCurrentItem(row);
@@ -237,7 +239,7 @@ private:
             const bool show = (filter_->currentIndex() != 1 || keys != command.defaults) &&
                 (filter_->currentIndex() != 2 || CommandShortcuts::effective(keys).isEmpty()) &&
                 (!matchKey_ || keys.contains(*matchKey_)) &&
-                (query.isEmpty() || (command.name + " " + command.where + " " + row->toolTip(1)).contains(query, Qt::CaseInsensitive));
+                (query.isEmpty() || (command.name + " " + command.menuPath + " " + command.where + " " + row->toolTip(1)).contains(query, Qt::CaseInsensitive));
             row->setHidden(!show);
             if (show) ++count;
             if (matchKey_ && show) row->setExpanded(true);

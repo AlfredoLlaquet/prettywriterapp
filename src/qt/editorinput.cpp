@@ -988,7 +988,7 @@ void ManuscriptEditor::mouseDoubleClickEvent(QMouseEvent *event)
             const auto target = tableCursorAt(event->position().toPoint(), true);
             if (target && onEditImage && ManuscriptReferences::selection(this,*target).reference(InlineReferences::Kind::Image,false)) {
                 setTextCursor(*target);
-                onEditImage();
+                onEditImage(*target);
                 event->accept();
                 return;
             }
@@ -1032,6 +1032,16 @@ void ManuscriptEditor::contextMenuEvent(QContextMenuEvent *event)
     const int pos = keyboard ? (virtualRows() ? -1 : textCursor().position())
                              : characterUnderPointer(event->pos());
     if (pos >= 0) {
+        QTextCursor target(document());
+        target.setPosition(pos);
+        if (!isReadOnly() && onEditImage && ManuscriptReferences::selection(this, target)
+                .reference(InlineReferences::Kind::Image, keyboard)) {
+            const auto revision = textRevision();
+            menu.addAction(editImageLabel ? editImageLabel() : tr("Edit Image…"), this, [this, target, revision] {
+                if (revision == textRevision()) onEditImage(target);
+                else if (onPasteRefused) onPasteRefused(tr("The image changed. Choose Edit Image again."));
+            });
+        }
         const auto link = ManuscriptReferences::addressAt(this, pos, keyboard);
         if (!link.isEmpty())
             menu.addAction(tr("&Open Link"), this, [this, link] { if (onOpenLink) onOpenLink(link); else ManuscriptLinks::open(QUrl(link), this); });

@@ -1,5 +1,6 @@
 #include "formatcompanion.h"
 #include "manuscriptsession.h"
+#include <QAction>
 #include "mainwindow.h"
 #include "commandshortcuts.h"
 #include "bookmarks.h"
@@ -104,7 +105,8 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
 {
     editor_->setObjectName("manuscript");
     editor_->onOpenLink = [this](const QString& address) { followAddress(address); };
-    editor_->onEditImage = [this] { host_->editMediaImage(true); };
+    editor_->onEditImage = [this](const QTextCursor &target) { host_->shortcuts_->invokeAt("editImage", target); };
+    editor_->editImageLabel = [this] { return host_->imageEdit_->text(); };
     editor_->setAccessibleName(tr("Manuscript"));
     editor_->onEditDivider = [this] { host_->chooseDivider(true); };
     editor_->onPasteRefused = [this](const QString& message) { showNotice(message); };
@@ -142,6 +144,10 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
         bookmarks_->captureForSave();
         return editor_->model().dailySnapshot();
     };
+    savedFeedback_.setSingleShot(true);
+    connect(&savedFeedback_, &QTimer::timeout, this, [this] {
+        if (host_->active_ == this) host_->updateFooter();
+    });
     store_->onPublished = [this](const QString &path, const QByteArray &metadata) {
         const QString error = editor_->model().publishDailySnapshot(path, metadata);
         if (!error.isEmpty()) showNotice(error);
@@ -153,6 +159,7 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
             }
         }
         if (path == store_->path()) {
+            savedFeedback_.start(1600);
             const bool converted = pendingLegacy_;
             pendingLegacy_ = false;
             legacyLines_.clear();
@@ -215,6 +222,7 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
     search_->recordOrigin = [this](const QTextCursor &c) { trail_.remember(c); };
     editor_->model().observe(this, [this](const CrumbChange &change) {
         if ((change.modeChanged || change.titlesChanged) && host_->active_ == this) host_->updateModeControls();
+        else if (change.textChanged && !loading_ && host_->active_ == this) host_->updateMediaActions();
         if (!loading_ && (change.textChanged || change.markerConfirmed)) {
             store_->markEdited();
             bookmarks_->refresh();
@@ -222,14 +230,17 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
         }
     });
     connect(editor_, &QPlainTextEdit::cursorPositionChanged, this, [this] {
+        if (savedFeedback_.isActive()) {
+            savedFeedback_.stop();
+            if (host_->active_ == this) host_->updateFooter();
+        }
         if (host_->active_ == this) host_->syncFormattingTools();
         if (host_->workspaceChanged && !loading_) host_->workspaceChanged(false);
         if (!loading_ && host_->active_ == this && host_->isActiveWindow()) prefs_.remember(store_->path());
     });
 
     connect(editor_, &QPlainTextEdit::selectionChanged, this, [this] {
-        if (host_->active_ == this)
-            host_->syncFormattingTools();
+        if (host_->active_ == this) host_->syncFormattingTools();
     });
 
     // A new window can still have the preceding desktop palette while Qt

@@ -33,6 +33,9 @@ jobs:
       - name: Replay the installed writing and close scenarios
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: xvfb-run -a python3 /tmp/driver/run.py /tmp/test-install/bin/prettywriter evidence/installed --seed 5659
+      - name: Inspect copy hints, link destinations and crumb counts across all desktop scales
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: xvfb-run -a -s "-screen 0 2560x1600x24" python3 /tmp/driver/run.py /tmp/test-install/bin/prettywriter evidence/installed --case appearance
       - name: Check every supported file format with independent readers
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: xvfb-run -a python3 tests/regression/formats.py ./tests/qt/test-formats-regression evidence/formats
@@ -46,6 +49,14 @@ jobs:
           git worktree add --detach /tmp/incoming cab2a678efe4aa6193b4be2cc0628b9a389a2d8e
           make -C /tmp/incoming -j2 prettywriter
           xvfb-run -a python3 tests/regression/witnesses.py /tmp/driver/run.py /tmp/incoming/prettywriter /tmp/test-install/bin/prettywriter evidence/witnesses
+      - name: Reproduce the editing command failures on the Project 1 handoff and verify the fixes
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          incoming=45970d828ee2c3d6f1b2287879b78aab53ac84e6
+          git worktree add --detach /tmp/project-1 "$incoming"
+          make -C /tmp/project-1 -j2 prettywriter
+          xvfb-run -a python3 tests/regression/editing-witnesses.py /tmp/driver/run.py /tmp/project-1/prettywriter /tmp/test-install/bin/prettywriter evidence/editing-witnesses "$incoming"
       - name: Preserve screenshots, recorded states, seeds and replay files
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -641,13 +641,13 @@ void fieldsAndClipboard(ManuscriptEditor &ed)
     press(ed, Qt::Key_Down, Qt::AltModifier);
     require(ed.textCursor().position() == original.indexOf(QStringLiteral("hóla")), "Next Title reaches body");
     press(ed, Qt::Key_Up, Qt::AltModifier);
+    const auto originalCaret = ed.textCursor();
     press(ed, Qt::Key_1, Qt::ControlModifier);
-    require(ed.textCursor().selectedText() == QStringLiteral("Bóci 1") &&
-            QApplication::clipboard()->text() == QStringLiteral("bóci 1"), "Ctrl+1 copies lowercase custom label and keeps the original header selected");
-    press(ed, Qt::Key_Escape);
-    require(!ed.textCursor().hasSelection(), "Escape clears selection");
+    require(ed.textCursor().position() == originalCaret.position() && ed.textCursor().anchor() == originalCaret.anchor() &&
+            QApplication::clipboard()->text() == QStringLiteral("bóci 1"), "Ctrl+1 copies the lowercase custom header without moving the caret");
     press(ed, Qt::Key_Q, Qt::ControlModifier);
-    require(ed.textCursor().selectedText() == QStringLiteral(" Bóci 1: Haiku #1: hóla."), "copy current crumb excludes work title");
+    require(ed.textCursor().position() == originalCaret.position() && ed.textCursor().anchor() == originalCaret.anchor() &&
+            QApplication::clipboard()->text() == QStringLiteral(" Bóci 1: Haiku #1: hóla."), "Ctrl+Q skips the collection title and leaves the caret in place");
     press(ed, Qt::Key_Down, Qt::ControlModifier);
     press(ed, Qt::Key_End, Qt::ControlModifier);
     require(ed.textCursor().blockNumber()==1 && ed.textCursor().atBlockEnd(), "Ctrl+End physical end of current body");
@@ -796,7 +796,7 @@ void geometry(ManuscriptEditor &ed)
     ed.topCurrentCrumb();
     ed.centerCurrentLine();
     press(ed, Qt::Key_Q, Qt::ControlModifier);
-    require(ed.virtualRows()==0, "copy on virtual row returns to EOF");
+    require(ed.virtualRows()==80, "copying on a virtual row leaves the caret on that row");
     expect(ed, before);
     ed.loadText(QStringLiteral("Book//Leaf 1: : first\nLeaf 2: : last"));
     const auto endRect = ed.cursorRect();

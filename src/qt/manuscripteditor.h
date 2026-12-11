@@ -16,6 +16,7 @@
 class CommittedPunctuation;
 class CrumbHighlighter;
 class QMenu;
+class QLabel;
 class ViSelection;
 
 // All document positions are UTF-16 offsets. A virtual row is never a block in
@@ -30,7 +31,8 @@ public:
     QString manuscriptFile() const { return manuscriptFile_; }
     ManuscriptImages::Cache& imageCache() const { return *imageCache_; }
     std::function<void(const QString&)> onOpenLink;
-    std::function<void()> onEditImage;
+    std::function<void(const QTextCursor &)> onEditImage;
+    std::function<QString()> editImageLabel;
     CrumbModel &model() const { return *model_; }
     QString manuscriptText() const;
     bool isLoadingText() const { return loadingText_; }
@@ -47,13 +49,14 @@ public:
     void showCompletionPreview(const QString& suffix);
     QFont prettyTextFont() const { return rawFont_; }
     bool canCreateMonospacedBlock() const;
+    bool canCreateMonospacedBlock(const QTextCursor &cursor) const;
     bool inMonospacedBlock() const;
     void createMonospacedBlock(const QString& language);
     void changeMonospacedLanguage(const QString& language);
     void convertMonospacedBlock();
     void deleteMonospacedBlock();
     void copyMonospacedBlock() const;
-    void chooseMonospacedLanguage(bool create);
+    void chooseMonospacedLanguage(bool create, const std::function<bool()> &validate = {});
 
     void toggleGuillemets();
     void toggleEmphasis(int bit);
@@ -148,6 +151,9 @@ public:
     void appendCrumb(const QString &genre = {});
     void continueList();
     void copyCrumb();
+    bool canCopyField(bool header, const QTextCursor &target) const;
+    bool copyField(bool header, const QTextCursor &target);
+    quint64 textRevision() const { return textRevision_; }
     void copyHeader();
     void deleteCrumb();
     void deleteWord();
@@ -242,12 +248,14 @@ private:
     QTextCursor writingEnd() const;
     QTextCursor visibleEnd() const;
     void syncMarkerVisibility(int first, int last);
-    void settleVisibleCursor();
+    void settleVisibleCursor(bool projectSelection = false);
     QTextBlock crumbEdgeBlock() const;
     void navigate(bool backward, bool fields, bool extend = false);
     void moveTo(int position, bool extend);
     bool moveByControlKey(int key, bool extend);
-    void copyField(bool header);
+    void showCopyHint(const QString &message);
+    QLabel *copyHint_ = nullptr;
+    QTimer copyHintTimer_;
     void onCursorMoved();
     void replayEdit(bool forward);
     void typeText(const QString &text, int replaceStart = 0, int replaceLength = 0);
@@ -335,7 +343,7 @@ private:
     QFont writingFont_, rawFont_;
     QTextCursor rawCaret_;
     int projectedAnchor_ = -1, projectedCaret_ = -1;
-    int projectionRevision_ = -1;
+    quint64 textRevision_ = 0, projectionRevision_ = 0;
     void refreshExtraSelections();
     WritingSpacing spacing_;
     void clearProposal();

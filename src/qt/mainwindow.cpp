@@ -249,6 +249,12 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 
 void MainWindow::fitFooter()
 {
+    if (!footerLocation_.isEmpty()) {
+        const auto room = qMax(0, width() - mode_->sizeHint().width() - 28);
+        const auto label = status_->fontMetrics().elidedText(footerLocation_, Qt::ElideMiddle, room);
+        status_->setText(label);
+        status_->setFocusPolicy(label == footerLocation_ ? Qt::NoFocus : Qt::TabFocus);
+    }
     // Equal side columns center the full link on the window. At smaller widths
     // give the status and mode the space they need, including movement prompts.
     const int side = qMax(status_->fontMetrics().horizontalAdvance(status_->text()) + 12,
@@ -308,9 +314,19 @@ void MainWindow::updateFooter()
     if (!s) return;
     const bool hint = activityMessage_.isEmpty() && !s->synonymHint_.isEmpty() && s->statusMessage_ == s->synonymHint_;
     status_->setPalette(hint ? EditorColors::statusHintPalette(status_->parentWidget()->palette()) : QPalette());
-    status_->setText(activityMessage_.isEmpty() ? s->statusMessage_ : activityMessage_);
+    const bool saveNotice = (s->savedFeedback_.isActive() && s->store_->status() == "Saved")
+        || s->store_->status().contains("failed") || s->store_->status().contains("paused");
+    const bool ordinary = !saveNotice && activityMessage_.isEmpty() && !hint && !s->commandPending() &&
+        !s->editor_->viSelectionActive() && s->statusMessage_ == s->store_->status();
+    footerLocation_ = ordinary ? currentLocation_ : QString();
+    const auto message = activityMessage_.isEmpty() ? s->statusMessage_ : activityMessage_;
+    status_->setAccessibleName(footerLocation_.isEmpty() ? message : footerLocation_);
+    if (footerLocation_.isEmpty()) {
+        status_->setText(message);
+        status_->setFocusPolicy(Qt::NoFocus);
+    }
     const QString backup = s->store_->backupPath();
-    status_->setToolTip(backup.isEmpty() ? s->path() : s->path() + tr("\nStartup backup: ") + backup);
+    status_->setToolTip(!footerLocation_.isEmpty() ? footerLocation_ : backup.isEmpty() ? s->path() : s->path() + tr("\nStartup backup: ") + backup);
     notice_->setText(s->noticeMessage_);
     noticeBar_->setVisible(!s->noticeMessage_.isEmpty());
     fitFooter();

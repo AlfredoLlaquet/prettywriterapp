@@ -30,9 +30,8 @@ QTextBlock lastSelectedLine(const QTextCursor& cursor)
     return cursor.document()->findBlock(cursor.selectionEnd() - int(cursor.hasSelection()));
 }
 
-std::optional<QPair<QTextBlock, QTextBlock>> selectedSourceLines(const ManuscriptEditor& editor)
+std::optional<QPair<QTextBlock, QTextBlock>> selectedSourceLines(const ManuscriptEditor& editor, const QTextCursor &cursor)
 {
-    const auto cursor = editor.textCursor();
     auto first = editor.document()->findBlock(cursor.selectionStart());
     auto last = lastSelectedLine(cursor);
     if (cursor.hasSelection()) {
@@ -52,7 +51,7 @@ std::optional<QPair<QTextBlock, QTextBlock>> selectedSourceLines(const Manuscrip
             line = editor.document()->findBlockByNumber(bottom);
         }
     }
-    return QPair{first, last};
+    return std::make_pair(first, last);
 }
 
 }
@@ -64,14 +63,18 @@ bool ManuscriptEditor::inMonospacedBlock() const
 
 bool ManuscriptEditor::canCreateMonospacedBlock() const
 {
-    if (showManuscriptMarkup_ || isReadOnly() || virtualRows()) return false;
-    return selectedSourceLines(*this).has_value();
+    return canCreateMonospacedBlock(textCursor());
+}
+
+bool ManuscriptEditor::canCreateMonospacedBlock(const QTextCursor &cursor) const
+{
+    return !showManuscriptMarkup_ && !isReadOnly() && !virtualRows() && selectedSourceLines(*this, cursor).has_value();
 }
 
 void ManuscriptEditor::createMonospacedBlock(const QString& language)
 {
     if (showManuscriptMarkup_ || isReadOnly() || virtualRows()) return;
-    const auto lines = selectedSourceLines(*this);
+    const auto lines = selectedSourceLines(*this, textCursor());
     const auto boundary = Monoblock::opening(language);
     if (!lines || boundary.isEmpty()) return;
     finishTyping();
@@ -142,12 +145,12 @@ void ManuscriptEditor::copyMonospacedBlock() const
         QApplication::clipboard()->setText(contents(*range));
 }
 
-void ManuscriptEditor::chooseMonospacedLanguage(bool create)
+void ManuscriptEditor::chooseMonospacedLanguage(bool create, const std::function<bool()> &validate)
 {
     const auto range = Monoblock::at(textCursor().block());
     if (create ? !canCreateMonospacedBlock() : (!range || isReadOnly() || showManuscriptMarkup_)) return;
-    QDialog dialog(this);
-    dialog.setWindowTitle(create ? tr("Create Monospaced Block") : tr("Change Block Language"));
+    QDialog dialog(window());
+    dialog.setWindowTitle(create ? tr("Create Fixed-Width Block") : tr("Change Block Language"));
     auto* layout = new QVBoxLayout(&dialog);
     auto* search = new QLineEdit(&dialog);
     search->setPlaceholderText(tr("Search languages"));
@@ -179,6 +182,7 @@ void ManuscriptEditor::chooseMonospacedLanguage(bool create)
     connect(list, &QListWidget::itemActivated, &dialog, &QDialog::accept);
     search->setFocus();
     if (dialog.exec() != QDialog::Accepted || !list->currentItem()) return;
+    if (validate && !validate()) return;
     const QString name = list->currentRow() ? list->currentItem()->text() : QString();
     if (create) createMonospacedBlock(name);
     else changeMonospacedLanguage(name);

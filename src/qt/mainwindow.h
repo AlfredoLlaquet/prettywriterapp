@@ -25,6 +25,7 @@ class QSpinBox;
 class QComboBox;
 class QCheckBox;
 class QToolBar;
+class QTextCursor;
 class QMessageBox;
 class QSplitter;
 class QTabWidget;
@@ -55,6 +56,7 @@ public:
     void showNotice(const QString &message);
     void showKeyboardShortcuts();
     ManuscriptEditor *editor() const;
+    CommandShortcuts &commandRegistry() const { return *shortcuts_; }
     std::function<MainWindow *()> makeWindow;
     std::function<void(bool closing)> workspaceChanged;
     std::function<void()> quitApplication;
@@ -71,17 +73,23 @@ protected:
 private:
     void buildToolbar(QVBoxLayout *layout);
     void buildMenu();
-    void buildMediaMenus(QMenu* edit, QMenu* format, QMenu* insert);
+    void buildMediaMenus(QMenu* edit, QMenu* insert);
     void updateMediaActions();
-    void editHyperlink();
+    enum class LinkAction { Create, Edit, Shortcut };
+    void editHyperlink(LinkAction action, const QTextCursor &cursor);
+    void showManuscriptView(bool source);
+    void toggleManuscriptView();
+    std::function<bool()> validateEditingTarget();
+    bool mediaAvailableAt(const QString &id, ManuscriptEditor *editor, const QTextCursor &cursor) const;
+    QString currentLocation_, footerLocation_;
     void copyAddress(bool title);
-    void editMediaImage(bool existing);
-    QAction *hyperlinkAction_ = nullptr, *imageEdit_ = nullptr, *imageInsert_ = nullptr;
+    void editMediaImage(bool existing, const QTextCursor &cursor);
+    QAction *hyperlinkAction_ = nullptr, *editExistingHyperlink_ = nullptr, *imageEdit_ = nullptr, *imageInsert_ = nullptr;
     QAction *titleAddress_ = nullptr, *paragraphAddress_ = nullptr;
     enum class TableCommand;
     void buildTableMenu();
     void updateTableMenu(bool generic, bool insideTable);
-    void runTableCommand(TableCommand command);
+    void runTableCommand(TableCommand command, const QTextCursor &cursor);
     void buildFormattingTools(QToolBar *bar);
     void syncFormattingTools();
     QList<QAction*> monospacedActions_;

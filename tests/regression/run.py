@@ -39,14 +39,17 @@ def scripted():
     text = text.replace("Moon", "Moonlit", 1)
     add("type", "lit", 7)
     add("key", "Shift+Home", 0, 7)
+    s.append(step("copy", "Ctrl+Q", dict(state(text, 0, 7), clipboard="Moonlit",
+                  copyHint="Paragraph copied to the clipboard.", hintClear=True, hintPassive=True)))
     text = text.replace("Moonlit", "Llum", 1)
     add("paste", "Llum", 4)
     text = text.replace("Llum", "Moonlit", 1)
     add("menu", "Edit|Undo", 7)
     text = text.replace("Moonlit", "Llum", 1)
     add("menu", "Edit|Redo", 4)
-    s.append(step("menu", "View|Pretty Text", state(text, 4, readonly=True)))
-    add("menu", "View|Writing View", 4)
+    for item, source, locked in (("Pretty Text", True, True), ("Edit Pretty Text", True, False),
+                                 ("Done Editing", True, True), ("Pretty Text", False, False)):
+        s.append(step("menu", "Format|" + item, dict(state(text, 4, readonly=locked), prettyText=source)))
     cell_start = text.index("Seed")
     add("key", "Home", 0)
     add("key", "Down", cell_start)
@@ -154,7 +157,13 @@ def generated(initial, operations):
         for _ in range(at % (len(text)+1)):
             position += 1
             record("key", "Right")
-        if kind == "select-paste" and position < len(text):
+        if kind == "switch-view":
+            for source in (True, False):
+                expected = state(text, position, dirty=dirty, readonly=source)
+                steps.append(step("key", "Ctrl+Shift+F9", dict(expected, prettyText=source)))
+        elif kind == "copy" and text:
+            steps.append(step("copy", "Ctrl+Q", dict(state(text, position, dirty=dirty), clipboard=text)))
+        elif kind == "select-paste" and position < len(text):
             start = position
             position += 1
             steps.append(step("key", "Shift+Right", state(text, position, start, dirty)))
@@ -193,7 +202,7 @@ def generated(initial, operations):
 def run_generated(binary, out, seed, count, replay=None):
     rng = random.Random(seed)
     operations = json.loads(replay.read_text()) if replay else [
-        (rng.choice(("type","paste","select-paste","backspace","delete")), rng.randrange(100),
+        (rng.choice(("type","paste","select-paste","backspace","delete","copy","switch-view")), rng.randrange(100),
          rng.choice(("x","port","elm","z","oak"))) for _ in range(count)]
     out.mkdir(parents=True, exist_ok=True)
     write_json(out/"seed.json", {"seed":seed,"operations":len(operations)})
@@ -312,6 +321,11 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
                 diff=restart/"first-difference.json"
                 raise AssertionError(f"{case}: restart differs: {diff.read_text() if diff.exists() else restarted.returncode}")
             checked_platform(restart, env.get("QT_QPA_PLATFORM"))
+        if case == "assigned-shortcut":
+            entries = json.loads((out/"commands.json").read_text())
+            copy = next(row for row in entries if row["id"] == "copy-crumb")
+            if "Ctrl+Alt+9, B" not in copy["shortcuts"]:
+                raise AssertionError(f"Keyboard Shortcuts did not display both steps in the new binding. Observed {copy}")
         if case=="inventory":
             with Path(__file__).with_name("command-coverage.tsv").open() as reference:
                 coverage={row["command_id"]: row for row in csv.DictReader(reference,delimiter="\t")}
@@ -327,11 +341,176 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
         print(f"{case}: {len(steps)} expected states passed on {qt_platform}",flush=True)
 
 
+def location(text, offset, **expected):
+    return dict(text=text, position=offset, anchor=offset, focus=True, dirty=False,
+                line=text[:offset].count("\n"), caretVisible=True, **expected)
+
+
+def copy_hint(phrase):
+    return dict(copyHint=phrase+" copied to the clipboard.", hintPassive=True,
+                hintReadable=True, hintClear=True)
+
+
+def count_digits(count, warning):
+    return dict(wordCount=f"Words {count}", boldDigits=warning, redDigits=warning, wordCountVisible=True)
+
+
+def appearance_steps(scale):
+    # The long collection title contributes no words to the first crumb.
+    # Three words precede the ordinary body. Four precede the Onslaught.
+    first = "The ferry runs from here to the far side of the moon//Crumb 1: Sea:" + " a"*117
+    second = "Crumb 2: Onslaught #1:" + " a"*30
+    address = "https://example.org/" + "coast/"*42 + "island"
+    text = first + "\n" + second + "\nCrumb 3: Links: Read ◖the map◗ (" + address + ")."
+    steps = []
+    for width, label in ((1140, "normal"), (720, "narrow")):
+        steps.append(step("resize", width, dict(windowWidth=width, displayScale=scale), wait=True))
+        for pos, count, warning, caption in (
+                (len(first), 120, False, "ordinary"),
+                (len(first)+len(second)+1, 34, False, "onslaught")):
+            expected = location(text, pos, **count_digits(count, warning))
+            expected["dirty"] = bool(len(steps) > 1)
+            steps.append(step("position", pos, expected,
+                              capture=f"{label}-{caption}-{count}", wait=True))
+            revised = text[:pos]+" b"+text[pos:]
+            steps.append(step("type", " b", dict(location(revised, pos+2), dirty=True,
+                              **count_digits(count+1, True)), wait=True))
+            line = revised[:pos+2].split("\n")[-1].split("//")[-1]
+            crumb = "Crumb 1" if caption == "ordinary" else "Crumb 2"
+            steps.append(step("copy", "Ctrl+Q", dict(location(revised, pos+2), dirty=True, clipboard=line,
+                              **count_digits(count+1, True), **copy_hint(crumb)),
+                              capture=f"{label}-{caption}-{count+1}-hint", wait=True))
+            steps.append(step("key", "Ctrl+Z", dict(location(text, pos), dirty=True,
+                              **count_digits(count, False)), wait=True))
+        pos = text.index("the map")+2
+        steps.append(step("position", pos, dict(location(text, pos), dirty=True,
+                          destination=address, linkShortened=True, statusReadable=True),
+                          capture=f"{label}-destination", wait=True))
+    return text, steps
+
+
+def appearance_matrix(binary, output):
+    failures = []
+    old_scale = os.environ.get("QT_SCALE_FACTOR")
+    try:
+        for scale in (1, 1.25, 1.5, 2):
+            for theme in ("light", "dark", "desktop"):
+                name = f"{theme}-{round(100*scale)}"
+                os.environ["QT_SCALE_FACTOR"] = str(scale)
+                source, steps = appearance_steps(scale)
+                settings = f"[editor]\nlive-save=false\ntheme={theme}\nreopen-last=false\n"
+                try:
+                    drive(binary, output/name, name, source, steps, source, settings)
+                except (AssertionError, OSError, ValueError, subprocess.SubprocessError) as error:
+                    failures.append(name)
+                    print(error, file=sys.stderr)
+    finally:
+        if old_scale is None:
+            os.environ.pop("QT_SCALE_FACTOR", None)
+        else:
+            os.environ["QT_SCALE_FACTOR"] = old_scale
+    return failures
+
+
+def editing_examples():
+    """Each example has an independent result and an identifiable old failure."""
+    text = "The ferry sails."
+    initial = state(text, len(text), dirty=False)
+    for name, owner, items in (
+            ("menu-table", "", ["Insert", "Table"]),
+            ("menu-links", "Insert", ["Hyperlink…", "Edit Hyperlink…"]),
+            ("menu-images", "Insert", ["Image…", "Edit Image…"]),
+            ("menu-divider", "Insert|Divider", ["Insert Divider…", "Change Divider Style…", "Delete Divider"]),
+            ("menu-block", "Insert|Fixed-Width Block",
+             ["Create Fixed-Width Block…", "Change Block Language…", "Copy Block Contents",
+              "Convert Block to Regular Text", "Delete Block"]),
+            ("menu-views", "Format", ["Writing View", "Pretty Text"])):
+        failure = "Cannot find submenu " if "|" in owner else "Unexpected menu order in "
+        yield name, text, [step("menu-order", owner, initial, items=items)], failure
+
+    writing = dict(initial, prettyText=False)
+    source = dict(initial, prettyText=True, readonly=True)
+    yield "checked-writing", text, [step("checked-view", "writingView", source)], {"prettyText", "readonly"}
+    enter = step("key", "Ctrl+Shift+F9", source)
+    for name, action, value in (("checked-source", "checked-view", "prettyTextView"),
+                                ("switch-view", "key", "Ctrl+Shift+F9")):
+        yield name, text, [enter,step(action,value,writing)], {"prettyText", "readonly"}
+
+    link = "A ◖short trip◗ (island)."
+    cursor = state(link,5,dirty=False)
+    place = step("position",5,cursor)
+    yield "link-status", link, [step("position",5,dict(cursor,status="Link · island"))], {"status"}
+    yield "edit-label", link, [place,step("inspect-link","short trip",cursor,address="island")], "Cannot edit the link text."
+    picture = "Before\n● CrumbWriter.png ○\nAfter"
+    block = " ━"*50+"\nFixed text.\n"+" ═"*50
+    for name, text, position, status in (
+            ("image-status",picture,8,"Image · CrumbWriter.png"),
+            ("block-status",block,104,"Fixed-width block · Text")):
+        wanted = dict(location(text,position),status=status)
+        yield name, text, [step("position",position,wanted)], {"status"}
+
+    crumb = "A collection//Bóci 1: Sea: At the port."
+    for name, shortcut, phrase, clipboard in (
+            ("copy-crumb","Ctrl+Q","Bóci 1",crumb.split("//")[1]),
+            ("copy-header","Ctrl+1","Header “bóci 1”","bóci 1")):
+        pos = crumb.index("port")
+        original = state(crumb,pos,pos+3,dirty=False)
+        after = dict(original,clipboard=clipboard,**copy_hint(phrase))
+        yield name, crumb, [step("position",pos,original,anchor=pos+3),
+                            step("copy",shortcut,after)], "Copy moved the caret or changed the selection."
+
+    text, steps = appearance_steps(1)
+    # Use the same 120 to 121 transition as the installed appearance test.
+    # No sleeping is required for a count that updates as each word is typed.
+    yield "ordinary-limit", text, [dict(item,wait=False) for item in steps[1:3]], {"boldDigits","redDigits"}
+
+
+def check_examples(binary, output):
+    failures = []
+    for name, source, steps, _ in editing_examples():
+        try:
+            drive(binary, output/name, name, source, steps, source)
+        except (OSError,ValueError,AssertionError,subprocess.SubprocessError) as error:
+            print(error,file=sys.stderr)
+            failures.append(name)
+    return failures
+
+
+def navigation():
+    text = "─ ─ Departure\nThe red ferry returns.\nMoon 715.\nLast."
+    p = text.index("red")
+    end = len(text)
+    steps = [step("position", 6, state(text, 6, dirty=False)),
+             step("menu", "Edit|Copy Title Address",
+                  dict(state(text, 6, dirty=False), clipboard=NAME+'#tit2"Departure"')),
+             step("position", p, state(text, p, dirty=False)),
+             step("menu", "Edit|Copy Paragraph Address",
+                  dict(state(text, p, dirty=False), clipboard=NAME+'#p"The red ferry returns."'))]
+    for shortcut, query, result in (("Ctrl+P", "red ferry", "red ferry"), ("Ctrl+R", "Moon [0-9]{3}", "Moon 715")):
+        start = text.index(result)
+        steps += [step("position", end, state(text, end, dirty=False)),
+                  step("key", shortcut, state(text, end, dirty=False, focus=False), wait=True),
+                  step("search", query, state(text, start, start+len(result), dirty=False, focus=False),
+                       match=result, regularExpression=shortcut == "Ctrl+R", wait=True),
+                  step("end-search", "", state(text, start, dirty=False), wait=True)]
+    return text, steps
+
+
+def assigned_shortcut():
+    source = "The ferry returns."
+    steps = [step("key", "Ctrl+Alt+9", state(source, len(source), dirty=False)),
+             step("copy", "B", dict(state(source, len(source), dirty=False), clipboard=source,
+                                    **copy_hint("Paragraph"))),
+             step("inventory", "", {})]
+    binding = '[editor]\nlive-save=false\nreopen-last=false\n[shortcuts]\ncopy-crumb="Ctrl+Alt+9, B"\n'
+    return source, steps, binding
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary",type=Path)
     parser.add_argument("evidence",type=Path)
-    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","file-commands","settings","stale-confirmation","application-close","all"),default="all")
+    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","file-commands","settings","stale-confirmation","application-close","navigation","assigned-shortcut","appearance","commands","all"),default="all")
     parser.add_argument("--seed",type=int,default=None)
     parser.add_argument("--operations",type=int,default=20)
     parser.add_argument("--replay",type=Path)
@@ -339,6 +518,22 @@ def main():
     binary=args.binary.resolve()
     cases={"scripted":scripted,"closing":closing,"file-commands":file_commands,"settings":settings,"stale-confirmation":stale_confirmation,"inventory":lambda:([step("inventory","",{})],BEGIN)}
     errors=[]
+    if args.case == "appearance":
+        return int(bool(appearance_matrix(binary, args.evidence/"appearance")))
+    if args.case in ("commands","all"):
+        errors.extend(check_examples(binary, args.evidence/"commands"))
+    for name in ("navigation", "assigned-shortcut"):
+        if args.case not in ("all", name):
+            continue
+        try:
+            if name == "navigation":
+                source, steps = navigation()
+                drive(binary, args.evidence/name, name, source, steps, source)
+            else:
+                source, steps, config = assigned_shortcut()
+                drive(binary, args.evidence/name, name, source, steps, source, config)
+        except (OSError,ValueError,AssertionError,subprocess.SubprocessError) as error:
+            print(error,file=sys.stderr); errors.append(name)
     for name,factory in cases.items():
         if args.case not in ("all",name): continue
         try:

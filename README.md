@@ -2,7 +2,7 @@
 
 Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**.
 
-Pretty Writer™ is a desktop editor for people who want to keep their work in readable text files. Write in [**Writing View**](#write-and-save-a-manuscript), where you can see your titles, emphasis, links, images, and tables as you edit them. Choose [**View → Pretty Text**](#read-the-underlying-pretty-text) to see exactly what another person will read when they open your manuscript in a plain text editor. When you save a manuscript called Harbor, the editor writes your words and formatting to `Harbor.pretty.txt`. You can open that manuscript in any ordinary text editor.
+Pretty Writer™ is a desktop editor for people who want to keep their work in readable text files. Write in [**Writing View**](#write-and-save-a-manuscript), where you can see your titles, emphasis, links, images, and tables as you edit them. Choose [**Format → Pretty Text**](#read-the-underlying-pretty-text) to see exactly what another person will read when they open your manuscript in a plain text editor. When you save a manuscript called Harbor, the editor writes your words and formatting to `Harbor.pretty.txt`. You can open that manuscript in any ordinary text editor.
 
 <table><tr><td><a href="https://github.com/AlfredoLlaquet/bsd-first"><img src="data/bsd-first.svg" width="88" alt="BSD first"></a></td><td>This application was built and tested on BSD first to make it run well on as many operating systems as possible.</td></tr></table>
 
@@ -13,14 +13,14 @@ Write a novel in Generic mode, or keep a collection of numbered pieces in Crumb 
 - [Install on FreeBSD](#install-the-freebsd-development-build) · [Other platforms](#installing-a-platform-release) · [First manuscript](#write-and-save-a-manuscript) · [Files to keep together](#what-travels-with-your-document) · [Import a Crumb Writer manuscript](#import-a-crumb-writer-manuscript) · [Import and export](#import-and-export)
 - [Writing prose](#from-a-page-of-notes-to-a-whole-book) · [Writing crumbs](#writing-crumbs-in-crumb-mode) · [Word counts](#how-words-are-counted) · [Statistics and daily count](#statistics-and-daily-count)
 - [Pretty Text and formatting](#read-the-underlying-pretty-text) · [Edit the source](#editing-pretty-text-directly) · [Titles](#titles-and-emphasis) · [Spacing and tabs](#paragraph-spacing-tabs-and-lists) · [Smart lists](#smart-lists) · [Dividers](#dividers)
-- [Tables](#tables) · [Links to files and passages](#hyperlinks) · [Images](#images) · [Monospaced text and code](#monospaced-text-and-highlighted-code)
+- [Tables](#tables) · [Links to files and passages](#hyperlinks) · [Images](#images) · [Fixed-width blocks](#fixed-width-blocks)
 - [Windows and tabs](#working-with-several-documents) · [Writing and navigation](#writing-and-navigation) · [Keyboard shortcuts](#keyboard-shortcuts) · [Movement selections](#live-movement-selections) · [Panel layouts](#arrange-panels-and-columns) · [Unicode symbols](#insert-a-unicode-symbol)
 - [Find and replace](#find-and-replace) · [Characters, recurring terms, and spelling](#characters-recurring-and-spelling) · [Dictionaries](#links-word-selection-and-dictionaries) · [Bookmarks and backups](#bookmarks-and-saves)
 - [Nerd Section](#nerd-section) · [On-disk format](#plain-text-file-format) · [Source builds](#build-and-run-from-source) · [Verify a download](#verify-a-download) · [License](#license-and-warranty)
 
 ## Install the FreeBSD development build
 
-This test build of Pretty Writer™ 0.7.0 runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and [download the FreeBSD package ZIP for Project 1](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48809858516/artifacts/16535998126). Extract `prettywriter-0.7.0-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™.
+This test build of Pretty Writer™ 0.7.0 runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and open the latest successful [development build](https://github.com/AlfredoLlaquet/prettywriterapp/actions/workflows/check.yml?query=branch%3Adevelopment) and download the FreeBSD 15 package ZIP under **Artifacts**. Extract `prettywriter-0.7.0-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™.
 
 ~~~sh
 pkg install ./prettywriter-0.7.0-FreeBSD-15-amd64.pkg
@@ -116,7 +116,7 @@ When opening a text file with an extension other than the native .pretty.txt, Pr
 
 In the text import dialog, **Fixed cols.** joins consecutive wrapped lines into one paragraph. Blank paragraphs, marked headings, dividers, Pretty Text table rows, separate list items, and Crumb records keep their boundaries. Leave the box clear to preserve deliberate breaks in verse. An underline made of three or more matching strokes beneath a title can supply its style. For example, an underline of equals signs produces a Main Title, while hyphens produce Title 1. Review the converted text before saving it under a new name.
 
-**File → Export** writes a separate copy. DOCX, ODT, HTML, and PDF use the writing font and size, heading hierarchy, bold, italics, and dividers, even when **View → Pretty Text** is active. The receiving device needs the selected font for editable formats. PDF export checks the font’s embedding permissions. For legacy text, choose a code page. If it cannot represent a character, the export stops before replacing the destination. **Fixed-width text** defaults to 80 columns. Enter another width in **Columns** when required. In fixed-width prose, one space after a period expands to two. Tables retain their own column widths and punctuation. Ordinary **Save** keeps the native UTF-8 manuscript and its companion files.
+**File → Export** writes a separate copy. DOCX, ODT, HTML, and PDF use the writing font and size, heading hierarchy, bold, italics, and dividers, even when **Format → Pretty Text** is active. The receiving device needs the selected font for editable formats. PDF export checks the font’s embedding permissions. For legacy text, choose a code page. If it cannot represent a character, the export stops before replacing the destination. **Fixed-width text** defaults to 80 columns. Enter another width in **Columns** when required. In fixed-width prose, one space after a period expands to two. Tables retain their own column widths and punctuation. Ordinary **Save** keeps the native UTF-8 manuscript and its companion files.
 
 | Table export | What you get |
 | --- | --- |
@@ -161,7 +161,11 @@ Cranolo 3: Night Audit #2: One receipt smells of salt.
 
 The third piece is both **Cranolo 3** and **Night Audit #2**. Its header number gives its place in the collection. Its genre number counts only the pieces in the *Night Audit* series. Type `Night Audit #` in a later title to continue from the nearest earlier occurrence. To start the next piece in the series at the end of the file, press <kbd data-command="search-genres">Ctrl+Shift+4</kbd>, type part of the genre name, and press <kbd data-command="append-genre">Enter</kbd>. The editor fills in the header and title and puts the cursor at the start of the body. <kbd data-command="new-crumb">Ctrl+N</kbd> starts a crumb with an empty title. If a header number differs from its line number or a genre number falls out of sequence, the digits appear in bold red. <kbd data-command="next-numbering-warning">F4</kbd> takes you to the next numbering warning.
 
-On screen, the header is italic, the title is bold, and the body uses your chosen writing font. <kbd data-command="nextTitle">Alt+Down</kbd> and <kbd data-command="previousTitle">Alt+Up</kbd> move forward and back between titles and bodies. <kbd data-command="next-paragraph">Ctrl+Down</kbd> moves to the next nonblank crumb. The current crumb’s word count turns bold red at 201 words, or at 35 words for an Onslaught. <kbd data-command="copy-crumb">Ctrl+Q</kbd> selects and copies the current piece, leaving out the collection title on line 1. Each new piece appears immediately in **Visit history**. Its entry updates as you type the title. Two pieces with the same title still have separate entries.
+On screen, the header is italic, the title is bold, and the body uses your chosen writing font. <kbd data-command="nextTitle">Alt+Down</kbd> and <kbd data-command="previousTitle">Alt+Up</kbd> move forward and back between titles and bodies. <kbd data-command="next-paragraph">Ctrl+Down</kbd> moves to the next nonblank crumb. The **Words** row in the navigation panel counts the current crumb’s header, title, and body. It leaves out the collection title. The digits turn bold red at 121 words for an ordinary crumb and at 35 for an Onslaught. You can keep writing at any length.
+
+Press <kbd data-command="copy-crumb">Ctrl+Q</kbd> to copy the current crumb. The copy leaves out the line break and, for the first crumb, the collection title. In Generic mode the same shortcut copies the current paragraph. In Crumb mode, <kbd data-command="copy-lowercase-header">Ctrl+1</kbd> copies just the lowercase header. For example, the header `Bóci 1` becomes `bóci 1`. Both commands leave your caret and selection in place. A message beside the caret tells you what you copied and disappears after about two seconds. If there is no crumb or header to copy, your clipboard stays as it was.
+
+Each new piece appears immediately in **Visit history**. Its entry updates as you type the title. Two pieces with the same title still have separate entries.
 
 To start your own collection in a blank document, type its title followed immediately by `//`. Press <kbd data-command="new-crumb">Ctrl+N</kbd> to create the first header on that same line. Replace the default label, `Crumb`, with your own. The editor reuses it for the next piece.
 
@@ -173,7 +177,7 @@ Press <kbd data-command="paragraph-break">Enter</kbd> when you finish a paragrap
 
 ## Read the underlying Pretty Text
 
-**View → Pretty Text** displays the current manuscript, including unsaved changes, in the monospaced font. The same lines appear in the saved file. In Writing View the first two lines below are styled titles, *quiet* is italic, **red** is bold, and **the harbor** is a link.
+**Format → Pretty Text** displays the current manuscript, including unsaved changes, in the Pretty Text font. The same lines appear in the saved file. In Writing View the first two lines below are styled titles, *quiet* is italic, **red** is bold, and **the harbor** is a link.
 
 ~~~text
 ━ Harbor ━
@@ -186,9 +190,13 @@ Writing View accepts every character you type or paste. Use `« »` for quotatio
 
 ### Editing Pretty Text directly
 
-<kbd data-command="prettyTextView">Ctrl+Shift+F9</kbd> opens **View → Pretty Text**. Each visit starts read-only. Select, copy, or search the source there. Choose **Edit Pretty Text** to type, paste, delete, or replace source text. Choose **Done Editing** to return to the read-only source, or **View → Writing View** to resume ordinary editing. List continuation and smart punctuation are suspended while editing the source. Native saves always preserve the manuscript’s UTF-8 text.
+Press <kbd data-command="switchManuscriptView">Ctrl+Shift+F9</kbd> to switch between Writing View and Pretty Text. In **Format**, a check mark identifies the current view. Your shortcut appears beside the other view. Choosing either view name switches views, even if you choose the checked one.
 
-Under **Settings → Writing**, **Pretty Text font** and **Pretty Text size** set the source typeface independently of the writing font. The defaults are 12 pt DejaVu Sans Mono on BSD and Linux, Cascadia Mono on Windows, and Menlo on macOS. The system fixed-width font is the fallback. The [Pretty Text v2 reference](docs/Pretty-Text-Format.txt), also under **Help → Pretty Text Format Specification**, gives copyable examples and the names and code points of the marks. In the reference window, each example appears in a monospaced block. Select **Show Pretty Text source** to see or copy the complete specification with its outer boundary lines.
+Pretty Text opens read-only. You can select, copy, and search the source. Choose **Format → Edit Pretty Text** to change the source. While you edit the source, Pretty Writer™ suspends list continuation and smart punctuation. Choose **Format → Done Editing** to return to read-only Pretty Text.
+
+Switch back to Writing View to continue writing where you left off. Even an unfinished link stays in the manuscript. If the caret was inside a hidden mark, Writing View places it at the nearest visible position. Switch straight back to Pretty Text to return to the exact source position. Switching views adds nothing to Undo.
+
+Under **Settings → Writing**, **Pretty Text font** and **Pretty Text size** set the source typeface independently of the writing font. The defaults are 12 pt DejaVu Sans Mono on BSD and Linux, Cascadia Mono on Windows, and Menlo on macOS. The system fixed-width font is the fallback. The [Pretty Text v2 reference](docs/Pretty-Text-Format.txt), also under **Help → Pretty Text Format Specification**, gives copyable examples and the names and code points of the marks. In the reference window, each example appears in a fixed-width block. Select **Show Pretty Text source** to see or copy the complete specification with its outer boundary lines.
 
 ### Titles and emphasis
 
@@ -250,7 +258,7 @@ Outside table cells, leading, repeated, and trailing spaces, real tabs, and trai
 | Remove Extra and Trailing Spaces | <kbd data-command="removeExtraSpaces">Ctrl+Shift+M, then S</kbd> | Reduces runs of ordinary spaces to one, including indentation, and strips trailing ordinary spaces. A spaces-only line becomes empty. Line breaks survive. |
 | Expand Tabs to Spaces | <kbd data-command="expandTabs">Ctrl+Shift+M, then T</kbd> | Replaces real tabs with the spaces needed to reach their next stop in manuscript columns, independently of screen wrapping. |
 
-Each operation is a single undo step. Cleanup protects hyperlink addresses, nonbreaking spaces, and the padding that aligns tables. Both commands leave monospaced blocks alone.
+Each operation is a single undo step. Cleanup protects hyperlink addresses, nonbreaking spaces, and the padding that aligns tables. Both commands leave fixed-width blocks alone.
 
 ### Smart lists
 
@@ -273,9 +281,9 @@ Deleting the first item of a sequence passes its starting value to the next surv
 
 ### Dividers
 
-Choose **Edit → Insert Divider…**, press <kbd data-command="insert-divider">Ctrl+Shift+H</kbd>, or use the **Divider** toolbar button. Select **Fine line**, **Thick line**, or **Double line** from the samples. The chooser remembers the last style you inserted. A divider draws across the writing area. Its manuscript line contains exactly 100 copies of `─`, `━`, or `═`, respectively.
+Choose **Insert → Divider → Insert Divider…**, press <kbd data-command="insert-divider">Ctrl+Shift+H</kbd>, or use the **Divider** toolbar button. Select **Fine line**, **Thick line**, or **Double line** from the samples. The chooser remembers the last style you inserted. A divider draws across the writing area. Its manuscript line contains exactly 100 copies of `─`, `━`, or `═`, respectively.
 
-Double-click a divider, or place the caret on it and choose **Edit → Change Divider Style…** (<kbd data-command="change-divider-style">Ctrl+Shift+K, D</kbd>), to change it in place. **Edit → Delete divider** removes the selected divider. Typing on a divider starts text below it. Dividers stay out of Visit History.
+Double-click a divider, or place the caret on it and choose **Insert → Divider → Change Divider Style…** (<kbd data-command="change-divider-style">Ctrl+Shift+K, D</kbd>), to change it in place. **Insert → Divider → Delete Divider** removes the selected divider. Typing on a divider starts text below it. Dividers stay out of Visit History.
 
 ### Tables
 
@@ -302,7 +310,7 @@ Writing View wraps each cell in the normal writing font. Widening the window can
 
 <kbd data-command="paragraph-break">Enter</kbd> starts a new paragraph in the same cell and follows the applicable automatic blank-line setting. When no extra blank is requested, the new paragraph still reopens as its own paragraph. The manuscript marks its start with a nonbreaking space in the existing left-padding position. Initial spaces indent a paragraph. After the indentation, a run of ordinary spaces becomes one. A pasted tab advances to its tab stop within indentation and becomes one space between words. A tab keypress navigates. Bold, italics, and smart lists work inside cells. A list can continue down its own column. Titles apply outside tables.
 
-The Table menu shows the current shortcuts. For a two-step shortcut, release the first combination before pressing the second key.
+The **Table** menu follows **Insert**. To change a row or column, place the caret in one of its cells. Table editing is available in writable Generic-mode manuscripts. The menu shows your current shortcuts. For a two-step shortcut, release the first combination before pressing the second key.
 
 | Table command | Shortcut | Effect |
 | --- | --- | --- |
@@ -315,11 +323,17 @@ The Table menu shows the current shortcuts. For a two-step shortcut, release the
 | Convert Table to Normal Text | <kbd data-command="tableConvert">Ctrl+Shift+Y, T</kbd> | Removes the grid and writes the contents of each row as a paragraph, in reading order |
 | Delete Table | <kbd data-command="tableDelete">Ctrl+Shift+Y, Delete</kbd> | Removes the whole grid and all its contents |
 
-Use the width commands to resize a table. If another column cannot fit, increase the overall width first. A hand-edited grid with identifiable cell boundaries can be repaired. An ambiguous group of lines stays ordinary text.
+Use the width commands to resize a table. If another column cannot fit, increase the overall width first. When you open a manuscript in Writing View, Pretty Writer™ can repair a hand-edited grid if the cell boundaries are clear. Switching views leaves your source characters intact. An ambiguous group of lines stays ordinary text.
 
 ### Hyperlinks
 
-Select the words to link and choose **Format → Hyperlink…** (<kbd data-command="editHyperlink">Ctrl+J</kbd>, also Command+J by default on a Mac). Enter a web address, a local filename, or a destination inside a manuscript. The words are underlined and keep their other formatting. With the caret in the link, use the same command to edit it. **Remove Link** keeps its words. Hover to see the address. A normal click places the caret. **Ctrl+click** or <kbd data-command="follow-link-reference-or-mention">Ctrl+Shift+J</kbd> follows it.
+Choose **Insert → Hyperlink…** to create a link. If you selected words in the manuscript, they appear in **Linked words**. Otherwise, type the words you want readers to see. Enter a web address, a local filename, or a destination inside a manuscript in **Address**. Choose **OK**. The linked words appear underlined and keep their emphasis.
+
+To change an existing link, place the caret in the link or select any part of its text. Choose **Insert → Edit Hyperlink…** to change the full text, the address, or both. If you typed a web address directly, changing the address alone updates the visible address. Give the link different words to display those words instead. **Remove Link** keeps the words of a named link.
+
+<kbd data-command="editHyperlink">Ctrl+J</kbd> (also Command+J on a Mac) edits the link at the caret or a link whose entire label you selected. With any other selection, the shortcut creates a new link from the selected words. Words outside your selection keep their original destinations. In ordinary text with no selection, the shortcut opens a new link at the caret.
+
+The status bar shows the link destination. If the address is too long to fit, hover over the shortened address or move keyboard focus to it to read the whole address. A normal click in the manuscript places the caret. **Ctrl+click** or <kbd data-command="follow-link-reference-or-mention">Ctrl+Shift+J</kbd> follows the link.
 
 A local path is relative to the folder of the manuscript containing it. `pepe.html` opens the file beside that manuscript. `otherdocs/ADoc.pretty.txt` opens another manuscript in the subfolder. Save an untitled manuscript before using a relative external path. An address beginning with `#` refers to the current manuscript.
 
@@ -336,7 +350,7 @@ A local path is relative to the folder of the manuscript containing it. `pepe.ht
 
 Choose **Insert → Image…** with the caret where the picture belongs. Select a local file or enter its web address. **Original size** fits an oversized picture within the available width. Alternatively enter width and height in pixels, or a percentage of the available text width. **Keep proportions** links the pixel dimensions. In a table cell a percentage uses that cell’s available width.
 
-Choose Left, Center, or Right, then **On its own line** or **Wrap text around image**. The preview shows how the text flows. With a centered wrapped picture, read the left portion and then the right portion of each line. The image stays anchored in its original paragraph, including in a crumb. Double-click the picture or choose **Edit → Edit Image…** to change it. If a source is missing, the editor displays its address so you can locate or replace it.
+Choose Left, Center, or Right, then **On its own line** or **Wrap text around image**. The preview shows how the text flows. With a centered wrapped picture, read the left portion and then the right portion of each line. The image stays anchored in its original paragraph, including in a crumb. The status bar identifies the selected picture by filename. Choose **Insert → Edit Image…** to change its settings. Double-clicking the picture or choosing **Edit Image…** from its right-click menu opens the same settings. In a table, the status bar identifies the picture or link while you are on it and shows the row and column when you return to ordinary text. If a source is missing, the editor displays its address so you can locate or replace it.
 
 ~~~text
 ● images/Harbor at dawn.jpg ○
@@ -345,9 +359,9 @@ Choose Left, Center, or Right, then **On its own line** or **Wrap text around im
 
 The first image uses its original size or fits to the available width, sits on the left, and occupies its own line. The second uses half the available width, aligns right, and wraps the text beside it. The file stores the address, so keep local pictures with the manuscript when you move it. PDF, DOCX, and ODT exports include available image data.
 
-### Monospaced text and highlighted code
+### Fixed-width blocks
 
-Select one or more lines and choose **Format → Monospaced Block → Create Monospaced Block…**. With no selection it uses the caret’s line. Choose **Text** for literal text or search for a language, such as JavaScript, to apply KDE syntax highlighting. A block uses the Pretty Text font in Writing View. Long lines scroll horizontally in both views. <kbd data-command="paragraph-break">Enter</kbd> inserts a single line break, and tabs, indentation, repeated spaces, and blank lines stay as written. Smart punctuation and list continuation are suspended inside the block.
+Choose **Insert → Fixed-Width Block → Create Fixed-Width Block…** to put the selected lines in a block. If you have no selection, the command uses the line at the caret. The language chooser starts on **Text**. Choose a language such as **JavaScript** for syntax highlighting. The status bar shows **Fixed-width block · Text** or the language you chose. A block uses the Pretty Text font in Writing View. Long lines scroll horizontally in both views. <kbd data-command="paragraph-break">Enter</kbd> inserts a single line break, and tabs, indentation, repeated spaces, and blank lines stay as written. Smart punctuation and list continuation are suspended inside the block.
 
 Creating a block keeps the source characters of the selected lines. A formatted title reveals its bars, and a hyperlink reveals its address. Inside the block, typing, pasting, and copying preserve each backslash and formatting mark. A complete block inside another block is part of the outer block’s text. Writing View shows both inner boundary lines and any language label. **Copy Block Contents** copies those lines too. If you open a manuscript saved by 0.6.0, Writing View now shows any backslashes stored inside its blocks.
 
@@ -355,7 +369,7 @@ Use the menu or the following shortcuts. For a two-step shortcut, release the fi
 
 | Command | Shortcut | Result |
 | --- | --- | --- |
-| Create Monospaced Block… | <kbd data-command="mono.create">Ctrl+Shift+K, B</kbd> | Marks the selected lines and lets you choose the language |
+| Create Fixed-Width Block… | <kbd data-command="mono.create">Ctrl+Shift+K, B</kbd> | Marks the selected lines and lets you choose the language |
 | Change Block Language… | <kbd data-command="mono.language">Ctrl+Shift+K, L</kbd> | Changes highlighting, or selects plain Text |
 | Copy Block Contents | <kbd data-command="mono.copy">Ctrl+Shift+K, C</kbd> | Copies the visible lines, including indentation |
 | Convert Block to Regular Text | <kbd data-command="mono.convert">Ctrl+Shift+K, R</kbd> | Keeps all the lines and removes the block formatting |
@@ -390,11 +404,11 @@ On a Mac, **Ctrl** means the physical **Control** key and **Alt** means **Option
 | Shortcut | Action |
 | --- | --- |
 | <kbd data-command="new-crumb">Ctrl+N</kbd> | Append a crumb and start its body, or start a new paragraph at the end in Generic mode |
-| <kbd data-command="copy-lowercase-header">Ctrl+1</kbd> | In Crumb mode, select the header and copy it in lowercase, such as `crumb 42` |
+| <kbd data-command="copy-lowercase-header">Ctrl+1</kbd> | In Crumb mode, copy the lowercase header without moving the caret, for example `crumb 42` |
 | <kbd data-command="select-word-at-caret">Ctrl+2</kbd> | Select the word at the cursor, including internal apostrophes and hyphens |
 | <kbd data-command="offline-thesaurus">F7</kbd> | Look up the selected text or the word at the cursor in the offline English thesaurus |
 | <kbd data-command="dictionary">Ctrl+Shift+L, D</kbd> / <kbd data-command="dictionary-synonyms">Ctrl+Shift+L, S</kbd> / <kbd data-command="thesaurus">Ctrl+Shift+L, T</kbd> | Open the Merriam-Webster dictionary entry / its synonyms / the thesaurus entry |
-| <kbd data-command="copy-crumb">Ctrl+Q</kbd> | Select and copy the current crumb or paragraph. The selection leaves out its ending line break and, for crumb 1, the collection title |
+| <kbd data-command="copy-crumb">Ctrl+Q</kbd> | Copy the current crumb or paragraph without changing your selection. The copy omits the line break and the collection title |
 | <kbd data-command="delete-current-crumb">Ctrl+Y</kbd> | Delete the current crumb or paragraph while writing |
 | <kbd data-command="delete-word-or-space">Ctrl+W</kbd> | Delete the selection, word, or space at the cursor |
 | <kbd data-command="cancel-writing">Escape</kbd> | Clear the text selection and close Find or Replace when open |
@@ -431,7 +445,7 @@ On a Mac, **Ctrl** means the physical **Control** key and **Alt** means **Option
 | <kbd data-command="add-selection-as-recurring">Ctrl+Shift+R</kbd> | Add the selection directly to Recurring |
 | <kbd data-command="add-word-at-caret-to-dictionary">Ctrl+Shift+F8</kbd> | Confirm adding a flagged word to this manuscript’s dictionary |
 | <kbd data-command="insert-divider">Ctrl+Shift+H</kbd> | Insert a divider |
-| <kbd data-command="prettyTextView">Ctrl+Shift+F9</kbd> | Open the read-only Pretty Text view |
+| <kbd data-command="switchManuscriptView">Ctrl+Shift+F9</kbd> | Switch between Writing View and Pretty Text |
 | <kbd data-command="regular-text">Ctrl+Shift+K, 0</kbd> / <kbd data-command="main-title">Ctrl+Shift+K, M</kbd> | Apply Regular Text / Main Title |
 | <kbd data-command="title-1">Ctrl+Shift+K, 1</kbd> / <kbd data-command="title-2">Ctrl+Shift+K, 2</kbd> / <kbd data-command="title-3">Ctrl+Shift+K, 3</kbd> / <kbd data-command="title-4">Ctrl+Shift+K, 4</kbd> / <kbd data-command="title-5">Ctrl+Shift+K, 5</kbd> | Apply Title 1 through Title 5, in that order |
 | <kbd data-command="continue-list">Ctrl+Shift+Enter</kbd> | Request a list continuation |
@@ -441,7 +455,7 @@ On a Mac, **Ctrl** means the physical **Control** key and **Alt** means **Option
 | <kbd data-command="settings">Ctrl+,</kbd> / <kbd data-command="file-menu">F10</kbd> / <kbd data-command="keyboard-shortcuts">F1</kbd> | Settings / File menu / keyboard shortcut editor |
 | <kbd data-command="correct-word-at-caret">Ctrl+.</kbd> | Choose a spelling correction for the word at the caret |
 
-Press <kbd data-command="settings">Ctrl+,</kbd> to open **Settings**. **Writing → Appearance** follows the desktop or uses your choice of Light or Dark. The menu bar groups related commands under File, Edit, Insert, View, Format, Table, Navigate, Tools, Window, Settings, and Help. Toolbar controls select a font, its size, bold, italics, a paragraph style, and a divider. A new installation uses 14-point Noto Serif on BSD and Linux, Georgia on Windows, and Charter on macOS, with a system serif fallback. To open a menu button beside Characters or Recurring, focus it and press <kbd data-command="panel-actions">Space, Enter, or Down</kbd>. Escape closes an open menu.
+Press <kbd data-command="settings">Ctrl+,</kbd> to open **Settings**. **Writing → Appearance** follows the desktop or uses your choice of Light or Dark. The menu bar groups related commands under File, Edit, Insert, Table, View, Format, Navigate, Tools, Window, Settings, and Help. Toolbar controls select a font, its size, bold, italics, a paragraph style, and a divider. A new installation uses 14-point Noto Serif on BSD and Linux, Georgia on Windows, and Charter on macOS, with a system serif fallback. To open a menu button beside Characters or Recurring, focus it and press <kbd data-command="panel-actions">Space, Enter, or Down</kbd>. Escape closes an open menu.
 
 A faint tint of your desktop accent color follows the current crumb or paragraph across all its wrapped lines. When another window becomes active, the writing area turns a softer gray. You can use the panels or search field and keep the active writing colors. Change the writing font and size in **Settings**. The middle of the status bar links to **Read Alfredo Llaquet-Alsina’s Crumbs at TheCrumbs.org**. In a narrow window or during a movement command, the writing status takes that space. You can also reach the site through **Help → Open TheCrumbs.org**.
 
@@ -608,7 +622,7 @@ The repository also contains release recipes for OpenBSD 8.0 on amd64, x86_64 Li
 
 Pretty Writer™ saves documents in both modes as **UTF-8 without a byte order mark (BOM)**. UTF-8 keeps accents, curly quotes, and symbols such as ♫ in the text itself. If you open a UTF-8 file that begins with a BOM, the editor omits that mark the next time it writes the file. The startup backup preserves the original bytes, including any BOM.
 
-One physical line holds an ordinary paragraph in Generic mode or a piece in Crumb mode. A monospaced block has its own pair of boundary lines. A Pretty Text table can require several physical lines for each logical row, plus lines for borders. Ordinary prose wraps to the width of the writing area on screen. Resizing the window never inserts line breaks into the file. Deliberate blank lines survive wherever you put them, including before the first paragraph and after the last. A final line ending is optional. Saving preserves existing line endings where possible, and an empty document saves as an empty file.
+One physical line holds an ordinary paragraph in Generic mode or a piece in Crumb mode. A fixed-width block has its own pair of boundary lines. A Pretty Text table can require several physical lines for each logical row, plus lines for borders. Ordinary prose wraps to the width of the writing area on screen. Resizing the window never inserts line breaks into the file. Deliberate blank lines survive wherever you put them, including before the first paragraph and after the last. A final line ending is optional. Saving preserves existing line endings where possible, and an empty document saves as an empty file.
 
 The first line determines the mode. A `//` outside a web address switches the editor to Crumb mode. All other first lines, including a blank line or `https://www.thecrumbs.org/`, select Generic mode. To open an older collection that begins with `Crumb 1:` in Crumb mode, insert the collection title and `//` before that first header. The mode updates as you edit and appears at the right end of the status bar.
 
@@ -723,13 +737,7 @@ The full release recipe assembles a native app on each architecture, collects th
 
 ### Verify a download
 
-The [Project 1 build](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48809858516) came from [commit `e4403ab`](https://github.com/AlfredoLlaquet/prettywriterapp/commit/e4403ab7a87b35049f00155818d7158e7354b471). Its FreeBSD package has the following SHA-256 checksum.
-
-~~~text
-cbc4fa12fd7e660aa0bc05c3daa8e47d09df9898347f61d55ea68ace523c91e9
-~~~
-
-Open a terminal in the folder where you extracted the package and `SHA256SUMS`. Run the following commands. The first command calculates the checksum of your copy. The second shows the checksum that came with the package. Check that both match the value above before installing.
+Open a terminal in the folder where you extracted the package and `SHA256SUMS`. Run the following commands. The first command calculates the checksum of your copy. The second shows the checksum that came with the package. Check that the two values match before installing.
 
 ~~~sh
 sha256 -q prettywriter-0.7.0-FreeBSD-15-amd64.pkg

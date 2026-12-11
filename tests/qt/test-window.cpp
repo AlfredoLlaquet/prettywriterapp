@@ -311,7 +311,7 @@ void testModePanelAndCounts(const QTemporaryDir &tmp)
 {
     const auto crumbs = tmp.filePath("Count limits.pretty.txt");
     const auto prose = tmp.filePath("Other mode.pretty.txt");
-    write(crumbs, QByteArray("Book//Crumb 1: Plain:") + QByteArray(" seed").repeated(197)
+    write(crumbs, QByteArray("A very long collection title that contributes no words here//Crumb 1: Plain:") + QByteArray(" seed").repeated(117)
         + "\nCrumb 2: Onslaught #1:" + QByteArray(" seed").repeated(30));
     write(prose, "A prose paragraph.");
     Preferences prefs(tmp.filePath("panel-and-counts.ini"));
@@ -340,11 +340,15 @@ void testModePanelAndCounts(const QTemporaryDir &tmp)
             (format.foreground().color() == red) == heightened;
     };
     for (const int row : {0, 1}) {
-        const int limit = row ? 34 : 200;
+        const int limit = row ? 34 : 120;
         const auto block = crumb->document()->findBlockByNumber(row);
         crumb->jumpTo(block.position() + block.length() - 1, false);
         CHECK(until([&] { return showsCount(limit, false); }));
         crumb->insertLiteral(" bird");
+        CHECK(until([&] { return showsCount(limit + 1, true); }));
+        crumb->undo();
+        CHECK(until([&] { return showsCount(limit, false); }));
+        crumb->redo();
         CHECK(until([&] { return showsCount(limit + 1, true); }));
         crumb->undo();
         CHECK(until([&] { return showsCount(limit, false); }));
@@ -535,10 +539,10 @@ void testWindow(const QTemporaryDir &tmp)
     CHECK(editor->textCursor().blockNumber() == 2);
     CHECK(editor->cursorRect(QTextCursor(editor->document())).top() >= 0);
     CHECK(editor->viewport()->rect().contains(editor->cursorRect()));
+    const int copyPosition = editor->textCursor().position();
     key(Qt::Key_1, Qt::ControlModifier);
-    CHECK(editor->textCursor().selectedText() == "Note 3");
+    CHECK(editor->textCursor().position() == copyPosition && !editor->textCursor().hasSelection());
     CHECK(QApplication::clipboard()->text() == "note 3");
-    key(Qt::Key_Escape);
     const int origin = bytes.indexOf("crumb 3") + 4;
     editor->jumpTo(origin);
     key(Qt::Key_J, Qt::ControlModifier | Qt::ShiftModifier);
@@ -1344,7 +1348,7 @@ void testMenuAccess(const QTemporaryDir &tmp)
     CHECK(bar);
     QStringList menus;
     for (auto *entry : bar->actions()) menus << entry->text().remove('&');
-    CHECK(menus == QStringList({"File", "Edit", "Insert", "View", "Format", "Table", "Navigate", "Tools", "Window", "Settings", "Help"}));
+    CHECK(menus == QStringList({"File", "Edit", "Insert", "Table", "View", "Format", "Navigate", "Tools", "Window", "Settings", "Help"}));
     auto *fileMenu = bar->actions().front()->menu();
     CHECK(fileMenu && fileMenu->title().contains("File"));
     const auto path = tmp.filePath("menu-manuscript.pretty.txt");

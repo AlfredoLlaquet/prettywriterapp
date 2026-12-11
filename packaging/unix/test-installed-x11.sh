@@ -17,7 +17,7 @@ cleanup() {
     wait || :
 }
 trap cleanup EXIT
-Xvfb -screen 0 1280x800x24 -nolisten tcp -displayfd 1 > display &
+Xvfb -screen 0 2560x1600x24 -nolisten tcp -displayfd 1 > display &
 server=$!
 for attempt in $(jot 60); do
     kill -0 "$server"
@@ -41,5 +41,6 @@ if [ "$PRETTYWRITER_WAYLAND_DESKTOP" = plasma ]; then
 fi
 /usr/local/bin/prettywriter --smoke-test
 /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/x11"
+/usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/x11" --case appearance
 if [ -n "$manager" ]; then kill -0 "$manager" "$shell_pid"; fi
 DESKTOP

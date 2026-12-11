@@ -447,7 +447,7 @@ void importCrumbWriter(const QTemporaryDir &tmp)
         prefs.settings().setValue("editor/save-delay", 1);
         MainWindow window(prefs);
         window.show();
-        trigger(window, "View", "Pretty Text");
+        trigger(window, "Format", "Pretty Text");
         useImportDialog(window, source, "Crumb Writer (*.txt)");
         converted = window.editor()->manuscriptText();
         require(converted.startsWith(QStringLiteral("━ Night voyage ━\n─ Arrival ─\n┌──────┐\n")) &&

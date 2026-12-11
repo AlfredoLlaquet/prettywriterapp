@@ -40,14 +40,14 @@ case "$PRETTYWRITER_WAYLAND_DESKTOP" in
 plasma)
     pkg query '%n %v' plasma6-kwin plasma6-plasma-desktop plasma6-plasma-workspace
     export XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 WAYLAND_DISPLAY=prettywriter-ci
-    KWIN_COMPOSE=Q kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen --socket "$WAYLAND_DISPLAY" >compositor.log 2>&1 &
+    KWIN_COMPOSE=Q kwin_wayland --virtual --width 2560 --height 1600 --no-lockscreen --socket "$WAYLAND_DISPLAY" >compositor.log 2>&1 &
     ;;
 cage)
     pkg query '%n %v' cage
     # Cage needs a keyboard and a pointer for focus and clipboard events.
     # Only Cage sees this virtual display. The installed editor connects to
     # Cage through its Wayland socket. Its Qt platform is checked on each run.
-    Xvfb -screen 0 1280x800x24 -nolisten tcp -displayfd 1 > input-display &
+    Xvfb -screen 0 2560x1600x24 -nolisten tcp -displayfd 1 > input-display &
     input_server=$!
     for attempt in $(jot 60); do
         kill -0 "$input_server"
@@ -97,6 +97,7 @@ phase='launching the installed editor'
 if [ -n "${PRETTYWRITER_REGRESSION_EVIDENCE:-}" ]; then
     phase='editing, saving, closing and reopening with the installed editor'
     /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/wayland"
+    /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/wayland" --case appearance
 fi
 set -- ./*.pretty.txt
 test "$#" = 1

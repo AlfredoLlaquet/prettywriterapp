@@ -121,10 +121,10 @@ void diskRepair(Preferences &prefs, const QTemporaryDir &directory)
     all.insertText(altered);
     require(editor->manuscriptText() == altered, "raw source can be edited directly");
     editor->setShowManuscriptMarkup(false);
-    auto corrected = valid;
-    corrected.replace("Ada", "Eve");
-    require(editor->manuscriptText() == corrected, "returning to writing view repairs spacing around the changed text");
-    checkSaved(window, save, path, corrected.toUtf8());
+    require(editor->manuscriptText() == altered, "returning to Writing View preserves the exact source edit");
+    editor->setShowManuscriptMarkup(true);
+    require(editor->manuscriptText() == altered, "a second view switch preserves the unfinished grid");
+    checkSaved(window, save, path, altered.toUtf8());
 }
 
 void run(Preferences &prefs)

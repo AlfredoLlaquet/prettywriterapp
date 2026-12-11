@@ -14,6 +14,7 @@
 #include "manuscriptreferences.h"
 #include <QHelpEvent>
 #include <QToolTip>
+#include <QTimer>
 #include "manuscripttext.h"
 #include "preferences.h"
 #include "searchpanel.h"
@@ -47,11 +48,9 @@ void groupMainMenus(QMenuBar *bar)
     const QMap<QString, QList<QStringList>> groups{
         {"File", {{"New File", "Open"}, {"New crumb"}, {"Save"}, {"Import", "Export"}, {"Quit"}}},
         {"Edit", {{"Undo", "Redo"}, {"Cut", "Copy", "Paste", "Select", "Delete word", "Delete current"},
-                  {"Insert", "Change Divider", "Delete divider", "Edit Image"},
                   {"Continue", "Renumber", "Recalculate", "Remove Extra", "Expand Tabs"}, {"Complete"}}},
-        {"View", {{"Writing View", "Pretty Text", "Edit Pretty", "Done Editing"},
-                  {"Show or Hide", "Characters"}, {"Arrange", "Restore"}}},
-        {"Format", {{"Style", "Bold", "Italics"}, {"Hyperlink"}, {"Monospaced"}}},
+        {"View", {{"Show or Hide", "Characters"}, {"Arrange", "Restore"}}},
+        {"Format", {{"Style", "Bold", "Italics"}, {"Writing View", "Pretty Text", "Edit Pretty", "Done Editing"}}},
         {"Navigate", {{"Back", "Forward", "Previous Title", "Next Title", "Go to"},
                       {"Find", "Select by movement"}, {"Follow", "Previous Mention", "Next Mention", "Next numbering", "Previous numbering"},
                       {"Add bookmark", "Bookmarks"}, {"Search", "Change genre"}}},
@@ -123,9 +122,9 @@ void MainWindow::buildMenu()
     fileMenu_ = menuBar_->addMenu(tr("&File"));
     auto *edit = menuBar_->addMenu(tr("&Edit"));
     auto *insert = menuBar_->addMenu(tr("&Insert"));
+    buildTableMenu();
     auto *view = menuBar_->addMenu(tr("&View"));
     auto *format = menuBar_->addMenu(tr("F&ormat"));
-    buildTableMenu();
     auto *nav = menuBar_->addMenu(tr("&Navigate"));
     auto *tools = menuBar_->addMenu(tr("&Tools"));
     auto *tabMenu = menuBar_->addMenu(tr("Win&dow"));
@@ -155,8 +154,8 @@ void MainWindow::buildMenu()
     add(fileMenu_, "Save As…", "Ctrl+Shift+S", [this] { active_->save(true); });
     add(edit, "Undo", "Ctrl+Z", [this] { active_->editor_->undo(); });
     add(edit, "Redo", "Ctrl+Shift+Z", [this] { active_->editor_->redo(); });
-    crumbOnlyActions_ << add(edit, "Copy lowercase header", "Ctrl+1", [this] { active_->editor_->copyHeader(); active_->editor_->setFocus(); });
-    copyAction_ = add(edit, "Copy crumb", "Ctrl+Q", [this] { active_->editor_->copyCrumb(); active_->editor_->setFocus(); });
+    crumbOnlyActions_ << add(edit, "Copy lowercase header", "Ctrl+1", [this] { active_->editor_->copyHeader(); });
+    copyAction_ = add(edit, "Copy crumb", "Ctrl+Q", [this] { active_->editor_->copyCrumb(); });
     deleteAction_ = add(edit, "Delete current crumb", "Ctrl+Y", [this] { active_->editor_->deleteCrumb(); active_->editor_->setFocus(); });
     add(edit, "Delete word or space", "Ctrl+W", [this] { active_->editor_->deleteWord(); active_->editor_->setFocus(); });
     add(edit, "Select word at caret", "Ctrl+2", [this] { active_->words_->selectWord(); });
@@ -220,9 +219,12 @@ void MainWindow::buildMenu()
     });
     boldAction_->setCheckable(true);
     italicAction_->setCheckable(true);
-    insertRule_ = add(edit, tr("Insert Divider…"), "Ctrl+Shift+H", [this] { chooseDivider(false); });
-    changeRule_ = add(edit, tr("Change Divider Style…"), "Ctrl+Shift+K, D", [this] { chooseDivider(true); });
-    deleteRule_ = add(edit, tr("Delete divider"), {}, [this] { editor()->changeRule(false); });
+    buildMediaMenus(edit, insert);
+    insert->addSeparator();
+    auto *dividers = insert->addMenu(tr("Divider"));
+    insertRule_ = add(dividers, tr("Insert Divider…"), "Ctrl+Shift+H", [this] { chooseDivider(false); });
+    changeRule_ = add(dividers, tr("Change Divider Style…"), "Ctrl+Shift+K, D", [this] { chooseDivider(true); });
+    deleteRule_ = add(dividers, tr("Delete Divider"), {}, [this] { editor()->changeRule(false); });
     continueAction_ = add(edit, tr("Continue list"), "Ctrl+Shift+Enter", [this] { editor()->continueList(); });
     add(edit, tr("Remove Extra and Trailing Spaces"), "Ctrl+Shift+M, S", [this] {
         const auto activity = showActivity(tr("Removing extra and trailing spaces…"));
@@ -255,18 +257,13 @@ void MainWindow::buildMenu()
         }
     });
     shuffleAction_->setCheckable(true);
-    auto switchView = [this](bool raw) {
-        active_->editor_->setShowManuscriptMarkup(raw);
-        active_->applyPreferences(palette());
-        updateModeControls();
-    };
-    writingViewAction_ = add(view, tr("Writing View"), {}, [switchView] { switchView(false); });
-    markupAction_ = add(view, tr("Pretty Text"), "Ctrl+Shift+F9", [switchView] { switchView(true); });
+    writingViewAction_ = add(format, tr("Writing View"), {}, &MainWindow::toggleManuscriptView);
+    markupAction_ = add(format, tr("Pretty Text"), {}, &MainWindow::toggleManuscriptView);
     writingViewAction_->setObjectName("writingView");
     markupAction_->setObjectName("prettyTextView");
     writingViewAction_->setCheckable(true);
     markupAction_->setCheckable(true);
-    view->addAction(editPrettyText_);
+    format->addAction(editPrettyText_);
 
     add(view, "Arrange Panels and Columns…", "Ctrl+Shift+F10", [this] { layouts_->arrange(this); });
     add(view, "Restore Default Layouts", {}, [this] { layouts_->restoreDefaults(); });
@@ -294,31 +291,31 @@ void MainWindow::buildMenu()
         updateModeControls();
     });
     charactersAction_->setCheckable(true);
-    buildMediaMenus(edit, format, insert);
-    auto* monospaced = format->addMenu(tr("Monospaced Block"));
+    auto* monospaced = insert->addMenu(tr("Fixed-Width Block"));
     auto blockAction = [this, monospaced](const QString& name, const char* id, const char* keys, auto command) {
         auto* action = monospaced->addAction(name);
         action->setObjectName(QString::fromLatin1(id));
         action->setShortcut(QKeySequence(QString::fromLatin1(keys)));
         connect(action, &QAction::triggered, this, [this, command] {
-            if (auto* active = editor()) {
+            if (QPointer<ManuscriptEditor> active = editor()) {
                 command(active);
+                if (!active || active != editor()) return;
                 syncFormattingTools();
                 active->setFocus();
             }
         });
         monospacedActions_.append(action);
     };
-    blockAction(tr("Create Monospaced Block…"), "mono.create", "Ctrl+Shift+K, B",
-        [](ManuscriptEditor* e) { e->chooseMonospacedLanguage(true); });
+    blockAction(tr("Create Fixed-Width Block…"), "mono.create", "Ctrl+Shift+K, B",
+        [this](ManuscriptEditor* e) { e->chooseMonospacedLanguage(true, validateEditingTarget()); });
     blockAction(tr("Change Block Language…"), "mono.language", "Ctrl+Shift+K, L",
-        [](ManuscriptEditor* e) { e->chooseMonospacedLanguage(false); });
+        [this](ManuscriptEditor* e) { e->chooseMonospacedLanguage(false, validateEditingTarget()); });
+    blockAction(tr("Copy Block Contents"), "mono.copy", "Ctrl+Shift+K, C",
+        [](ManuscriptEditor* e) { e->copyMonospacedBlock(); });
     blockAction(tr("Convert Block to Regular Text"), "mono.convert", "Ctrl+Shift+K, R",
         [](ManuscriptEditor* e) { e->convertMonospacedBlock(); });
     blockAction(tr("Delete Block"), "mono.delete", "Ctrl+Shift+K, X",
         [](ManuscriptEditor* e) { e->deleteMonospacedBlock(); });
-    blockAction(tr("Copy Block Contents"), "mono.copy", "Ctrl+Shift+K, C",
-        [](ManuscriptEditor* e) { e->copyMonospacedBlock(); });
     auto *styles = format->addMenu(tr("Style"));
     for (int value = -1; value <= 5; ++value) {
         const QString name = value < 0 ? tr("Main Title") : value == 0 ? tr("Regular Text") : tr("Title %1").arg(value);
@@ -331,6 +328,42 @@ void MainWindow::buildMenu()
 
 }
 
+// Capture identity and positions by value. Qt can revise text formats while
+// a modal dialog runs, even when the manuscript itself has not changed.
+std::function<bool()> MainWindow::validateEditingTarget()
+{
+    QPointer<ManuscriptEditor> target = editor();
+    const auto cursor = target->textCursor();
+    return [this, target, revision = target->textRevision(), manuscript = path(),
+            position = cursor.position(), anchor = cursor.anchor()] {
+        if (target && active_ && editor() == target && path() == manuscript &&
+            !target->isReadOnly() && !target->showManuscriptMarkup() &&
+            target->textRevision() == revision && target->textCursor().position() == position &&
+            target->textCursor().anchor() == anchor)
+            return true;
+        showNotice(tr("The manuscript closed or the editing location changed. No changes were applied. Choose the command again."));
+        return false;
+    };
+}
+
+void MainWindow::toggleManuscriptView()
+{
+    if (active_) showManuscriptView(!editor()->showManuscriptMarkup());
+}
+
+void MainWindow::showManuscriptView(bool source)
+{
+    if (!active_) return;
+    auto *manuscript = editor();
+    if (source != manuscript->showManuscriptMarkup()) {
+        manuscript->setShowManuscriptMarkup(source);
+        active_->applyPreferences(palette());
+    }
+    updateModeControls();
+    updateFooter();
+    manuscript->setFocus(Qt::ShortcutFocusReason);
+}
+
 void MainWindow::updateModeControls()
 {
     const bool generic = active_->editor_->model().isGeneric();
@@ -338,7 +371,6 @@ void MainWindow::updateModeControls()
     charactersAction_->setChecked(visible);
     active_->synonyms_->showCharacters(visible);
     syncFormattingTools();
-    updateMediaActions();
     mode_->setText(generic ? "Generic mode" : "Crumb mode");
     mode_->setToolTip("The first line selects Crumb mode when it contains // outside a URL.");
     fitFooter();
@@ -370,6 +402,15 @@ void MainWindow::focusNavigation(bool titlesOrGenres)
 bool MainWindow::eventFilter(QObject *watched, QEvent *e)
 {
     if (!active_) return false;
+    if (watched == status_ && e->type() == QEvent::FocusIn && !footerLocation_.isEmpty()) {
+        // Qt closes the previous tooltip as focus moves. Show the complete
+        // destination after that transition, while the status still has focus.
+        QTimer::singleShot(0, status_, [this] {
+            if (status_->hasFocus() && !footerLocation_.isEmpty())
+                QToolTip::showText(status_->mapToGlobal(QPoint(0, 0)), status_->toolTip(), status_);
+        });
+    }
+    if (watched == status_ && e->type() == QEvent::FocusOut) QToolTip::hideText();
     if (watched == tabs_ && e->type() == QEvent::MouseButtonDblClick) {
         const auto *mouse = static_cast<QMouseEvent *>(e);
         if (mouse->button() == Qt::LeftButton && mouse->position().y() <= tabs_->tabBar()->geometry().bottom()) {
@@ -401,7 +442,7 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *e)
                 at.setPosition(pos);
                 if (ManuscriptReferences::selection(editor(), at).reference(InlineReferences::Kind::Image, false)) {
                     editor()->setTextCursor(at);
-                    editMediaImage(true);
+                    imageEdit_->trigger();
                     return true;
                 }
             }

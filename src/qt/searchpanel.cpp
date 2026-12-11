@@ -882,7 +882,7 @@ void SearchPanel::replaceOne()
     const Span selected = hit;
     const auto cursor = editor->textCursor();
     if (viewOffsets.crossesTableBoundary(selected.start, selected.end)) {
-        setNotice(tr("This match includes both a table and surrounding text. Choose View → Pretty Text, then Edit Pretty Text to replace the entire passage."));
+        setNotice(tr("This match includes both a table and surrounding text. Choose Format → Pretty Text, then Format → Edit Pretty Text to replace the entire passage."));
         return;
     }
     const int start = viewOffsets.sourcePosition(selected.start, selected.start != selected.end);
@@ -1044,7 +1044,7 @@ void SearchPanel::applyPreview()
     rebuild(false);
     auto summary = tr("Applied %1").arg(plural(plan.changes - skipped, "replacement", "replacements"));
     if (skipped)
-        summary += tr(". Skipped %1 crossing a table boundary. Choose View → Pretty Text, then Edit Pretty Text to replace across the border.").arg(skipped);
+        summary += tr(". Skipped %1 crossing a table boundary. Choose Format → Pretty Text, then Format → Edit Pretty Text to replace across the border.").arg(skipped);
     else summary += tr(" in %1").arg(affectedUnits(plan.affectedLines));
     setNotice(summary);
 }

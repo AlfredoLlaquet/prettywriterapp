@@ -155,18 +155,20 @@ void MainWindow::syncFormattingTools()
     const auto &model = editor()->model();
     int line = editor()->textCursor().blockNumber();
     const bool raw = editor()->showManuscriptMarkup();
-    const bool generic = model.isGeneric() && !raw;
+    const bool generic = model.isGeneric() && !raw && !editor()->isReadOnly();
     const bool mono = editor()->inMonospacedBlock();
-    for (int i = 0; i < monospacedActions_.size(); ++i)
-        monospacedActions_[i]->setEnabled(i == 0 ? editor()->canCreateMonospacedBlock()
-            : (!raw && mono && (!editor()->isReadOnly() || i == 4)));
+    for (auto *action : monospacedActions_) {
+        const auto id = action->objectName();
+        action->setEnabled(id == "mono.create" ? editor()->canCreateMonospacedBlock()
+            : (!raw && mono && (!editor()->isReadOnly() || id == "mono.copy")));
+    }
     const bool insideTable = model.isGeneric() && editor()->tableAtCaret();
     updateTableMenu(model.isGeneric(), insideTable);
     writingFontControls_->setVisible(!raw);
     editPrettyText_->setVisible(raw);
-    editPrettyText_->setText(editor()->isReadOnly() ? tr("Edit Pretty Text") : tr("Done Editing"));
+    editPrettyText_->setText(!raw || editor()->isReadOnly() ? tr("Edit Pretty Text") : tr("Done Editing"));
     const QSignalBlocker bg(boldCheck_), ig(italicCheck_), rg(dividerButton_);
-    const bool emphasize = !raw && !mono &&
+    const bool emphasize = !raw && !editor()->isReadOnly() && !mono &&
         (editor()->textCursor().hasSelection() || !editor()->onRule());
     const auto state = emphasize ? editor()->emphasisState(PrettyText::Bold | PrettyText::Italic)
                                  : ManuscriptEditor::EmphasisState{};
@@ -239,6 +241,7 @@ void MainWindow::chooseDivider(bool changeExisting)
     auto* target = editor();
     if (!target || target->isReadOnly() || target->showManuscriptMarkup() || !target->model().isGeneric()
         || target->inMonospacedBlock() || target->tableAtCaret() || (changeExisting && !target->onRule())) return;
+    const auto valid = validateEditingTarget();
     const auto current = PrettyText::dividerStyle(target->textCursor().block().text());
     const int last = qBound(0, prefs_.settings().value("editor/last-divider-style", 0).toInt(), 2);
     const int selected = changeExisting ? int(*current) : last;
@@ -260,7 +263,7 @@ void MainWindow::chooseDivider(bool changeExisting)
     layout.addWidget(&buttons);
     connect(&buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     connect(&buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    if (dialog.exec() != QDialog::Accepted || editor() != target) return;
+    if (dialog.exec() != QDialog::Accepted || !valid()) return;
     const auto style = PrettyText::DividerStyle(choices.checkedId());
     if (changeExisting) target->setDividerStyle(style);
     else target->changeRule(true, style);

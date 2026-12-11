@@ -303,7 +303,9 @@ void commands(const QTemporaryDir& tmp)
         CHECK(dialog->findChild<QLineEdit*>("linkAddress")->text() == "https://example.com");
         dialog->findChild<QPushButton*>("removeLink")->click();
     });
-    link->trigger();
+    auto *edit = window.findChild<QAction *>("editExistingHyperlink");
+    CHECK(edit && edit->isEnabled());
+    edit->trigger();
     same(window.editor()->manuscriptText(),"A ◂bold▸ word.");
     window.editor()->undo();
     same(window.editor()->manuscriptText(),source);

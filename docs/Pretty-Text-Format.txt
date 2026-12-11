@@ -136,7 +136,7 @@ int count = 12;
 
  ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═
 
-In Pretty Writer™, select the lines and choose Format → Monospaced Block → Create Monospaced Block. With no selection, the command uses the caret’s line. The editor keeps the source characters of every selected line, including the marks that produced its formatting. Change Block Language changes the highlighting. Copy Block Contents copies the body exactly. Convert Block to Regular Text keeps the visible wording as ordinary prose. Delete Block removes the entire block. Inside a block, Enter inserts one line break. The editor suspends automatic lists, paragraph spacing, and smart punctuation.
+In Pretty Writer™, choose Insert → Fixed-Width Block → Create Fixed-Width Block… after selecting the lines you want to include. With no selection, the command uses the caret’s line. The editor keeps the source characters of every selected line, including the marks that produced its formatting. Change Block Language changes the highlighting. Copy Block Contents copies the body exactly. Convert Block to Regular Text keeps the visible wording as ordinary prose. Delete Block removes the entire block. Inside a block, Enter inserts one line break. The editor suspends automatic lists, paragraph spacing, and smart punctuation.
 
 ─ Hyperlinks and manuscript addresses ─
 
@@ -261,7 +261,7 @@ Harbor.v2.pretty.dictionary.txt     Accepted spelling words
 
 In Pretty Writer™, Save As adds .pretty.txt once and copies existing companions under the new base name. Its settings.ini stores preferences shared across manuscripts. The .fmt, .conf, and .config files used by earlier manuscript tools are outside the v2 format.
 
-To examine a manuscript in Pretty Writer™, choose View → Pretty Text. The editor shows the source for the current manuscript, including unsaved edits, and initially protects it from typing. Edit Pretty Text enables direct changes. Done Editing returns to read-only display. Writing View uses the same source to present formatted text. Preserve authored line breaks, language labels, and reference addresses when exchanging native manuscripts.
+To examine a manuscript in Pretty Writer™, choose Format → Pretty Text. The editor shows the source for the current manuscript, including unsaved edits, and initially protects it from typing. Choose Format → Edit Pretty Text to change the source. Choose Format → Done Editing to return to the read-only display. Choose Format → Writing View to see the formatted manuscript. Preserve authored line breaks, language labels, and reference addresses when exchanging native manuscripts.
 
 ─ Importing Pretty Text v1 ─
 

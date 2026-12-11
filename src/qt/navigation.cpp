@@ -479,7 +479,7 @@ void NavigationPanel::updateCurrent()
         });
         const int count = virtualRows ? 0 : record.words;
         const QString value = QString::number(count);
-        const bool overLimit = valid && count > (onslaught ? 34 : 200);
+        const bool overLimit = valid && count > (onslaught ? 34 : 120);
         const QColor red = EditorColors::warning(palette().color(QPalette::Window));
         words_->setText(overLimit ? tr("Words   <b style='color:%1'>%2</b>").arg(red.name(), value)
                                   : tr("Words   %1").arg(value));

@@ -86,9 +86,10 @@ void MainWindow::buildTableMenu()
     auto add = [this](const QString &label, const char *name, TableCommand command) {
         auto *action = tableMenu_->addAction(label);
         action->setObjectName(name);
+        action->setProperty("tableCommand", int(command));
         if (command == TableCommand::Insert) insertTableAction_ = action;
         else tableCommands_->addAction(action);
-        connect(action, &QAction::triggered, this, [this, command] { runTableCommand(command); });
+        connect(action, &QAction::triggered, this, [this, command] { runTableCommand(command, editor()->textCursor()); });
     };
     add(tr("Insert Table…"), "tableInsert", TableCommand::Insert);
     tableMenu_->addSeparator();
@@ -111,29 +112,21 @@ void MainWindow::buildTableMenu()
 
 void MainWindow::updateTableMenu(bool generic, bool insideTable)
 {
-    const bool writable = generic && !editor()->isReadOnly();
+    const bool writable = generic && !editor()->isReadOnly() && !editor()->virtualRows() && !editor()->inMonospacedBlock();
     tableMenu_->setEnabled(writable);
     insertTableAction_->setEnabled(writable && !insideTable);
     tableCommands_->setEnabled(writable && insideTable);
 }
 
-void MainWindow::runTableCommand(TableCommand command)
+void MainWindow::runTableCommand(TableCommand command, const QTextCursor &cursor)
 {
     using PrettyTable::Position;
     using PrettyTable::Table;
     QPointer<ManuscriptEditor> target = editor();
     if (!target || target->isReadOnly() || !target->model().isGeneric()) return;
-    const auto cursor = target->textCursor();
+    if (cursor.document() != target->document()) return;
     const bool hasDialog = command == TableCommand::Insert || command == TableCommand::Style || command == TableCommand::Width || command == TableCommand::ColumnWidth;
-    // The highlighter may advance Qt's document revision while the dialog is
-    // open. Only a change to the actual manuscript invalidates these offsets.
-    const auto openingText = hasDialog ? target->model().snapshotParagraphs() : QStringList();
-    const auto stillCurrent = [&] {
-        if (target && editor() == target && !target->isReadOnly() && target->model().snapshotParagraphs() == openingText)
-            return true;
-        showNotice(tr("The manuscript changed while the dialog was open. Choose the table command again."));
-        return false;
-    };
+    const auto stillCurrent = validateEditingTarget();
     auto located = target->tableAt(cursor.block());
     QString error;
     if (command == TableCommand::Insert) {

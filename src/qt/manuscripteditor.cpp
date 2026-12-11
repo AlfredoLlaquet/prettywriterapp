@@ -20,6 +20,9 @@
 #include <QtCore/QScopedValueRollback>
 #include <QtCore/QSet>
 #include <QtCore/QTimer>
+#include <QAccessible>
+#include <QApplication>
+#include <QLabel>
 #include <QtGui/QClipboard>
 #include <QtGui/QFontMetricsF>
 #include <QtGui/QGuiApplication>
@@ -569,6 +572,7 @@ ManuscriptEditor::ManuscriptEditor(QWidget *parent)
             monospacedVersion_ = version;
             refreshMonospacedLayout();
         }
+        if (change.textChanged) ++textRevision_;
         if (change.textChanged && freshParagraph_.isValid() && freshParagraph_.length() > 1) freshParagraph_ = {};
         if (change.textChanged && !editing_ && !replaying_) {
             editRun_ = EditRun::None;
@@ -715,7 +719,7 @@ QTextCursor ManuscriptEditor::visibleEnd() const
     return cursor;
 }
 
-void ManuscriptEditor::settleVisibleCursor()
+void ManuscriptEditor::settleVisibleCursor(bool projectSelection)
 {
     if (showManuscriptMarkup_ || editing_ || replaying_)
         return;
@@ -747,15 +751,17 @@ void ManuscriptEditor::settleVisibleCursor()
         if (v == 0) offset = p.source.front();
         else if (v == p.source.size()) offset = p.source.back() + 1;
         else if (offset > p.source[v - 1] + 1 && offset < p.source[v])
-            offset = p.source[v];
+            offset = offset - p.source[v - 1] - 1 < p.source[v] - offset
+                ? p.source[v - 1] + 1 : p.source[v];
         return b.position() + offset;
     };
-    if (!cursor.hasSelection()) {
-        const int next = visible(cursor.position());
-        if (next != cursor.position()) {
-            cursor.setPosition(next);
-            setTextCursor(cursor);
-        }
+    if (cursor.hasSelection() && !projectSelection) return;
+    const int next = visible(cursor.position());
+    const int anchor = cursor.hasSelection() ? visible(cursor.anchor()) : next;
+    if (next != cursor.position() || anchor != cursor.anchor()) {
+        cursor.setPosition(anchor);
+        cursor.setPosition(next, QTextCursor::KeepAnchor);
+        setTextCursor(cursor);
     }
 }
 
@@ -768,12 +774,10 @@ void ManuscriptEditor::setShowManuscriptMarkup(bool show)
     if (show) {
         finishTyping();
         rememberListContext();
-    } else {
-        repairTables(false);
     }
     const auto previous = textCursor();
     const bool restoreRaw = show && !rawCaret_.isNull() && previous.position() == projectedCaret_
-        && previous.anchor() == projectedAnchor_ && document()->revision() == projectionRevision_;
+        && previous.anchor() == projectedAnchor_ && textRevision_ == projectionRevision_;
     const auto top = cursorForPosition(QPoint(0, 0));
     const bool caretWasVisible = viewport()->rect().intersects(cursorRect(previous));
     punctuation_->reset();
@@ -810,11 +814,11 @@ void ManuscriptEditor::setShowManuscriptMarkup(bool show)
             setTextCursor(rawCaret_);
         rawCaret_ = {};
     } else {
-        settleVisibleCursor();
+        settleVisibleCursor(true);
         rawCaret_ = previous;
         projectedAnchor_ = textCursor().anchor();
         projectedCaret_ = textCursor().position();
-        projectionRevision_ = document()->revision();
+        projectionRevision_ = textRevision_;
     }
     if (isVisible()) {
         blockBoundingRect(top.block());
@@ -1116,33 +1120,88 @@ void ManuscriptEditor::appendCrumb(const QString &genre)
     ensureCursorVisible();
 }
 
-void ManuscriptEditor::copyField(bool header)
+bool ManuscriptEditor::canCopyField(bool header, const QTextCursor &target) const
 {
-    if (header && model_->isGeneric())
-        return;
-    if (rows_) {
-        clearVirtual();
-        return;
-    }
-    const int line = textCursor().blockNumber();
-    prepareSearch();
-    const auto &r = model_->record(line);
-    if (!model_->isGeneric() && r.headerEnd <= r.digitsStart)
-        return;
-    const auto block = document()->findBlockByNumber(line);
-    QTextCursor c(block);
-    if (!model_->isGeneric())
-        c.setPosition(block.position() + (header ? r.headerStart : r.recordStart));
-    c.setPosition(block.position() + (header ? r.headerEnd : block.length() - 1),
-                  QTextCursor::KeepAnchor);
-    setTextCursor(c);
-    const QString selected = ManuscriptText::selectedText(c);
-    QGuiApplication::clipboard()->setText(header ? selected.toLower() : selected);
-    setFocus();
+    if (target.isNull() || target.document() != document() || (rows_ && target == textCursor())) return false;
+    if (model_->isGeneric()) return !header && target.block().length() > 1;
+    const auto &record = model_->record(target.blockNumber());
+    return record.valid && record.headerEnd > record.digitsStart;
 }
 
-void ManuscriptEditor::copyCrumb() { copyField(false); }
-void ManuscriptEditor::copyHeader() { copyField(true); }
+bool ManuscriptEditor::copyField(bool header, const QTextCursor &target)
+{
+    if (!canCopyField(header, target)) {
+        if (copyHint_) copyHint_->hide();
+        return false;
+    }
+    const auto block = target.block();
+    const auto &record = model_->record(target.blockNumber());
+    const bool generic = model_->isGeneric();
+    QTextCursor range(block);
+    if (!generic)
+        range.setPosition(block.position() + (header ? record.headerStart : record.recordStart));
+    range.setPosition(block.position() + (header ? record.headerEnd : block.length() - 1),
+                      QTextCursor::KeepAnchor);
+    QString text = ManuscriptText::selectedText(range);
+    if (header) text = text.toLower();
+    const auto label = record.text.mid(record.headerStart, record.headerEnd - record.headerStart);
+    const auto message = header ? tr("Header “%1” copied to the clipboard.").arg(text)
+        : generic ? tr("Paragraph copied to the clipboard.") : tr("%1 copied to the clipboard.").arg(label);
+    QGuiApplication::clipboard()->setText(text, QClipboard::Clipboard);
+    showCopyHint(message);
+    return true;
+}
+
+void ManuscriptEditor::showCopyHint(const QString &message)
+{
+    if (!copyHint_) {
+        copyHint_ = new QLabel(viewport());
+        copyHint_->setObjectName("copyHint");
+        copyHint_->setAttribute(Qt::WA_TransparentForMouseEvents);
+        copyHint_->setFocusPolicy(Qt::NoFocus);
+        copyHint_->setTextFormat(Qt::PlainText);
+        copyHint_->setAutoFillBackground(true);
+        copyHint_->setMargin(6);
+        copyHint_->setFrameStyle(QFrame::Box | QFrame::Plain);
+        copyHintTimer_.setSingleShot(true);
+        connect(&copyHintTimer_, &QTimer::timeout, copyHint_, &QLabel::hide);
+        connect(this, &QPlainTextEdit::cursorPositionChanged, copyHint_, &QLabel::hide);
+        connect(verticalScrollBar(), &QScrollBar::valueChanged, copyHint_, &QLabel::hide);
+        connect(horizontalScrollBar(), &QScrollBar::valueChanged, copyHint_, &QLabel::hide);
+    }
+    const bool dark = palette().color(QPalette::Base).lightness() < 128;
+    auto colors = palette();
+    colors.setColor(QPalette::Window, dark ? QColor("#283845") : QColor("#fff6d8"));
+    colors.setColor(QPalette::WindowText, dark ? Qt::white : Qt::black);
+    copyHint_->setPalette(colors);
+    copyHint_->setFont(QApplication::font());
+    copyHint_->setText(message);
+    const QRect bounds = viewport()->rect().adjusted(2, 2, -2, -2);
+    const QRect caret = cursorRect();
+    copyHint_->setWordWrap(false);
+    copyHint_->setMaximumWidth(qMax(1, bounds.width()));
+    if (copyHint_->sizeHint().width() > bounds.width()) copyHint_->setWordWrap(true);
+    copyHint_->adjustSize();
+    const int width = copyHint_->width(), height = copyHint_->height();
+    int x = caret.right() + 4;
+    if (x + width > bounds.right()) x = caret.left() - width - 4;
+    x = qBound(bounds.left(), x, qMax(bounds.left(), bounds.right() - width + 1));
+    int y = caret.bottom() + 4;
+    if (y + height > bounds.bottom()) y = caret.top() - height - 4;
+    copyHint_->move(x, qMax(bounds.top(), y));
+    copyHint_->show();
+    copyHint_->raise();
+    copyHintTimer_.start(2000);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    QAccessibleAnnouncementEvent announcement(copyHint_, message);
+#else
+    QAccessibleEvent announcement(copyHint_, QAccessible::Alert);
+#endif
+    QAccessible::updateAccessibility(&announcement);
+}
+
+void ManuscriptEditor::copyCrumb() { copyField(false, textCursor()); }
+void ManuscriptEditor::copyHeader() { copyField(true, textCursor()); }
 
 void ManuscriptEditor::deleteCrumb()
 {

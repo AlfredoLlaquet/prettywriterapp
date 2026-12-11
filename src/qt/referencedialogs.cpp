@@ -85,17 +85,14 @@ QString pastedAddress(const QString& text, const QString& recipient)
 }
 
 std::optional<LinkEdit> hyperlink(QWidget* parent, const QString& manuscript, const QString& label,
-                                  const QString& address, bool existing)
+                                  const QString& address, bool existing, bool removable)
 {
     QDialog dialog(parent);
     dialog.setObjectName("hyperlinkDialog");
-    dialog.setWindowTitle(QObject::tr("Hyperlink"));
+    dialog.setWindowTitle(existing ? QObject::tr("Edit Hyperlink") : QObject::tr("Hyperlink"));
     auto* form = new QFormLayout(&dialog);
     auto* words = new QLineEdit(label, &dialog);
     words->setObjectName("linkWords");
-    // Selecting words captures their existing inline styles. The address and
-    // Remove Link controls can change without rewriting that source.
-    words->setReadOnly(!label.isEmpty());
     auto* destination = new QLineEdit(address, &dialog);
     destination->setObjectName("linkAddress");
     destination->setMinimumWidth(330);
@@ -109,7 +106,7 @@ std::optional<LinkEdit> hyperlink(QWidget* parent, const QString& manuscript, co
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
     form->addRow(buttons);
     bool remove = false;
-    if (existing) {
+    if (existing && removable) {
         auto* button = buttons->addButton(QObject::tr("Remove Link"), QDialogButtonBox::DestructiveRole);
         button->setObjectName("removeLink");
         QObject::connect(button, &QPushButton::clicked, &dialog, [&] { remove = true; dialog.accept(); });
@@ -208,7 +205,9 @@ std::optional<Reference> image(QWidget* parent, const QString& manuscript, Manus
     debounce.setSingleShot(true);
     debounce.setInterval(320);
     QString lastAddress;
+    QPointer<ManuscriptImages::Cache> liveCache(&cache);
     auto readImage = [&] {
+        if (!liveCache) return;
         const QString address = source->text().trimmed();
         if (address.isEmpty()) { preview.picture = {}; update(); return; }
         preview.picture = cache.load(resolve(address, manuscript));
@@ -251,7 +250,7 @@ std::optional<Reference> image(QWidget* parent, const QString& manuscript, Manus
     readImage();
     source->setFocus();
     const auto result = dialog.exec();
-    cache.changed = previousChanged;
+    if (liveCache) liveCache->changed = previousChanged;
     if (result != QDialog::Accepted) return {};
     Reference ref;
     ref.kind = Kind::Image;

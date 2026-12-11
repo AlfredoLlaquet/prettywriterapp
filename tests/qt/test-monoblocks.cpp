@@ -332,7 +332,7 @@ int main(int argc, char** argv)
         change->trigger();
         check(active->manuscriptText().startsWith(Monoblock::opening()), "Choosing Text removes the label");
         convert->trigger();
-        check(active->manuscriptText() == "one\nsecond", "Regular text conversion through the Format menu");
+        check(active->manuscriptText() == "one\nsecond", "Regular text conversion through Insert → Fixed-Width Block");
     }
     return failures ? 1 : 0;
 }

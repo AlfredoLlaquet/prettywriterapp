@@ -143,7 +143,7 @@ void offlineHelp(MainWindow &window)
     check(topics->currentItem()->text() == "Write and save a manuscript" && page->toPlainText().contains("Harbor.v2.pretty.txt"),
           "the introduction opens the manuscript-writing topic");
     topics->setCurrentRow(0);
-    clickLink(QStringLiteral("View → Pretty Text"), "#read-the-underlying-pretty-text");
+    clickLink(QStringLiteral("Format → Pretty Text"), "#read-the-underlying-pretty-text");
     check(topics->currentItem()->text() == "Read the underlying Pretty Text" &&
           page->toPlainText().contains(QStringLiteral("━ Harbor ━")),
           "the source-view link opens the actual Pretty Text v2 example");
