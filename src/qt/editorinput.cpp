@@ -106,7 +106,10 @@ QString ManuscriptEditor::paragraphBreak() const
 {
     if (showManuscriptMarkup_ || !model_->isGeneric()) return QStringLiteral("\n");
     const auto block = textCursor().block();
-    const bool title = PrettyText::heading(block.text());
+    if (Monoblock::at(block) || ManuscriptSpacing::blankBlock(block)) return QStringLiteral("\n");
+    const auto source = ManuscriptText::blockText(block);
+    const bool title = PrettyText::heading(source);
+    if (title && ManuscriptSpacing::blank(PrettyText::analyze(source, true).words)) return QStringLiteral("\n");
     const bool list = !title && (block == proposalBlock_ || GenericList::prefixLength(block));
     const bool blank = title ? spacing_.titles.enabled[TitleSpacing::BlankAfter]
                              : list ? spacing_.autoListBlank : spacing_.autoBlank;
@@ -121,7 +124,7 @@ bool ManuscriptEditor::typeListItem(QTextCursor &cursor, const QString &text)
     if (lineBreak) {
         if (GenericList::selectEmptyGeneratedPrefix(cursor)) {
             cursor.removeSelectedText();
-            if (spacing_.autoListBlank) replaceAt(cursor, QStringLiteral("\n\n"), Input::Typed);
+            ManuscriptText::insert(cursor, QStringLiteral("\n"));
             declinedListParagraph_ = cursor.block();
             return true;
         }
@@ -170,7 +173,7 @@ bool ManuscriptEditor::typeListItem(QTextCursor &cursor, const QString &text)
 
 void ManuscriptEditor::continueList()
 {
-    if (showManuscriptMarkup_ || isReadOnly() || !model_->isGeneric() || textCursor().hasSelection() || rows_ > 1)
+    if (showManuscriptMarkup_ || isReadOnly() || !model_->isGeneric() || inMonospacedBlock() || textCursor().hasSelection() || rows_ > 1)
         return;
     auto cursor = textCursor();
     if (editTableSelection(cursor, {}, Input::Typed, nullptr, true)) return;
@@ -228,7 +231,7 @@ void ManuscriptEditor::typeText(const QString &text, int replaceStart, int repla
         PrettyText::heading(current.block().text())) {
         const auto title = PrettyText::analyze(current.block().text(), true);
         const auto next = current.block().next();
-        if (title.visibleOffset(current.positionInBlock()) == title.words.size() &&
+        if (!ManuscriptSpacing::blank(title.words) && title.visibleOffset(current.positionInBlock()) == title.words.size() &&
             next.isValid() && ManuscriptSpacing::blankBlock(next)) {
             finishTyping();
             clearProposal();
@@ -309,10 +312,9 @@ void ManuscriptEditor::typeText(const QString &text, int replaceStart, int repla
     auto members = hasProposal && !priorList_.lines.isEmpty() ? priorList_ :
         GenericList::beforeEdit(c, text, smartLists_ && model_->isGeneric() && !showManuscriptMarkup_);
     if (hasProposal && text == u"\n") {
-        const bool titleProposal = PrettyText::heading(c.block().text());
         const auto breaks = paragraphBreak();
         clearProposal();
-        if (titleProposal || spacing_.autoListBlank) changed = replaceAt(c, breaks, Input::Typed);
+        changed = replaceAt(c, breaks, Input::Typed);
         declinedListParagraph_ = c.block();
     } else {
         if (hasProposal) {
@@ -817,7 +819,7 @@ void ManuscriptEditor::keyPressEvent(QKeyEvent *e)
     const bool enter = key == Qt::Key_Return || key == Qt::Key_Enter;
     if (showManuscriptMarkup_) {
         if (handleVirtualKey(key, mods)) return;
-        if (rows_ && enter && (mods == Qt::NoModifier || mods == Qt::ShiftModifier)) {
+        if (enter && (mods == Qt::NoModifier || mods == Qt::ShiftModifier)) {
             commitRawText(QStringLiteral("\n"));
             return;
         }

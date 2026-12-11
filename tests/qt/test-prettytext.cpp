@@ -326,8 +326,8 @@ int main(int argc, char** argv)
     for (const auto& following : QStringList { "─ Next ─", PrettyText::rule() }) {
         fixture(e, "━  ━\n" + following, 0, 2);
         key(e, Qt::Key_Return, "\n");
-        same(e.manuscriptText(), "━  ━\n\n\n" + following, "Enter creates prose between empty title and a structural neighbor");
-        check(e.textCursor().blockNumber() == 2 && e.textCursor().atBlockStart(), "new prose receives the caret");
+        same(e.manuscriptText(), "━  ━\n\n" + following, "Enter on an empty title adds one break before the following structure");
+        check(e.textCursor().blockNumber() == 1 && e.textCursor().atBlockStart(), "new prose receives the caret");
     }
     fixture(e, "━ X ━", 0, 3);
     key(e, Qt::Key_Backspace);

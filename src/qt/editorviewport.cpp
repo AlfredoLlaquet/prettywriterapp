@@ -8,6 +8,7 @@
 #include <QtGui/QAbstractTextDocumentLayout>
 #include <QtGui/QMouseEvent>
 #include "genericparagraph.h"
+#include "monoblock.h"
 #include <QtGui/QPainter>
 #include <QtGui/QTextBlock>
 #include <QtGui/QTextLayout>
@@ -122,7 +123,7 @@ void ManuscriptEditor::paintEvent(QPaintEvent *event)
             QPaintEvent section(area);
             QPlainTextEdit::paintEvent(&section);
         }
-        if (!showManuscriptMarkup() && model_->isGeneric()) {
+        if (!showManuscriptMarkup()) {
             QPainter painter(viewport());
             painter.setClipRect(event->rect());
             painter.setPen(palette().text().color());
@@ -131,7 +132,14 @@ void ManuscriptEditor::paintEvent(QPaintEvent *event)
                 if (bounds.top() > event->rect().bottom()) break;
                 if (bounds.bottom() < event->rect().top())
                     continue;
-                if (isTableBlock(block)) continue;
+                if (const auto range = Monoblock::at(block)) {
+                    if (block.isVisible() && !range->boundary(block)) {
+                        painter.fillRect(QRectF(contentOffset().x() + document()->documentMargin() - 1,
+                                                bounds.top(), 1, bounds.height()), palette().text());
+                    }
+                    continue;
+                }
+                if (!model_->isGeneric() || isTableBlock(block)) continue;
                 if (model_->paragraphRole(block.blockNumber()) == ParagraphRole::HorizontalRule) {
                     const int margin = qRound(document()->documentMargin());
                     const int stroke = ruleStrokeY(block, bounds.top());

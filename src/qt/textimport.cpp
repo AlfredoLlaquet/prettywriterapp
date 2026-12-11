@@ -14,7 +14,7 @@ QString PrettyText::upgradeDividers(const QString& text)
     const auto blocks = Monoblock::sourceRanges(lines);
     auto block = blocks.cbegin();
     for (int i = 0; i < lines.size(); ++i) {
-        if (block != blocks.cend() && i == block->first) {
+        if (block != blocks.cend() && i == block->start()) {
             i = block->last;
             ++block;
         } else if (lines[i] == oldDivider()) {
@@ -100,7 +100,7 @@ QVector<LineKind> classify(const QStringList& lines)
     const auto blocks = Monoblock::sourceRanges(lines);
     auto block = blocks.cbegin();
     for (int i = 0; i < lines.size(); ++i) {
-        if (block != blocks.cend() && i == block->first) {
+        if (block != blocks.cend() && i == block->start()) {
             kinds.append(QVector<LineKind>(block->last - i + 1, LineKind{false}));
             i = block->last;
             ++block;

@@ -12,4 +12,5 @@ moc=${MOC:-$(pkg-config --variable=libexecdir Qt6Core)/moc}
 ${CXX:-c++} -std=c++17 -fPIC -shared ${QT_DRIVER_CFLAGS:-$(pkg-config --cflags Qt6Widgets)} \
     -I"$out" "$tests/regression/driver.cpp" -o "$out/generic/libprettywriter_regression.so" \
     ${QT_DRIVER_LIBS:-$(pkg-config --libs Qt6Widgets)}
-cp "$tests/regression/run.py" "$tests/regression/command-coverage.tsv" "$out/"
+cp "$tests/regression/run.py" "$tests/regression/literal_sessions.py" "$tests/regression/command-coverage.tsv" \
+    "$tests/regression/pretty-text-reference.json" "$tests/../docs/Pretty-Text-Format.txt" "$out/"

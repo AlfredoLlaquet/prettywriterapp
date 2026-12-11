@@ -103,7 +103,7 @@ int main(int argc, char** argv)
     body = editor.textCursor().block();
     app.processEvents();
     editor.cursorRect();
-    check(body.layout()->lineCount() == 1 && editor.horizontalScrollBar()->maximum() > 0, "Writing view scrolls code without wrapping");
+    check(body.layout()->lineCount() > 1 && editor.horizontalScrollBar()->maximum() == 0, "Writing View wraps a long literal line inside the available width");
     editor.setShowManuscriptMarkup(true);
     app.processEvents();
     check(Monoblock::at(body)->open.isVisible() && body.layout()->lineCount() == 1, "Pretty Text shows boundaries and scrolls code");
@@ -177,6 +177,10 @@ int main(int argc, char** argv)
             "Opening at the end of code leaves the caret on its final visible line");
     }
     app.processEvents();
+    editor.setShowManuscriptMarkup(true);
+    editor.setPrettyTextEditing(true);
+    editor.cursorRect();
+    app.processEvents();
     const auto wide = editor.horizontalScrollBar()->maximum();
     auto wideLine = editor.document()->findBlockByNumber(1);
     editor.selectRange(wideLine.position(), wideLine.position() + wideLine.length() - 1, false);
@@ -185,6 +189,7 @@ int main(int argc, char** argv)
     editor.cursorRect();
     app.processEvents();
     check(wide > 0 && editor.horizontalScrollBar()->maximum() < wide, "Shortening the longest code line shrinks its scroll range");
+    editor.setShowManuscriptMarkup(false);
     const auto unicode = QString::fromUtf8("◂e\xCC\x81z");
     editor.loadText(Monoblock::opening() + u'\n' + unicode + u'\n' + close);
     editor.jumpTo(editor.document()->findBlockByNumber(1).position(), false);

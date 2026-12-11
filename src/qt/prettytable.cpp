@@ -402,7 +402,7 @@ QString normalizeImportedCells(const QString &source, int tabWidth)
     auto block = blocks.cbegin();
     QStringList output;
     for (int i = 0; i < lines.size();) {
-        if (block != blocks.cend() && i == block->first) {
+        if (block != blocks.cend() && i == block->start()) {
             while (i <= block->last) output.append(lines[i++]);
             ++block;
             continue;

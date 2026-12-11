@@ -141,11 +141,15 @@ private:
         const qreal margin = document()->documentMargin();
         const auto font = editor->prettyTextFont();
         auto option = document()->defaultTextOption();
-        option.setWrapMode(QTextOption::NoWrap);
+        const bool wrap = !editor->showManuscriptMarkup();
+        const qreal inset = wrap ? margin + 4 : margin;
+        const qreal available = qMax<qreal>(1, editor->viewport()->width() - inset - margin - editor->cursorWidth());
+        option.setWrapMode(wrap ? QTextOption::WrapAtWordBoundaryOrAnywhere : QTextOption::NoWrap);
         option.setTabStopDistance(QFontMetricsF(font, editor->viewport()).horizontalAdvance(u' ')
                                   * editor->writingSpacing().tabWidth);
         option.setFlags(option.flags() | QTextOption::IncludeTrailingSpaces);
-        if (!layout->lineCount() || layout->textOption().wrapMode() != QTextOption::NoWrap
+        if (!layout->lineCount() || layout->textOption().wrapMode() != option.wrapMode()
+            || (wrap && !qFuzzyCompare(layout->lineAt(0).width(), available))
             || layout->textOption().tabStopDistance() != option.tabStopDistance() || layout->font() != font) {
             layout->setFont(font);
             layout->setTextOption(option);
@@ -154,8 +158,8 @@ private:
             while (true) {
                 auto line = layout->createLine();
                 if (!line.isValid()) break;
-                line.setLineWidth(1e8);
-                line.setPosition({margin, y});
+                line.setLineWidth(wrap ? available : 1e8);
+                line.setPosition({inset, y});
                 y += line.height();
             }
             layout->endLayout();
@@ -168,12 +172,12 @@ private:
             height += line.height();
         }
         const int extent = qCeil(width + 2 * margin + editor->cursorWidth());
-        if (extent > editor->monospacedMinimumWidth_) {
+        if (!wrap && extent > editor->monospacedMinimumWidth_) {
             editor->monospacedMinimumWidth_ = extent;
             widestMonospaced_ = block;
             editor->queueTableScrollUpdate();
         }
-        return {0, 0, qreal(extent), height + (block.next().isValid() ? 0 : margin)};
+        return {0, 0, wrap ? qreal(editor->viewport()->width()) : qreal(extent), height + (block.next().isValid() ? 0 : margin)};
     }
 
     QRectF measureBlock(const QTextBlock& block, QPaintDevice* device) const
@@ -730,7 +734,8 @@ void ManuscriptEditor::settleVisibleCursor(bool projectSelection)
             return pos;
         const auto line = b.text();
         if (const auto mono = Monoblock::at(b)) {
-            if (b == mono->open && b.next() != mono->close) return b.next().position();
+            if ((b == mono->open || b == mono->first()) && mono->open.next() != mono->close)
+                return mono->open.next().position();
             if (b == mono->close && b.previous() != mono->open) return b.position() - 1;
             return pos;
         }
@@ -847,7 +852,8 @@ void ManuscriptEditor::refreshMonospacedLayout()
     syncMarkerVisibility(0, document()->blockCount() - 1);
     for (auto block = document()->begin(); block.isValid(); block = block.next()) {
         auto* layout = block.layout();
-        if (layout->textOption().wrapMode() == QTextOption::NoWrap) {
+        if (layout->textOption().wrapMode() == QTextOption::NoWrap ||
+            layout->textOption().flags().testFlag(QTextOption::IncludeTrailingSpaces)) {
             layout->setFont(document()->defaultFont());
             block.clearLayout();
         }

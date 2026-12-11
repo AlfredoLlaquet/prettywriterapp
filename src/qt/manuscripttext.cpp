@@ -269,7 +269,7 @@ void ManuscriptText::replaceVisibleRange(QTextCursor &cursor, const QString &tex
     }
     const auto first = doc->findBlock(cursor.selectionStart()), last = doc->findBlock(cursor.selectionEnd());
     const auto mono = Monoblock::at(first);
-    if (mono && first != mono->open && last.blockNumber() < mono->close.blockNumber()) {
+    if (mono && !mono->boundary(first) && last.blockNumber() < mono->close.blockNumber()) {
         insert(cursor, text);
         return;
     }

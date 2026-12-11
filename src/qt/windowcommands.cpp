@@ -30,6 +30,7 @@
 #include <QLabel>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QMessageBox>
 #include <QMenuBar>
 #include <algorithm>
 #include <QRegularExpression>
@@ -227,12 +228,10 @@ void MainWindow::buildMenu()
     deleteRule_ = add(dividers, tr("Delete Divider"), {}, [this] { editor()->changeRule(false); });
     continueAction_ = add(edit, tr("Continue list"), "Ctrl+Shift+Enter", [this] { editor()->continueList(); });
     add(edit, tr("Remove Extra and Trailing Spaces"), "Ctrl+Shift+M, S", [this] {
-        const auto activity = showActivity(tr("Removing extra and trailing spaces…"));
-        editor()->cleanManuscript(false);
+        cleanWhitespace(false);
     })->setObjectName("removeExtraSpaces");
     add(edit, tr("Expand Tabs to Spaces"), "Ctrl+Shift+M, T", [this] {
-        const auto activity = showActivity(tr("Expanding tabs to spaces…"));
-        editor()->cleanManuscript(true);
+        cleanWhitespace(true);
     })->setObjectName("expandTabs");
     recalculateBranch_ = add(edit, tr("Renumber Current List"), {}, [this] {
         const auto activity = showActivity(tr("Renumbering the current list…"));
@@ -326,6 +325,25 @@ void MainWindow::buildMenu()
     }
     groupMainMenus(menuBar_);
 
+}
+
+void MainWindow::cleanWhitespace(bool expandTabs)
+{
+    QPointer<ManuscriptEditor> target = editor();
+    if (!target || target->isReadOnly()) return;
+    QString report;
+    {
+        const auto activity = showActivity(expandTabs ? tr("Expanding tabs to spaces…") : tr("Removing extra and trailing spaces…"));
+        report = target->cleanManuscript(expandTabs);
+    }
+    const auto title = expandTabs ? tr("Expand Tabs to Spaces") : tr("Remove Extra and Trailing Spaces");
+    auto* dialog = new QMessageBox(QMessageBox::Information, title, report, QMessageBox::Ok, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setEscapeButton(QMessageBox::Ok);
+    connect(dialog, &QMessageBox::finished, this, [this, dialog, target] {
+        if (target && target == editor()) restoreEditorFocus(dialog);
+    });
+    dialog->open();
 }
 
 // Capture identity and positions by value. Qt can revise text formats while

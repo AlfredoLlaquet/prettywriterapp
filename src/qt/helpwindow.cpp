@@ -3,6 +3,7 @@
 #include "preferences.h"
 #include "monoblock.h"
 #include "prettytext.h"
+#include "referenceformats.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -42,9 +43,9 @@ public:
         auto block = blocks.cbegin();
         bool first = true;
         for (int i = 0; i < lines.size(); ++i) {
-            const bool example = block != blocks.cend() && i >= block->first;
+            const bool example = block != blocks.cend() && i >= block->start();
             if (example && i == block->last) { ++block; continue; }
-            if (example && i == block->first) continue;
+            if (example && i <= block->first) continue;
             const auto& line = lines[i];
             const int heading = example ? 0 : PrettyText::heading(line);
             QTextBlockFormat paragraph;
@@ -60,7 +61,24 @@ public:
             }
             if (first) { out.setBlockFormat(paragraph); first = false; }
             else out.insertBlock(paragraph, style);
-            out.insertText(heading ? PrettyText::analyze(line).words : line, style);
+            if (example) {
+                out.insertText(line, style);
+                continue;
+            }
+            const auto parsed = PrettyText::analyze(line);
+            const auto links = ReferenceFormats::spans(line, parsed);
+            for (int start = 0; start < parsed.words.size();) {
+                const int mask = parsed.styles[start];
+                int end = start + 1;
+                while (end < parsed.words.size() && parsed.styles[end] == mask) ++end;
+                const auto* link = ReferenceFormats::at(links, start, end);
+                auto run = style;
+                if (mask & PrettyText::Bold) run.setFontWeight(QFont::Bold);
+                if (mask & PrettyText::Italic) run.setFontItalic(true);
+                if (link) run.setForeground(palette().link());
+                ReferenceFormats::insert(out, parsed.words.mid(start, end - start), run, link, nullptr);
+                start = end;
+            }
         }
         moveCursor(QTextCursor::Start);
     }
@@ -379,6 +397,7 @@ void MainWindow::showFormatReference()
     layout->addLayout(tools);
     auto *reader = new FormatReferenceView(dialog);
     reader->setAccessibleName(tr("Pretty Text format reference"));
+    reader->setOpenExternalLinks(true);
     reader->setReadOnly(true);
     reader->setLineWrapMode(QTextEdit::WidgetWidth);
     const auto source = contents(":/help/Pretty-Text-Format.txt");

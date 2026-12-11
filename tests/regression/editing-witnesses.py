@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import sys
 
+sys.path.insert(0,str(Path(sys.argv[1]).resolve().parent))
 module = importlib.util.spec_from_file_location("editing_driver", sys.argv[1])
 driver = importlib.util.module_from_spec(module)
 module.loader.exec_module(driver)

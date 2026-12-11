@@ -76,7 +76,7 @@ editHyperlink	Hyperlink…	2	test-editingcommands.cpp / hyperlinks
 editImage	Edit Image…	2	test-editingcommands.cpp / images
 editPrettyText	Edit Pretty Text / Done Editing	2	test-editingcommands.cpp / views
 excludeFromAutocomplete	Exclude from Autocomplete	2	test-synonyms.cpp / pane
-expandTabs	Expand Tabs to Spaces	3	Independent UI case due in project 3
+expandTabs	Expand Tabs to Spaces	3	run.py / cleanup-tabs and cleanup-one-tab
 export	Export…	1	formats.py / export
 file-menu	Open File Menu	2	run.py / scripted
 find-and-replace	Find and Replace…	2	test-search.cpp / controlsAndReplace
@@ -176,7 +176,7 @@ paragraph-break	New Paragraph	3	Independent UI case due in project 3
 paragraph-end	End of Paragraph	2	test-editingcommands.cpp / registry checks identity and scope only
 paragraph-start	Start of Paragraph	2	run.py / generated
 paste	Paste	2	run.py / scripted
-pretty-text-format-specification	Pretty Text Format Specification	3	Independent UI case due in project 3
+pretty-text-format-specification	Pretty Text Format Specification	3	run.py / published-reference
 pretty-writer-help	Pretty Writer™ Help	5	Independent UI case due in project 5
 prettyTextView	Show Pretty Text	2	test-editingcommands.cpp / views
 previous-mention	Previous Mention	2	test-window.cpp / testMentionCommands
@@ -195,7 +195,7 @@ reference-find	Find in Format Specification	2	test-editingcommands.cpp / registr
 reference-next	Next Specification Match	2	test-editingcommands.cpp / registry checks identity and scope only
 reference-previous	Previous Specification Match	2	test-editingcommands.cpp / registry checks identity and scope only
 regular-text	Regular Text	2	test-titleworkflow.cpp / styleAndSpacingMatrix
-removeExtraSpaces	Remove Extra and Trailing Spaces	3	Independent UI case due in project 3
+removeExtraSpaces	Remove Extra and Trailing Spaces	3	run.py / cleanup-spaces, cleanup-one-place and cleanup-one-trailing
 removeLink	Remove Link	2	test-references.cpp
 renumber-current-list	Renumber Current List	2	test-editingcommands.cpp / navigation
 reopen-closed-tab	Reopen closed tab	1	run.py / scripted

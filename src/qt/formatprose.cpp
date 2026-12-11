@@ -116,7 +116,9 @@ std::unique_ptr<QTextDocument> formattedDocument(ManuscriptEditor *editor)
 QString fromRichText(const QTextDocument &document, bool markdown)
 {
     QStringList lines;
-    for (const auto &element : documentElements(document)) {
+    const auto elements = documentElements(document);
+    for (qsizetype i = 0; i < elements.size(); ++i) {
+        const auto& element = elements[i];
         if (element.table) {
             if (const auto grid = prettyTable(*element.table)) {
                 lines.append(grid->render().lines);
@@ -136,11 +138,11 @@ QString fromRichText(const QTextDocument &document, bool markdown)
         }
         const auto code = block.blockFormat();
         if (MonoblockExport::isCode(code)) {
-            if (!block.previous().isValid() || !MonoblockExport::same(block.previous().blockFormat(), code))
-                lines.append(Monoblock::opening(MonoblockExport::language(code)));
-            lines.append(block.text());
-            if (!block.next().isValid() || !MonoblockExport::same(block.next().blockFormat(), code))
-                lines.append(Monoblock::closing());
+            QStringList body{block.text()};
+            while (i + 1 < elements.size() && !elements[i + 1].table &&
+                   MonoblockExport::same(elements[i + 1].paragraph.blockFormat(), code))
+                body.append(elements[++i].paragraph.text());
+            lines.append(Monoblock::enclose(Monoblock::opening(MonoblockExport::language(code)), body));
             continue;
         }
         QString line;
@@ -472,8 +474,7 @@ std::optional<QString> fromPrettyHtml(const QString& html)
         const auto tag = p.tagName();
         if (tag == "pre") {
             const auto open = Monoblock::opening(p.attribute("data-language"));
-            lines << (open.isEmpty() ? Monoblock::opening() : open)
-                  << p.text() << Monoblock::closing();
+            lines.append(Monoblock::enclose(open.isEmpty() ? Monoblock::opening() : open, p.text().split(u'\n')));
             continue;
         }
         if (tag == "table") {

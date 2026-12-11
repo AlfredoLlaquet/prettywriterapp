@@ -20,7 +20,7 @@ Write a novel in Generic mode, or keep a collection of numbered pieces in Crumb 
 
 ## Install the FreeBSD development build
 
-This test build of Pretty Writer™ 0.7.0 runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and [download the FreeBSD package ZIP for Project 2](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48844074737/artifacts/16557485173). Extract `prettywriter-0.7.0-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™.
+This test build of Pretty Writer™ 0.7.0 runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub, open the latest successful [development build](https://github.com/AlfredoLlaquet/prettywriterapp/actions/workflows/check.yml?query=branch%3Adevelopment), and download the FreeBSD 15 package ZIP under **Artifacts**. Extract `prettywriter-0.7.0-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™.
 
 ~~~sh
 pkg install ./prettywriter-0.7.0-FreeBSD-15-amd64.pkg
@@ -186,13 +186,13 @@ She opened the ◂red▸ case in the ◃quiet▹ cabin.
 Read about ◖the harbor◗ (harbor.html).
 ~~~
 
-Writing View accepts every character you type or paste. Use `« »` for quotations, use an em dash in a sentence, and even write `◂word▸` literally. Pretty Writer™ adds exactly one backslash before each reserved sign entered as ordinary text, anywhere in a line. For example, what you write as `A━B` saves as `A\━B`. Your own backslashes remain. Copying Writing View into plain text gives the visible words and symbols. Copying from Pretty Text gives the source, including its escapes.
+Writing View accepts every character you type or paste. Use `« »` for quotations, use an em dash in a sentence, and even write `◂word▸` literally. In ordinary prose, Pretty Writer™ adds one backslash before each reserved sign that you enter as text. For example, what you write as `A━B` saves as `A\━B`. Your own backslashes remain. Copying Writing View into plain text gives the visible words and symbols. Copying from Pretty Text gives the source, including its escapes.
 
 ### Editing Pretty Text directly
 
 Press <kbd data-command="switchManuscriptView">Ctrl+Shift+F9</kbd> to switch between Writing View and Pretty Text. In **Format**, a check mark identifies the current view. Your shortcut appears beside the other view. Choosing either view name switches views, even if you choose the checked one.
 
-Pretty Text opens read-only. You can select, copy, and search the source. Choose **Format → Edit Pretty Text** to change the source. While you edit the source, Pretty Writer™ suspends list continuation and smart punctuation. Choose **Format → Done Editing** to return to read-only Pretty Text.
+Pretty Text opens read-only. You can select, copy, and search the source. Choose **Format → Edit Pretty Text** to change the source. While you edit the source, Enter inserts one line break at the caret. Titles, lists, and blank lines follow the same rule. Tabs and spaces on either side stay as you wrote them. Pretty Writer™ suspends list continuation and smart punctuation. Choose **Format → Done Editing** to return to read-only Pretty Text.
 
 Switch back to Writing View to continue writing where you left off. Even an unfinished link stays in the manuscript. If the caret was inside a hidden mark, Writing View places it at the nearest visible position. Switch straight back to Pretty Text to return to the exact source position. Switching views adds nothing to Undo.
 
@@ -233,13 +233,15 @@ A blank line between consecutive titles can serve both titles. Smart lists conti
 | --- | --- | --- |
 | Generic mode | Insert a blank line before or after a title | Both enabled. The blank on each side starts at 60% of regular text height. |
 | Generic mode | Blank line height | 60% of regular text height for other empty lines |
-| Generic mode | Auto blank line after paragraph | On. <kbd data-command="paragraph-break">Enter</kbd> leaves one empty line between ordinary paragraphs. |
-| Generic mode | Auto blank line after list item | On. <kbd data-command="paragraph-break">Enter</kbd> in a list uses this setting independently, including inside a table. |
+| Generic mode | Auto blank line after paragraph | On. <kbd data-command="paragraph-break">Enter</kbd> leaves one empty line after a paragraph containing text. |
+| Generic mode | Auto blank line after list item | On. <kbd data-command="paragraph-break">Enter</kbd> after a list item containing text uses this setting independently, including inside a table cell. |
 | Generic mode | Extra margin after paragraph (% of regular line height) | 0%. A visual gap after each paragraph, including titles, dividers, blank lines, and cell paragraphs. |
 | Crumb mode | Margin after paragraph (% of regular line height) | 25%. The gap appears after each crumb. |
 | Writing | Tab width (columns) | 4. Each tab advances to the next stop. |
 
-When an automatic blank line is enabled, <kbd data-command="paragraph-break">Enter</kbd> inserts two breaks and leaves the caret in the following paragraph. With the relevant setting off, <kbd data-command="paragraph-break">Enter</kbd> inserts one break. A numbered title follows the title-spacing rules. Moving onto an existing blank line shows its configured height. Typing expands it to regular height. Deleting its last character restores the blank height. A freshly opened paragraph and the active writing line in an empty table cell start at regular height.
+In Generic mode’s Writing View, Enter after a paragraph or list item containing text applies the corresponding setting. A written title uses **Insert a blank line after a title**. In either manuscript mode, Enter on an existing blank line adds one line break. For example, if there is one blank line between *Apples* and *Pears*, pressing Enter on that line leaves two. A line containing only spaces or tabs also counts as blank. Inside a table cell, the new line stays in that cell.
+
+Moving onto an existing blank line shows its configured height. Typing expands it to regular height. Deleting its last character restores the blank height. A freshly opened paragraph and the active writing line in an empty table cell start at regular height.
 
 ### Title spacing
 
@@ -258,11 +260,13 @@ Outside table cells, leading, repeated, and trailing spaces, real tabs, and trai
 | Remove Extra and Trailing Spaces | <kbd data-command="removeExtraSpaces">Ctrl+Shift+M, then S</kbd> | Reduces runs of ordinary spaces to one, including indentation, and strips trailing ordinary spaces. A spaces-only line becomes empty. Line breaks survive. |
 | Expand Tabs to Spaces | <kbd data-command="expandTabs">Ctrl+Shift+M, then T</kbd> | Replaces real tabs with the spaces needed to reach their next stop in manuscript columns, independently of screen wrapping. |
 
-Each operation is a single undo step. Cleanup protects hyperlink addresses, nonbreaking spaces, and the padding that aligns tables. Both commands leave fixed-width blocks alone.
+Both commands clean the whole active manuscript, including text in table cells, even when you have selected only a few words. Cleanup preserves fixed-width blocks, hidden link addresses, nonbreaking spaces, and the padding that aligns table columns.
+
+After cleanup, a dialog reports how many places contained repeated spaces and how many trailing spaces it removed, or how many tabs it replaced and how many spaces it inserted. Press Enter, press Escape, or choose **OK** to return to the manuscript. One Undo restores the original text. When there is nothing to change, the dialog says so and your previous edit remains available to undo.
 
 ### Smart lists
 
-**Settings → Generic mode → Smart lists** enables continuation and recalculation. **Number titles in smart lists** extends it to headings. <kbd data-command="paragraph-break">Enter</kbd> after an item proposes the next label. Typing accepts it, and typing or pasting a marked item uses its marker once. <kbd data-command="paragraph-break">Enter</kbd> or <kbd data-command="delete-previous">Backspace</kbd> dismisses an unused proposal. **Edit → Continue list** (<kbd data-command="continue-list">Ctrl+Shift+Enter</kbd>) can request one continuation manually.
+**Settings → Generic mode → Smart lists** enables continuation and recalculation. **Number titles in smart lists** extends it to headings. <kbd data-command="paragraph-break">Enter</kbd> after an item proposes the next label. Typing accepts it, and typing or pasting a marked item uses its marker once. Press Enter on an unused proposal to start one new unnumbered line. Backspace dismisses the proposal in place. **Edit → Continue list** (<kbd data-command="continue-list">Ctrl+Shift+Enter</kbd>) can request one continuation manually.
 
 Bullets repeat their original marker. Numbered lists keep their punctuation, capitalization, and minimum digit width. For example, `(09)` continues as `(10)`, `Z.` as `AA.`, and `iii.` as `iv.`. A list continues across any number of empty lines, including the blank inserted by Enter. A line of ordinary prose ends a body list. A new heading, rule, or incompatible marker also ends it. Opening a document preserves its written numbering. Clear **Smart lists** to suspend both forms of automatic numbering, or clear only **Number titles in smart lists** to continue body lists on their own.
 
@@ -363,9 +367,9 @@ The first image uses its original size or fits to the available width, sits on t
 
 ### Fixed-width blocks
 
-Choose **Insert → Fixed-Width Block → Create Fixed-Width Block…** to put the selected lines in a block. If you have no selection, the command uses the line at the caret. The language chooser starts on **Text**. Choose a language such as **JavaScript** for syntax highlighting. The status bar shows **Fixed-width block · Text** or the language you chose. A block uses the Pretty Text font in Writing View. Long lines scroll horizontally in both views. <kbd data-command="paragraph-break">Enter</kbd> inserts a single line break, and tabs, indentation, repeated spaces, and blank lines stay as written. Smart punctuation and list continuation are suspended inside the block.
+Choose **Insert → Fixed-Width Block → Create Fixed-Width Block…** to put the selected lines in a block. If you have no selection, the command uses the line at the caret. The language chooser starts on **Text**. Choose a language such as **JavaScript** for syntax highlighting. The status bar shows **Fixed-width block · Text** or the language you chose. A thin vertical line marks the left edge of the block in Writing View. It continues past blank lines and long lines that wrap to fit the window. Pretty Text shows the full source lines and lets you scroll sideways. <kbd data-command="paragraph-break">Enter</kbd> inserts a single line break, and tabs, indentation, repeated spaces, and blank lines stay as written. Smart punctuation and list continuation are suspended inside the block.
 
-Creating a block keeps the source characters of the selected lines. A formatted title reveals its bars, and a hyperlink reveals its address. Inside the block, typing, pasting, and copying preserve each backslash and formatting mark. A complete block inside another block is part of the outer block’s text. Writing View shows both inner boundary lines and any language label. **Copy Block Contents** copies those lines too. If you open a manuscript saved by 0.6.0, Writing View now shows any backslashes stored inside its blocks.
+Creating a block keeps the source characters of the selected lines. A formatted title reveals its bars, and a hyperlink reveals its address. Inside the block, typing, pasting, and copying preserve each backslash and formatting mark. A complete block inside another block is part of the outer block’s text. Writing View shows both inner boundary lines and any language label. A single opening or closing line pasted into a block also stays visible, including its leading space and any language label. **Copy Block Contents** copies the body exactly as written. The block’s own boundaries are visible in Pretty Text.
 
 Use the menu or the following shortcuts. For a two-step shortcut, release the first combination before pressing the second key.
 
@@ -377,7 +381,7 @@ Use the menu or the following shortcuts. For a two-step shortcut, release the fi
 | Convert Block to Regular Text | <kbd data-command="mono.convert">Ctrl+Shift+K, R</kbd> | Keeps all the lines and removes the block formatting |
 | Delete Block | <kbd data-command="mono.delete">Ctrl+Shift+K, X</kbd> | Removes the block and its contents in one undoable edit |
 
-In the manuscript the opening line uses spaced heavy strokes, and the closing line uses spaced double strokes. Each boundary occupies exactly 100 characters, including spaces and any language label. A language appears in square brackets immediately after the first heavy stroke. The [format reference](docs/Pretty-Text-Format.txt) contains complete plain-text and JavaScript examples that you can copy.
+Open **Help → Pretty Text Format Specification** for complete, copyable examples, including text, C++, and JavaScript blocks.
 
 ## How Words Are Counted
 
@@ -626,6 +630,10 @@ Pretty Writer™ saves documents in both modes as **UTF-8 without a byte order m
 
 One physical line holds an ordinary paragraph in Generic mode or a piece in Crumb mode. A fixed-width block has its own pair of boundary lines. A Pretty Text table can require several physical lines for each logical row, plus lines for borders. Ordinary prose wraps to the width of the writing area on screen. Resizing the window never inserts line breaks into the file. Deliberate blank lines survive wherever you put them, including before the first paragraph and after the last. A final line ending is optional. Saving preserves existing line endings where possible, and an empty document saves as an empty file.
 
+A fixed-width opening and closing each occupy 100 Unicode code points. Both begin with an ordinary space. A language name of up to 95 code points begins after the heavy stroke and opening bracket. Only the exact padding described in the [Pretty Text v2 specification](docs/Pretty-Text-Format.txt) identifies an opening. With ordinary pairing, a closing line matches the most recent unmatched opening. A matched outer pair owns the lines it encloses.
+
+When pairing alone would change which lines belong to a block, the editor puts `@block-lines=N` on the preceding line. The count applies only when the opening follows immediately and the exact closing line follows the stated number of physical body lines. Zero means an empty body. One blank line counts as one. An invalid count is ordinary manuscript text. The editor updates the count in the same undo step as the writer’s edit.
+
 The first line determines the mode. A `//` outside a web address switches the editor to Crumb mode. All other first lines, including a blank line or `https://www.thecrumbs.org/`, select Generic mode. To open an older collection that begins with `Crumb 1:` in Crumb mode, insert the collection title and `//` before that first header. The mode updates as you edit and appears at the right end of the status bar.
 
 ### Reproducing word counts
@@ -746,7 +754,7 @@ sha256 -q prettywriter-0.7.0-FreeBSD-15-amd64.pkg
 cat SHA256SUMS
 ~~~
 
-The package built from [Project 2 source e3f8075](https://github.com/AlfredoLlaquet/prettywriterapp/commit/e3f8075a6d42ff2bf91d79923e1ed291e6b41051) has SHA-256 `1fe7ba4d6fd809e9814bb3b9dc2907137dd9bfcd1df2b289d0a58fbc2b0bc1d4`. See the [FreeBSD build and installed-package tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48844074737) for the matching download and test evidence.
+The FreeBSD build puts the SHA-256 checksum in `SHA256SUMS` alongside the package. Each [development build](https://github.com/AlfredoLlaquet/prettywriterapp/actions/workflows/check.yml?query=branch%3Adevelopment) identifies the tested source commit and publishes its installation reports.
 
 The native build records the source commit in the package manifest. To inspect the locally installed package, run `pkg info prettywriter`. To check the files it installed against the package database, run `pkg check -s prettywriter`. A future release has its own checksums. The release workflow includes preparation of GitHub artifact attestations, which can be verified for a published asset using `gh attestation verify FILE --repo AlfredoLlaquet/prettywriterapp`. [Release workflow](https://github.com/AlfredoLlaquet/prettywriterapp/blob/development/.github/workflows/release.yml) · [GitHub CLI verification](https://cli.github.com/manual/gh_attestation_verify)
 

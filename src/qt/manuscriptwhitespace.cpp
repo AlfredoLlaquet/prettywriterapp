@@ -6,7 +6,9 @@
 #include <QScopedValueRollback>
 
 namespace {
-QString cleanLine(const QString& source, bool generic, bool expandTabs, int width)
+struct CleanupCounts { qint64 runs = 0, trailing = 0, tabs = 0, spaces = 0; };
+
+QString cleanLine(const QString& source, bool generic, bool expandTabs, int width, CleanupCounts& counts)
 {
     if (!source.contains(expandTabs ? u'\t' : u' ')) return source;
 
@@ -24,6 +26,8 @@ QString cleanLine(const QString& source, bool generic, bool expandTabs, int widt
                 output += before;
                 column += PrettyTable::displayWidth(before);
                 const int spaces = width - column % width;
+                ++counts.tabs;
+                counts.spaces += spaces;
                 output += QString(spaces, u' ');
                 column += spaces;
                 copied = raw + 1;
@@ -34,6 +38,8 @@ QString cleanLine(const QString& source, bool generic, bool expandTabs, int widt
         } else {
             const int start = i;
             while (i < line.words.size() && line.words[i] == u' ') ++i;
+            if (i == line.words.size()) counts.trailing += i - start;
+            else if (i - start > 1) ++counts.runs;
             // Keep the first space in a run unless the line ends here. Copy
             // any intervening hidden markup verbatim while dropping the rest.
             for (int removed = start + int(i < line.words.size()); removed < i; ++removed) {
@@ -49,9 +55,10 @@ QString cleanLine(const QString& source, bool generic, bool expandTabs, int widt
 }
 }
 
-void ManuscriptEditor::cleanManuscript(bool expandTabs)
+QString ManuscriptEditor::cleanManuscript(bool expandTabs)
 {
-    if (isReadOnly()) return;
+    if (isReadOnly()) return {};
+    CleanupCounts counts;
     finishTyping();
     clearProposal();
     QScopedValueRollback<bool> guard(editing_, true);
@@ -62,7 +69,7 @@ void ManuscriptEditor::cleanManuscript(bool expandTabs)
     // coordinates of tables and protected blocks ahead remain valid.
     for (auto block = document()->lastBlock(); block.isValid();) {
         if (const auto mono = Monoblock::at(block)) {
-            block = mono->open.previous();
+            block = mono->first().previous();
             continue;
         }
         if (const auto grid = tableAt(block)) {
@@ -74,7 +81,7 @@ void ManuscriptEditor::cleanManuscript(bool expandTabs)
             for (auto& row : table.rows) {
                 for (auto& cell : row) {
                     auto paragraphs = cell.split(u'\n');
-                    for (auto& p : paragraphs) p = cleanLine(p, false, expandTabs, spacing_.tabWidth);
+                    for (auto& p : paragraphs) p = cleanLine(p, false, expandTabs, spacing_.tabWidth, counts);
                     auto cleaned = paragraphs.join(u'\n');
                     if (cell != cleaned) { cell = std::move(cleaned); changed = true; }
                 }
@@ -87,11 +94,23 @@ void ManuscriptEditor::cleanManuscript(bool expandTabs)
             block = preceding;
         } else {
             const auto source = ManuscriptText::blockText(block);
-            ManuscriptText::updateBlock(block, source, cleanLine(source, model_->isGeneric(), expandTabs, spacing_.tabWidth));
+            ManuscriptText::updateBlock(block, source, cleanLine(source, model_->isGeneric(), expandTabs, spacing_.tabWidth, counts));
             block = block.previous();
         }
     }
     edit.endEditBlock();
     setTextCursor(caret);
     viewport()->update();
+    if (expandTabs) {
+        if (!counts.tabs) return tr("No tabs to expand.");
+        const QString tabs = counts.tabs == 1 ? tr("1 tab") : tr("%1 tabs").arg(counts.tabs);
+        const QString spaces = counts.spaces == 1 ? tr("1 space") : tr("%1 spaces").arg(counts.spaces);
+        return tr("Replaced %1 with %2 in total.").arg(tabs, spaces);
+    }
+    QStringList report;
+    if (counts.runs == 1) report << tr("Replaced repeated spaces with a single space in 1 place.");
+    else if (counts.runs) report << tr("Replaced repeated spaces with a single space in %1 places.").arg(counts.runs);
+    if (counts.trailing == 1) report << tr("Removed 1 trailing space.");
+    else if (counts.trailing) report << tr("Removed %1 trailing spaces.").arg(counts.trailing);
+    return report.isEmpty() ? tr("No extra or trailing spaces to remove.") : report.join(u'\n');
 }

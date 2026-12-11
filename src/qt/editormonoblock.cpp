@@ -37,13 +37,13 @@ std::optional<QPair<QTextBlock, QTextBlock>> selectedSourceLines(const Manuscrip
     if (cursor.hasSelection()) {
         const auto left = Monoblock::at(first), right = Monoblock::at(last);
         if (left && first == left->open.next() && cursor.selectionStart() == first.position())
-            first = left->open;
+            first = left->first();
         if (right && last == right->close.previous() &&
             cursor.selectionEnd() >= last.position() + last.length() - 1) last = right->close;
     }
     for (auto line = first; line.isValid() && line.blockNumber() <= last.blockNumber(); line = line.next()) {
         if (const auto block = Monoblock::at(line)) {
-            if (line != block->open || block->close.blockNumber() > last.blockNumber()) return {};
+            if (line != block->first() || block->close.blockNumber() > last.blockNumber()) return {};
             line = block->close;
         } else if (const auto table = editor.tableAt(line)) {
             const int bottom = table->firstBlock + int(table->parsed.layout.lines.size()) - 1;
@@ -80,16 +80,16 @@ void ManuscriptEditor::createMonospacedBlock(const QString& language)
     finishTyping();
     const auto cursor = textCursor();
     const auto [first, last] = *lines;
-    QString source = boundary + u'\n';
-    int caret = int(source.size());
-    for (auto block = first; block.isValid(); block = block.next()) {
-        const auto text = ManuscriptText::blockText(block);
-        if (block == cursor.block())
-            caret = int(source.size()) + cursor.positionInBlock();
-        source += text + u'\n';
-        if (block == last) break;
+    QStringList body;
+    for (auto line = first; line.isValid(); line = line.next()) {
+        body.append(ManuscriptText::blockText(line));
+        if (line == last) break;
     }
-    source += Monoblock::closing();
+    const auto linesWithBoundaries = Monoblock::enclose(boundary, body);
+    QString source = linesWithBoundaries.join(u'\n');
+    const int bodyStart = int(boundary.size()) + 1
+        + (linesWithBoundaries.size() == body.size() + 3 ? int(linesWithBoundaries.first().size()) + 1 : 0);
+    const int caret = bodyStart + cursor.position() - first.position();
     if (!last.next().isValid()) source += u'\n';
     replaceTableSource(first.position(), last.position() + last.length() - 1, source, caret);
 }
@@ -124,7 +124,7 @@ void ManuscriptEditor::convertMonospacedBlock()
         lines.append(PrettyText::escapeLiteral(text));
         position += int(lines.back().size()) + 1;
     }
-    replaceTableSource(range->open.position(), range->close.position() + range->close.length() - 1,
+    replaceTableSource(range->first().position(), range->close.position() + range->close.length() - 1,
         lines.join(u'\n'), caret);
 }
 
@@ -133,7 +133,7 @@ void ManuscriptEditor::deleteMonospacedBlock()
     if (showManuscriptMarkup_ || isReadOnly() || virtualRows()) return;
     const auto range = Monoblock::at(textCursor().block());
     if (!range) return;
-    int start = range->open.position(), end = range->close.position() + range->close.length() - 1;
+    int start = range->first().position(), end = range->close.position() + range->close.length() - 1;
     if (range->close.next().isValid()) ++end;
     else if (start) --start;
     replaceTableSource(start, end, {}, 0);
@@ -202,39 +202,54 @@ bool ManuscriptEditor::editMonospacedSelection(QTextCursor cursor, const QString
         // A selection may cross a hidden fence. Retain the fence of any
         // surviving block fragment; remove both fences of a fully selected
         // block. Source offsets outside the selection remain untouched.
-        auto start = cursor.selectionStart(), end = cursor.selectionEnd();
-        QString before, after;
-        const bool same = range && rightRange && range->open == rightRange->open;
-        const bool leftBody = range && !range->boundary(first);
-        const bool rightBody = rightRange && !rightRange->boundary(last);
-        const bool keepLeft = leftBody && (first.previous() != range->open || start > first.position());
-        const bool keepRight = rightBody && (last.next() != rightRange->close || end < last.position() + last.length() - 1);
-        if (range) {
-            if (keepLeft && !same) after = u'\n' + Monoblock::closing() + u'\n';
-            if (!keepLeft) start = range->open.position();
-        }
-        if (rightRange) {
-            if (keepRight) {
-                if (same && !keepLeft) before = rightRange->open.text() + u'\n';
-                else if (!same) after += (after.isEmpty() ? QStringLiteral("\n") : QString()) + rightRange->open.text() + u'\n';
-            } else {
-                end = rightRange->close.position() + rightRange->close.length() - 1;
-                if (same && keepLeft) after = u'\n' + Monoblock::closing();
-            }
-        }
-        const auto removed = copyRemoval ? removedSelection(cursor) : QString();
+        int start = cursor.selectionStart(), end = cursor.selectionEnd();
         QString value = input;
         value.replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace(u'\r', u'\n');
-        const auto inserted = before + (keepLeft || (same && keepRight) ? value : PrettyText::escapeLiteral(value));
+        const bool same = range && rightRange && range->open == rightRange->open;
+        const bool keepLeft = range && !range->boundary(first)
+            && (first.previous() != range->open || start > first.position());
+        const bool keepRight = rightRange && !rightRange->boundary(last)
+            && (last.next() != rightRange->close || end < last.position() + last.length() - 1);
+        const auto removed = copyRemoval ? removedSelection(cursor) : QString();
+        const auto slice = [&](int from, int to) {
+            QTextCursor piece(document());
+            piece.setPosition(from);
+            piece.setPosition(to, QTextCursor::KeepAnchor);
+            return ManuscriptText::selectedText(piece);
+        };
+        QString replacement;
+        int caret = 0;
+        if (keepLeft) {
+            const auto prefix = slice(range->open.next().position(), start) + value;
+            QString body = prefix;
+            if (same && keepRight) body += slice(end, range->close.position() - 1);
+            const auto lines = Monoblock::enclose(range->open.text(), body.split(u'\n'), range->counted);
+            replacement = lines.join(u'\n');
+            caret = int(replacement.size() - Monoblock::closing().size() - 1 - body.size() + prefix.size());
+            if (!same) replacement += u'\n';
+        } else if (!(same && keepRight)) {
+            replacement = PrettyText::escapeLiteral(value);
+            caret = int(replacement.size());
+        }
+        if (keepRight && !(same && keepLeft)) {
+            const auto suffix = slice(end, rightRange->close.position() - 1);
+            const QString body = same ? value + suffix : suffix;
+            const auto lines = Monoblock::enclose(rightRange->open.text(), body.split(u'\n'), rightRange->counted);
+            if (!same && !keepLeft) replacement += u'\n';
+            replacement += lines.join(u'\n');
+            if (same) caret = int(replacement.size() - Monoblock::closing().size() - 1 - suffix.size());
+        }
+        if (range) start = range->first().position();
+        if (rightRange) end = rightRange->close.position() + rightRange->close.length() - 1;
         if (endPosition) {
             cursor.setPosition(start);
             cursor.setPosition(end, QTextCursor::KeepAnchor);
             cursor.beginEditBlock();
-            ManuscriptText::insert(cursor, inserted + after);
+            ManuscriptText::insert(cursor, replacement);
             cursor.endEditBlock();
-            *endPosition = start + int(inserted.size());
+            *endPosition = start + caret;
         } else {
-            replaceTableSource(start, end, inserted + after, int(inserted.size()));
+            replaceTableSource(start, end, replacement, caret);
         }
         if (!removed.isEmpty()) copyRemovedText(removed);
         return true;
@@ -256,8 +271,34 @@ bool ManuscriptEditor::editMonospacedSelection(QTextCursor cursor, const QString
         clearProposal();
         punctuation_->reset();
         if (kind == Input::Typed && !text.contains(u'\n')) run = EditRun::Typing;
+        // Retain the original outer boundaries while a literal edit changes the
+        // pairing. The document publishes the body and its count in one edit.
+        bool checkPairing = false;
+        if (!range->counted) {
+            for (auto line = first; line.isValid(); line = line.next()) {
+                checkPairing |= Monoblock::mayAffectPairing(line.text());
+                if (line == last || checkPairing) break;
+            }
+        }
+        const int originalBodyLines = range->close.blockNumber() - range->open.blockNumber() - 1;
+        const int startLine = first.blockNumber();
         beginInputBlock(cursor, run);
         ManuscriptText::insert(cursor, text);
+        for (auto line = document()->findBlockByNumber(startLine);
+             !range->counted && !checkPairing && line.isValid() && line.blockNumber() <= cursor.blockNumber();
+             line = line.next()) {
+            checkPairing = Monoblock::mayAffectPairing(line.text());
+        }
+        if (range->counted) {
+            const int bodyLines = range->close.blockNumber() - range->open.blockNumber() - 1;
+            const auto count = range->first();
+            if (originalBodyLines != bodyLines)
+                ManuscriptText::updateBlock(count, count.text(), Monoblock::lineCount(bodyLines));
+        } else if (checkPairing && Monoblock::needsCount(contents(*range).split(u'\n'))) {
+            QTextCursor count(range->open);
+            count.insertText(Monoblock::lineCount(range->close.blockNumber() - range->open.blockNumber() - 1));
+            count.insertBlock();
+        }
         cursor.endEditBlock();
         editRun_ = run;
         typingMask_ = -1;

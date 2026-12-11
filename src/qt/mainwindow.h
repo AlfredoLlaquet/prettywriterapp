@@ -95,6 +95,7 @@ private:
     QList<QAction*> monospacedActions_;
     void applyLineStyle(int style);
     void chooseDivider(bool changeExisting);
+    void cleanWhitespace(bool expandTabs);
     void importDocument();
     void importCrumbWriter(const QString &path);
     void exportDocument();

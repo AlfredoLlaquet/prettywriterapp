@@ -93,9 +93,9 @@ QString htmlForFragment(const QString& source, const ManuscriptEditor* editor)
     auto range = ranges.cbegin();
     for (int i = 0; i < lines.size();) {
         const auto& raw = lines[i];
-        const bool mono = range != ranges.cend() && i >= range->first;
+        const bool mono = range != ranges.cend() && i >= range->start();
         if (mono && i == range->last) { ++range; ++i; continue; }
-        if (mono && i == range->first) { ++i; continue; }
+        if (mono && i <= range->first) { ++i; continue; }
         if (generic && !mono && PrettyTable::isOpening(raw)) {
             if (const auto grid = PrettyTable::parse(lines, i)) {
                 DocumentFormats::insertFormattedTable(out, *grid, unused, editor);
@@ -137,35 +137,44 @@ QString htmlForFragment(const QString& source, const ManuscriptEditor* editor)
     }
     return QString::fromUtf8(DocumentFormats::toHtml(doc));
 }
-}
 
-QString ManuscriptEditor::cellFragment(const QString& source)
+QString fragmentText(const QString& source, bool plain)
 {
     const auto lines = source.split(u'\n');
     QStringList result;
     const auto ranges = Monoblock::sourceRanges(lines);
     auto range = ranges.cbegin();
     for (int i = 0; i < lines.size();) {
-        if (range != ranges.cend() && i == range->first) {
-            for (++i; i < range->last; ++i) result.append(PrettyText::escapeLiteral(lines[i]));
+        if (range != ranges.cend() && i == range->start()) {
+            for (int line = range->first + 1; line < range->last; ++line)
+                result.append(plain ? lines[line] : PrettyText::escapeLiteral(lines[line]));
+            i = range->last + 1;
             ++range;
-            ++i;
             continue;
         }
         if (PrettyTable::isOpening(lines[i])) {
             if (const auto grid = PrettyTable::parse(lines, i)) {
-                for (const auto& row : grid->table.rows) result += row;
+                if (plain) result.append(tableWords(grid->table));
+                else for (const auto& row : grid->table.rows) result += row;
                 i += grid->layout.lines.size();
                 continue;
             }
         }
         const auto& raw = lines[i++];
         const auto parsed = PrettyText::analyze(raw);
-        if (parsed.horizontal) result.append(PrettyText::escapeLiteral(raw));
+        if (plain) result.append(parsed.horizontal ? raw : parsed.words);
+        else if (parsed.horizontal) result.append(PrettyText::escapeLiteral(raw));
         else if (parsed.headingStyle) result.append(parsed.fragment(0, int(parsed.words.size())));
         else result.append(raw);
     }
     return result.join(u'\n');
+}
+
+}
+
+QString ManuscriptEditor::cellFragment(const QString& source)
+{
+    return fragmentText(source, false);
 }
 
 QString ManuscriptEditor::clipboardFragment(const QTextCursor& cursor, QString* plainText) const
@@ -233,12 +242,9 @@ void ManuscriptEditor::insertFromMimeData(const QMimeData* mime)
 {
     if (!canInsertFromMimeData(mime)) return;
     QString plain = mime->text(), native;
-    if (showManuscriptMarkup_) {
-        if (!plain.isEmpty()) insertSelection(plain, Input::Paste);
-        return;
-    }
     if (mime->hasFormat(nativeType)) {
         native = QString::fromUtf8(mime->data(nativeType));
+        if (!mime->hasText()) plain = fragmentText(native, true);
     } else if (mime->hasHtml()) {
         QTextDocument doc;
         // An external heading already supplies a title level. Only explicitly
@@ -247,19 +253,19 @@ void ManuscriptEditor::insertFromMimeData(const QMimeData* mime)
         doc.setHtml(mime->html());
         const auto ours = DocumentFormats::fromPrettyHtml(mime->html());
         native = ours ? *ours : DocumentFormats::fromRichText(doc);
-        if (!mime->hasText()) plain = doc.toPlainText();
+        if (!mime->hasText()) plain = ManuscriptText::documentText(&doc).replace(QChar::LineSeparator, u'\n');
     } else {
         const auto type = mime->hasFormat("text/rtf") ? "text/rtf" : "application/rtf";
         if (mime->hasFormat(type)) {
             QString error;
             native = DocumentFormats::fromRtf(mime->data(type), &error);
             if (!error.isEmpty()) native.clear();
-            if (!mime->hasText()) {
-                QStringList words;
-                for (const auto& line : native.split(u'\n')) words.append(PrettyText::analyze(line).words);
-                plain = words.join(u'\n');
-            }
+            if (!mime->hasText()) plain = fragmentText(native, true);
         }
+    }
+    if (showManuscriptMarkup_) {
+        if (!plain.isEmpty()) insertSelection(plain, Input::Paste);
+        return;
     }
     if (editMonospacedSelection(textCursor(), plain, Input::Paste)) return;
     if (!native.isEmpty() && model_->isGeneric())
@@ -295,7 +301,11 @@ void ManuscriptEditor::pasteRichFragment(const QString& native)
     auto left = a.fragment(0, from), right = b.fragment(to, int(b.words.size()));
     const auto leftStyle = a.headingStyle, rightStyle = b.headingStyle;
     auto parts = source.split(u'\n');
-    const bool splitLeft = startsBlock(parts.first());
+    bool splitLeft = startsBlock(parts.first());
+    if (parts.first().startsWith(u"@block-lines=")) {
+        const auto blocks = Monoblock::sourceRanges(parts);
+        splitLeft = !blocks.isEmpty() && blocks.front().start() == 0;
+    }
     const bool splitRight = endsBlock(parts.last());
     const bool hasRight = !right.isEmpty();
     if (splitLeft) {

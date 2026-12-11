@@ -7,6 +7,9 @@
 #include <cmath>
 #include <QApplication>
 #include <QClipboard>
+#include <QCryptographicHash>
+#include <QFontInfo>
+#include <QTextBrowser>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -175,6 +178,7 @@ QString establishWaylandInput(QWidget *window, const QDir &directory)
 }
 
 #include "editing-observations.h"
+#include "literal-observations.h"
 
 QJsonObject snapshot(QWidget *w, const QJsonObject &expected) {
     auto *e = editor(w);
@@ -207,6 +211,13 @@ QString perform(const QJsonObject &s, QWidget *w) {
     auto *e = editor(w);
     if (!e) return "The active tab has no editor.";
     if (op == "inspect") return {};
+    if (op == "cleanup-report") return cleanupReport(s,w,e);
+    if (op == "inspect-numbering-pixels") return inspectNumberingPixels(e,s);
+    if (op == "inspect-block-rule") return inspectBlockRule(s,e);
+    if (op == "block-copy") {
+        key(e,Qt::Key_K,Qt::ControlModifier|Qt::ShiftModifier);key(e,Qt::Key_C,{},"c");return {};
+    }
+    if (op == "inspect-publication") return inspectPublication(w,e,s);
     if (op == "type") {
         for (const auto c : argument) key(e, c.toUpper().unicode(), {}, QString(c));
     } else if (op == "key") {

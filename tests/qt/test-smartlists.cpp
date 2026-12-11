@@ -201,7 +201,7 @@ int main(int argc, char **argv)
     equal(e.manuscriptText(), "I saw a fox\nII Wait\nOrdinary", "manual command only requests one item");
     fixture(e, "1. A\n2. B", 0); key(e, Qt::Key_Return); key(e, Qt::Key_Return);
     type(e, "ordinary");
-    equal(e.manuscriptText(), "1. A\nordinary\n2. B", "Enter on empty proposal leaves ordinary paragraph");
+    equal(e.manuscriptText(), "1. A\n\nordinary\n2. B", "Enter on an unused proposal adds one unnumbered line");
 
     fixture(e, "─ ─ ─ 3.1. Prior\n\nOther", 1);
     e.applyHeading(3);

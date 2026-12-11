@@ -1,4 +1,5 @@
 #include "manuscripteditor.h"
+#include "manuscriptspacing.h"
 #include "committedpunctuation.h"
 #include "manuscripttext.h"
 #include "monoblock.h"
@@ -471,12 +472,13 @@ bool ManuscriptEditor::editTableSelection(const QTextCursor& cursor, const QStri
         const bool empty = local.block().text().isEmpty() && !local.hasSelection();
         const bool list = explicitList || GenericList::prefixLength(local.block()) > 0
             || (tableProposalAt_.valid() && sameCell(a, tableProposalAt_));
-        const auto breaks = QString(list ? (spacing_.autoListBlank ? 2 : 1)
-                                         : (spacing_.autoBlank ? 2 : 1), u'\n');
+        const bool blank = ManuscriptSpacing::blankBlock(local.block());
+        const bool addSpace = !blank && (list ? spacing_.autoListBlank : spacing_.autoBlank);
+        const auto breaks = QString(addSpace ? 2 : 1, u'\n');
         QString prefix;
         if ((smartLists_ || explicitList) && !local.hasSelection()) {
-            if (explicitList || enter) prefix = GenericList::nextPrefix(empty ? previous : local.block(), explicitList);
-            else if (empty && kind != Input::Erase && kind != Input::WholeWord &&
+            if (explicitList || (enter && !blank)) prefix = GenericList::nextPrefix(empty ? previous : local.block(), explicitList);
+            else if (!enter && empty && kind != Input::Erase && kind != Input::WholeWord &&
                      !(declinedListParagraph_ == cursor.block() && sameCell(a, declinedTableAt_))) {
                 prefix = GenericList::nextPrefix(previous);
             }
@@ -486,7 +488,6 @@ bool ManuscriptEditor::editTableSelection(const QTextCursor& cursor, const QStri
                 declinedTableAt_ = a;
                 declinedListParagraph_ = cursor.block();
                 clearProposal();
-                if (!spacing_.autoListBlank) return true;
                 prefix.clear();
             } else {
                 if (!insertion.isEmpty() && insertion.trimmed().isEmpty() && !enter) return true;

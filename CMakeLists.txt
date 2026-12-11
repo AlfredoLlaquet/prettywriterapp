@@ -105,7 +105,7 @@ if(BUILD_TESTING)
         target_link_libraries(test-${suite} PRIVATE crumbcore)
         add_test(NAME ${suite} COMMAND test-${suite})
     endforeach()
-    foreach(suite IN ITEMS model documentstore bookmarks editor search navigation synonyms spelling window editingcommands vi resize
+    foreach(suite IN ITEMS model documentstore bookmarks editor search navigation synonyms spelling window editingcommands literalediting vi resize
                            symbols synonymwriting appearance layout wordtools manuscriptoptions release31 prettytext
                            prettyediting smartlists manuscriptwhitespace titlespacing titleworkflow interchange writingcommands
                            shortcuts references prettytable tableediting tablecommands tableexports officetables monoblocks)

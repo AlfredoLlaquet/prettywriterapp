@@ -115,7 +115,7 @@ public:
     bool smartListsEnabled() const { return smartLists_; }
     bool hasListProposal() const { return proposalBlock_.isValid(); }
     void recalculateLists(bool wholeDocument);
-    void cleanManuscript(bool expandTabs);
+    QString cleanManuscript(bool expandTabs);
     void navigateTitle(bool backward) { navigate(backward, true); }
     QString selectionText(const QTextCursor &cursor) const;
     QString selectionText() const { return selectionText(textCursor()); }

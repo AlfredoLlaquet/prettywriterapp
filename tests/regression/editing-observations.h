@@ -52,6 +52,11 @@ QJsonObject inspectEditing(QWidget *window, QPlainTextEdit *view, const QJsonObj
                             {"undo",view->document()->isUndoAvailable()},
                             {"redo",view->document()->isRedoAvailable()}};
     if (expected.contains("clipboard")) observation["clipboard"] = QApplication::clipboard()->text();
+    if (expected.contains("blockStatus")) {
+        auto *footer=visibleLabel(window,"documentStatus");
+        const auto text=footer ? footer->text() : QString();
+        observation["blockStatus"] = text.startsWith("Fixed-width block · ") ? text : QString();
+    }
     if (expected.contains("status")) {
         const auto *footer = visibleLabel(window, "documentStatus");
         observation["status"] = footer ? footer->text() : QString();

@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import literal_sessions
 import os
 from pathlib import Path
 import platform
@@ -510,7 +511,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary",type=Path)
     parser.add_argument("evidence",type=Path)
-    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","file-commands","settings","stale-confirmation","application-close","navigation","assigned-shortcut","appearance","commands","all"),default="all")
+    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","file-commands","settings","stale-confirmation","application-close","navigation","assigned-shortcut","appearance","literal","literal-appearance","commands","all"),default="all")
     parser.add_argument("--seed",type=int,default=None)
     parser.add_argument("--operations",type=int,default=20)
     parser.add_argument("--replay",type=Path)
@@ -518,8 +519,12 @@ def main():
     binary=args.binary.resolve()
     cases={"scripted":scripted,"closing":closing,"file-commands":file_commands,"settings":settings,"stale-confirmation":stale_confirmation,"inventory":lambda:([step("inventory","",{})],BEGIN)}
     errors=[]
-    if args.case == "appearance":
-        return int(bool(appearance_matrix(binary, args.evidence/"appearance")))
+    if args.case in ("appearance","literal-appearance"):
+        if args.case=="appearance":errors.extend(appearance_matrix(binary, args.evidence/"appearance"))
+        errors.extend(literal_sessions.appearance(sys.modules[__name__],binary,args.evidence/"literal-appearance"))
+        return int(bool(errors))
+    if args.case in ("all","literal"):
+        errors.extend(literal_sessions.run(sys.modules[__name__],binary,args.evidence/"literal",args.seed or 5659,args.operations))
     if args.case in ("commands","all"):
         errors.extend(check_examples(binary, args.evidence/"commands"))
     for name in ("navigation", "assigned-shortcut"):
@@ -555,7 +560,15 @@ def main():
                     except (OSError,ValueError,AssertionError,subprocess.SubprocessError) as error:
                         print(error,file=sys.stderr);errors.append(case)
     if args.case in ("all","generated"):
-        try: run_generated(binary,args.evidence/"generated",args.seed if args.seed is not None else random.SystemRandom().getrandbits(63),args.operations,args.replay)
+        try:
+            seed=args.seed if args.seed is not None else random.SystemRandom().getrandbits(63)
+            run_generated(binary,args.evidence/"generated",seed,args.operations,args.replay)
+            if args.case=="generated" and not args.replay:
+                name,initial,steps,result,configuration=literal_sessions.generated(sys.modules[__name__],seed,args.operations)
+                directory=args.evidence/name
+                directory.mkdir(parents=True,exist_ok=True)
+                write_json(directory/"seed.json",{"seed":seed,"operations":args.operations})
+                drive(binary,directory,name,initial,steps,result,configuration)
         except (OSError,ValueError,AssertionError,subprocess.SubprocessError) as error:
             print(error,file=sys.stderr); errors.append("generated")
     return int(bool(errors))
