@@ -12,12 +12,14 @@ module=importlib.util.spec_from_file_location("editing_driver",driver_path)
 driver=importlib.util.module_from_spec(module)
 module.loader.exec_module(driver)
 import literal_sessions
+import area_sessions
 
 incoming=sys.argv[5]
 fixed=os.environ.get("PRETTYWRITER_SOURCE_COMMIT") or os.environ["GITHUB_SHA"]
 demonstrated=[]
 failures=[]
 cases = literal_sessions.followup_witnesses if "--checkpoint" in sys.argv[6:] else literal_sessions.witnesses
+if "--area" in sys.argv[6:]: cases = area_sessions.witnesses
 for case,source,steps,settings,symptom in cases(driver):
     before=output/case/"before";before.mkdir(parents=True,exist_ok=True)
     after=output/case/"after"

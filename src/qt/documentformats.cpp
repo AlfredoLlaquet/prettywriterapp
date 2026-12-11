@@ -22,6 +22,7 @@
 #include <QRawFont>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 
 #include <QTextDocument>
@@ -144,6 +145,24 @@ bool canEmbed(const QFont &font)
     // The PDF writer embeds subsets. Honor restricted, no-subset and bitmap-only flags.
     return !(qFromBigEndian<quint16>(table.constData() + 8) & (0x0002 | 0x0100 | 0x0200));
 }
+
+bool canEmbedTitleFonts(const QTextDocument &document)
+{
+    QSet<QFont> checked;
+    for (auto block = document.begin(); block.isValid(); block = block.next()) {
+        if (!block.blockFormat().headingLevel()) continue;
+        for (auto it = block.begin(); !it.atEnd(); ++it) {
+            const auto format = it.fragment().charFormat();
+            if (format.isImageFormat()) continue;
+            const auto font = format.font().resolve(document.defaultFont());
+            if (checked.contains(font)) continue;
+            if (!canEmbed(font)) return false;
+            checked.insert(font);
+        }
+    }
+    return true;
+}
+
 // QTextDocument's native horizontal rule has one fixed stroke. Keep the
 // paragraph and its page break in Qt's layout, then paint its actual style
 // against the same available width as the surrounding prose.
@@ -382,6 +401,10 @@ bool exportFile(const QString &path, Format format, const TextOptions &options, 
         case Format::Pdf: {
             if (!canEmbed(doc->defaultFont())) {
                 *error = QObject::tr("This font restricts embedding or subsetting. Select another font to export a PDF.");
+                return false;
+            }
+            if (!canEmbedTitleFonts(*doc)) {
+                *error = QObject::tr("The title font cannot be included in a PDF. Select a different title font in Settings → Generic mode.");
                 return false;
             }
             QPdfWriter pdf(&target);

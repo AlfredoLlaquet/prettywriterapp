@@ -23,7 +23,9 @@ std::unique_ptr<QTextDocument> formattedDocument(ManuscriptEditor *editor)
     auto font = editor->showManuscriptMarkup() ? editor->writingFont() : editor->font();
     font.setFamily(QFontInfo(font).family());
     result->setDefaultFont(font);
-    const int heavier = heavierTitleWeight(font);
+    auto titleFont = editor->titleFont();
+    titleFont.setFamily(QFontInfo(titleFont).family());
+    const int heavier = heavierTitleWeight(titleFont);
     QTextCursor cursor(result.get());
     bool unusedParagraph = true;
     for (auto block = editor->document()->begin(); block.isValid(); block = block.next()) {
@@ -64,6 +66,7 @@ std::unique_ptr<QTextDocument> formattedDocument(ManuscriptEditor *editor)
         if (level) {
             const qreal scale = rec.role == ParagraphRole::DocumentTitle
                 ? GenericParagraph::mainTitleScale : GenericParagraph::titleScales[level - 1];
+            style.setFont(titleFont);
             style.setFontPointSize(font.pointSizeF() * scale);
             style.setFontWeight(QFont::Bold);
             paragraph.setHeadingLevel(level);
@@ -395,10 +398,12 @@ QByteArray toHtml(const QTextDocument& document)
     xml.writeAttribute("content", "Pretty Writer™ Pretty Text v2");
     xml.writeEndElement();
     xml.writeStartElement("body");
-    QString family = document.defaultFont().family();
-    family.replace(u'\\', QStringLiteral("\\\\")).replace(u'\'', QStringLiteral("\\'"));
-    xml.writeAttribute(
-        "style", QString("font-family:'%1';font-size:%2pt").arg(family).arg(document.defaultFont().pointSizeF()));
+    auto fontFamily = [](QString family) {
+        family.replace(u'\\', QStringLiteral("\\\\")).replace(u'\'', QStringLiteral("\\'"));
+        return QStringLiteral("font-family:'") + family + u'\'';
+    };
+    xml.writeAttribute("style", fontFamily(document.defaultFont().family()) +
+                       QString(";font-size:%1pt").arg(document.defaultFont().pointSizeF()));
     for (const auto &element : documentElements(document)) {
         if (element.table) {
             writeHtmlTable(xml, *element.table);
@@ -410,9 +415,8 @@ QByteArray toHtml(const QTextDocument& document)
             if (!b.previous().isValid() || !MonoblockExport::same(b.previous().blockFormat(), format)) {
                 xml.writeStartElement("pre");
                 xml.writeAttribute("data-language", MonoblockExport::language(format));
-                auto face = b.charFormat().font().family();
-                face.replace(u'\\', QStringLiteral("\\\\")).replace(u'\'', QStringLiteral("\\\'"));
-                xml.writeAttribute("style", QStringLiteral("white-space:pre;margin:0;font-family:'") + face + QStringLiteral("',monospace"));
+                xml.writeAttribute("style", QStringLiteral("white-space:pre;margin:0;") +
+                                   fontFamily(b.charFormat().font().family()) + QStringLiteral(",monospace"));
                 xml.writeStartElement("code");
             } else xml.writeCharacters(QStringLiteral("\n"));
             xml.writeCharacters(b.text());
@@ -431,8 +435,9 @@ QByteArray toHtml(const QTextDocument& document)
         if (format.boolProperty(MainTitleProperty))
             xml.writeAttribute("class", "main-title");
         auto first = b.begin();
-        const auto font = first.atEnd() ? b.charFormat().font() : first.fragment().charFormat().font();
+        const auto font = level || first.atEnd() ? b.charFormat().font() : first.fragment().charFormat().font();
         QString style = QStringLiteral("white-space:pre-wrap;margin:0");
+        if (level) style += u';' + fontFamily(font.resolve(document.defaultFont()).family());
         style += QString(";margin-top:%1pt;margin-bottom:%2pt")
                      .arg(format.topMargin() * 0.75)
                      .arg(format.bottomMargin() * 0.75);

@@ -165,7 +165,7 @@ jobs:
       - name: Retrieve the native Qt test driver
         run: |
           mkdir -p "$RUNNER_TEMP/driver"
-          ssh freebsd 'tar -C /tmp/prettywriter-regression-driver -czf - generic run.py literal_sessions.py command-coverage.tsv pretty-text-reference.json Pretty-Text-Format.txt' > "$RUNNER_TEMP/driver/driver.tar.gz"
+          ssh freebsd 'tar -C /tmp/prettywriter-regression-driver -czf - generic capture-desktop run.py literal_sessions.py area_sessions.py command-coverage.tsv pretty-text-reference.json Pretty-Text-Format.txt' > "$RUNNER_TEMP/driver/driver.tar.gz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: regression-driver-freebsd-${{ matrix.major }}

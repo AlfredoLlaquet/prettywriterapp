@@ -121,6 +121,7 @@ SynonymWriting::SynonymWriting(ManuscriptEditor *editor, SynonymMatcher *matcher
     highlights_.setSingleShot(true);
     connect(&highlights_, &QTimer::timeout, this, &SynonymWriting::refreshHighlights);
     editor->onTypedText = [self = QPointer<SynonymWriting>(this)] { if (self) self->afterTyping(); };
+    editor->onWritingLayoutChanged = [self = QPointer<SynonymWriting>(this)] { if (self) self->placeHint(); };
     connect(editor, &QPlainTextEdit::cursorPositionChanged, this, [this] {
         dismissHint();
         if (choices_) choices_->hide();
@@ -150,9 +151,18 @@ SynonymWriting::~SynonymWriting()
 
 void SynonymWriting::applySettings(const SynonymWritingSettings &settings)
 {
+    const bool completionChanged = settings.charactersCompletion != settings_.charactersCompletion ||
+        settings.recurringCompletion != settings_.recurringCompletion ||
+        qMax(1, settings.minimumPrefix) != settings_.minimumPrefix;
     settings_ = settings;
     settings_.minimumPrefix = qMax(1, settings.minimumPrefix);
-    listsChanged();
+    if (completionChanged) {
+        listsChanged();
+    } else {
+        placeHint();
+        highlightsDirty_ = true;
+        scheduleHighlights();
+    }
 }
 
 void SynonymWriting::listsChanged()
@@ -238,6 +248,7 @@ void SynonymWriting::setStatusHint(const QString &text)
 
 void SynonymWriting::dismissHint()
 {
+    suspendedTitleFamily_.clear();
     suggestion_.reset();
     if (inlinePreview_) {
         inlinePreview_ = false;
@@ -273,6 +284,7 @@ void SynonymWriting::placeHint()
         if (col >= style.start && col < style.start + style.length)
             font = style.format.font().resolve(font);
     }
+    const bool fontChanged = ghost_->font() != font;
     ghost_->setFont(font);
     const int width = ghost_->fontMetrics().horizontalAdvance(suggestion_->suffix) + 2;
     const bool rtl = cursor.block().textDirection() == Qt::RightToLeft;
@@ -282,10 +294,10 @@ void SynonymWriting::placeHint()
     const bool outerEdge = row.isValid() && (rtl
             ? row.cursorToX(cursor.positionInBlock()) <= row.naturalTextRect().left() + 2
             : row.cursorToX(cursor.positionInBlock()) >= row.naturalTextRect().right() - 2);
-    if (!cursor.atBlockEnd() || !outerEdge || !editor_->viewport()->rect().contains(box)) {
+    if (inlinePreview_ || !cursor.atBlockEnd() || !outerEdge || !editor_->viewport()->rect().contains(box)) {
         ghost_->hide();
         setStatusHint({});
-        if (!inlinePreview_) {
+        if (!inlinePreview_ || fontChanged) {
             inlinePreview_ = true;
             editor_->showCompletionPreview(suggestion_->suffix);
         }
@@ -409,7 +421,17 @@ bool SynonymWriting::eventFilter(QObject *object, QEvent *event)
         if (preediting_) dismissHint();
     } else if (object == editor_ && event->type() == QEvent::FocusOut) {
         preediting_ = false;
+        // Settings takes keyboard focus. A title suggestion can resume in the
+        // new family if neither the manuscript nor the caret moved meanwhile.
+        const bool titleHint = suggestion_ && editor_->model().isGeneric() &&
+            editor_->model().headingLevel(editor_->textCursor().blockNumber());
         dismissHint();
+        if (titleHint) suspendedTitleFamily_ = editor_->titleFont().family();
+    } else if (object == editor_ && event->type() == QEvent::FocusIn) {
+        const bool refresh = !suspendedTitleFamily_.isEmpty() &&
+            suspendedTitleFamily_ != editor_->titleFont().family();
+        suspendedTitleFamily_.clear();
+        if (refresh) afterTyping();
     } else if (object == editor_ && event->type() == QEvent::KeyPress) {
         const auto *key = static_cast<QKeyEvent *>(event);
         if (key->key() != Qt::Key_F5) dismissHint();

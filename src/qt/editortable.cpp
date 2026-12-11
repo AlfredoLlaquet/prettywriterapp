@@ -1,3 +1,4 @@
+#include "manuscriptreferences.h"
 #include "manuscripteditor.h"
 #include "manuscriptspacing.h"
 #include "committedpunctuation.h"
@@ -176,6 +177,7 @@ void ManuscriptEditor::replaceTableRange(int start, int end, const QString& sour
                                          const TableState* newTable)
 {
     if (isReadOnly()) return;
+    const bool continuePictureText = typingInCell_ && editRun_ == EditRun::PictureCellTyping;
     finishTyping();
     clearProposal();
     clearAlignment();
@@ -203,7 +205,8 @@ void ManuscriptEditor::replaceTableRange(int start, int end, const QString& sour
     }
     QScopedValueRollback<bool> editing(editing_, true);
     clearVirtual();
-    edit.beginEditBlock();
+    if (continuePictureText) edit.joinPreviousEditBlock();
+    else edit.beginEditBlock();
     if (old != source) {
         // A reflow moves disjoint pieces of the same word between physical
         // rows. Qt can track contiguous edits, but its old spelling cursors
@@ -559,7 +562,11 @@ bool ManuscriptEditor::editTableSelection(const QTextCursor& cursor, const QStri
     }
     freshCell_ = {};
     QScopedValueRollback<bool> typing(typingInCell_, true);
+    const bool continuePictureText = editRun_ == EditRun::PictureCellTyping && kind == Input::Typed &&
+        !enter && !explicitList && !cursor.hasSelection() && !input.contains(u'\n');
+    if (!continuePictureText) editRun_ = EditRun::None;
     writeTable(first, end, table, destination);
+    if (continuePictureText) editRun_ = EditRun::PictureCellTyping;
     if ((kind == Input::Typed && input == u"\n") || (explicitList && !nextProposal.isEmpty())) {
         freshCell_ = textCursor();
         screenRows_.clear();
@@ -636,7 +643,7 @@ bool ManuscriptEditor::eraseTableCharacter(bool backward, bool word)
     const int left = qMin(target, wordOffset), right = qMax(target, wordOffset);
     pos.offset = visible.source.value(left, int(text.size()));
     c.setPosition(documentPosition(document(), *grid, pos));
-    pos.offset = visible.source.value(right - 1, int(text.size()) - 1) + 1;
+    pos.offset = visible.caretAfter(right);
     c.setPosition(documentPosition(document(), *grid, pos), QTextCursor::KeepAnchor);
     return editTableSelection(c, {}, Input::Erase, nullptr, false, false);
 }
@@ -825,6 +832,12 @@ bool ManuscriptEditor::moveTableCaret(int key, Qt::KeyboardModifiers modifiers)
     if ((!tab && !horizontal && !vertical && !edge) || (!horizontal && modifiers.testFlag(Qt::ControlModifier)))
         return false;
     auto c = textCursor();
+    if (vertical && c.hasSelection() && !modifiers) {
+        const auto selection = ManuscriptReferences::selection(this, c);
+        const auto picture = selection.reference(InlineReferences::Kind::Image, false);
+        if (picture && picture->start == selection.first && picture->end == selection.last)
+            c.setPosition(c.selectionStart());
+    }
     auto grid = tableAt(c.block());
     if (!grid) {
         if (!vertical) return false;
@@ -836,12 +849,14 @@ bool ManuscriptEditor::moveTableCaret(int key, Qt::KeyboardModifiers modifiers)
         const auto* prose = c.block().layout();
         const auto line = prose->lineForTextPosition(c.positionInBlock());
         if (!line.isValid() || line.lineNumber() != (up ? 0 : prose->lineCount()-1)) return false;
-        const auto screen = screenPart(neighbor).row;
-        const qreal x = cursorRect(c).x() - contentOffset().x() - document()->documentMargin() - 2;
+        const auto other = screenPart(neighbor);
+        const auto screen = other.row;
+        const qreal x = cursorRect(c).x() - screenRowLeft(other);
         bool trailing = false;
-        const auto pos = screen->hit({x, up ? screen->height() : 0}, false, &trailing);
+        auto pos = screen->hit({x, up ? screen->height() : 0}, false, &trailing);
+        pos.offset = screen->enter(pos.column, up, x, trailing);
         c.setPosition(documentPosition(document(), *adjacent, pos), modifiers.testFlag(Qt::ShiftModifier) ? QTextCursor::KeepAnchor : QTextCursor::MoveAnchor);
-        setTextCursor(c);
+        if (modifiers || trailing || !selectPictureAt(c)) setTextCursor(c);
         tableTrailing_ = trailing;
         tableGoalX_ = x;
         ensureCursorVisible();
@@ -864,17 +879,36 @@ bool ManuscriptEditor::moveTableCaret(int key, Qt::KeyboardModifiers modifiers)
     const auto mode = extending ? QTextCursor::KeepAnchor : QTextCursor::MoveAnchor;
     auto pos = cellAt(*grid, c);
     const auto& text = table.rows[pos.row][pos.column];
-    auto leave = [&](bool up) {
-        const auto neighbor = up ? document()->findBlockByNumber(grid->firstBlock).previous()
-                                 : document()->findBlockByNumber(lastBlock(*grid)).next();
-        if (neighbor.isValid()) {
-            c.setPosition(neighbor.position() + (up ? neighbor.length() - 1 : 0), mode);
-            setTextCursor(c);
-        } else if (!up && !extending) setVirtualRows(1);
-    };
-    const auto screen = screenPart(c.block()).row;
+    const auto current = screenPart(c.block());
+    const auto screen = current.row;
     const qreal goal = tableGoalX_ >= 0 ? tableGoalX_ : screen->caret(pos.column, pos.offset, tableTrailing_).x();
     bool trailing = false;
+    auto leave = [&](bool up) {
+        auto neighbor = up ? document()->findBlockByNumber(grid->firstBlock).previous()
+                           : document()->findBlockByNumber(lastBlock(*grid)).next();
+        while (neighbor.isValid() && !neighbor.isVisible()) neighbor = up ? neighbor.previous() : neighbor.next();
+        if (!neighbor.isValid()) {
+            if (!up && !extending && !vertical) setVirtualRows(1);
+            return;
+        }
+        int destination = up ? neighbor.length() - 1 : 0;
+        if (vertical) {
+            const auto other = screenPart(neighbor);
+            const qreal x = screenRowLeft(current) + goal;
+            if (other.picture) {
+                destination = other.row->enter(0, up, x - screenRowLeft(other), trailing);
+            } else if (!other.row) {
+                blockBoundingRect(neighbor);
+                const auto layout = neighbor.layout();
+                if (layout->lineCount())
+                    destination = layout->lineAt(up ? layout->lineCount() - 1 : 0).xToCursor(x - contentOffset().x());
+            }
+        }
+        c.setPosition(neighbor.position() + destination, mode);
+        if (!vertical || extending || trailing || !selectPictureAt(c)) setTextCursor(c);
+        tableTrailing_ = trailing;
+        if (vertical) tableGoalX_ = goal;
+    };
     if (edge) {
         trailing = key == Qt::Key_End;
         pos.offset = screen->edge(pos.column, pos.offset, trailing, tableTrailing_);
@@ -904,7 +938,7 @@ bool ManuscriptEditor::moveTableCaret(int key, Qt::KeyboardModifiers modifiers)
         }
     }
     c.setPosition(documentPosition(document(), *grid, pos), mode);
-    setTextCursor(c);
+    if (!vertical || extending || trailing || !selectPictureAt(c)) setTextCursor(c);
     tableTrailing_ = trailing;
     if (vertical) tableGoalX_ = goal;
     ensureCursorVisible();

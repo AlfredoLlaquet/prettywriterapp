@@ -280,6 +280,7 @@ void ManuscriptEditor::insertFromMimeData(const QMimeData* mime)
 
 void ManuscriptEditor::pasteRichFragment(const QString& native)
 {
+    if (writeBesidePicture(native, Input::RichPaste)) return;
     const auto cursor = textCursor();
     if (pasteTable(native)) return;
     const bool generic = model().isGeneric();

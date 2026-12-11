@@ -219,7 +219,7 @@ void MainWindow::editMediaImage(bool existing, const QTextCursor &cursor)
     const auto original = existing ? at.reference(Kind::Image) : std::nullopt;
     if (existing && !original) { showNotice(tr("Place the caret on an image.")); return; }
     const auto valid = validateEditingTarget();
-    const auto result = ReferenceDialogs::image(this, path(), ed->imageCache(), original);
+    const auto result = ReferenceDialogs::image(this, path(), ed->imageCache(), original, ed->wrappedImageSpace());
     if (!result || !valid()) return;
     QString error;
     const auto image = picture(result->address, result->image);
@@ -229,7 +229,8 @@ void MainWindow::editMediaImage(bool existing, const QTextCursor &cursor)
         return;
     }
     if (original) {
-        ManuscriptReferences::replace(ed, at, original->start, original->end, image, &error);
+        if (ManuscriptReferences::replace(ed, at, original->start, original->end, image, &error))
+            ed->selectPictureAt(ed->textCursor(), true);
     } else {
         const auto line = PrettyText::analyze(at.text, !at.cell.valid() && ed->model().isGeneric());
         const int pos = line.visibleOffset(at.first);
@@ -239,7 +240,8 @@ void MainWindow::editMediaImage(bool existing, const QTextCursor &cursor)
             return;
         }
         const auto source = before + image + line.fragment(pos,int(line.words.size())) + PrettyText::suffix(line.headingStyle);
-        ManuscriptReferences::replace(ed, at, 0, int(at.text.size()), source, &error, int(before.size()+image.size()));
+        if (ManuscriptReferences::replace(ed, at, 0, int(at.text.size()), source, &error, int(before.size()+image.size())))
+            ed->selectPictureAt(ed->textCursor(), true);
     }
     if (!error.isEmpty()) showNotice(error);
     updateMediaActions();

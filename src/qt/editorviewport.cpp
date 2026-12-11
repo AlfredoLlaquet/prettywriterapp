@@ -13,10 +13,53 @@
 #include <QtGui/QTextBlock>
 #include <QtGui/QTextLayout>
 #include <QtWidgets/QApplication>
+#include <QFontDatabase>
+#include <QLabel>
 #include <QtWidgets/QScrollBar>
 #include <climits>
 
 namespace {
+// A separate accessible label keeps the marker outside the manuscript.
+class EndMarker final : public QLabel {
+public:
+    explicit EndMarker(ManuscriptEditor* editor) : QLabel(editor->viewport()), editor_(editor)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setAccessibleName(tr("End of Manuscript"));
+        setObjectName(QStringLiteral("endOfManuscript"));
+        hide();
+    }
+
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter painter(this);
+        painter.setPen(palette().color(QPalette::PlaceholderText));
+        const auto regular = editor_->showManuscriptMarkup() ? editor_->writingFont() : editor_->font();
+        QFont caption = regular;
+        const auto small = QFontDatabase::systemFont(QFontDatabase::SmallestReadableFont);
+        if (regular.pixelSize() > 0)
+            caption.setPixelSize(qMax(QFontInfo(small).pixelSize(), qRound(regular.pixelSize() * .85)));
+        else
+            caption.setPointSizeF(qMax(QFontInfo(small).pointSizeF(), regular.pointSizeF() * .85));
+        const QString label = QStringLiteral("~End~of~Manuscript~");
+        painter.setFont(caption);
+        const QFontMetricsF metrics(caption, this);
+        const qreal left = (width() - metrics.horizontalAdvance(label)) / 2;
+        painter.drawText(QPointF(left, (height() - metrics.height()) / 2 + metrics.ascent()), label);
+        if (left <= 0) return;
+        painter.setFont(editor_->font());
+        const QFontMetricsF outer(painter.font(), this);
+        const auto run = QString(qCeil(left / qMax(1., outer.horizontalAdvance(u'~'))) + 1, u'~');
+        const qreal baseline = (height() - outer.height()) / 2 + outer.ascent();
+        painter.setClipRect(QRectF(0, 0, left, height()));
+        painter.drawText(QPointF(left - outer.horizontalAdvance(run), baseline), run);
+        painter.setClipRect(QRectF(width() - left, 0, left, height()));
+        painter.drawText(QPointF(width() - left, baseline), run);
+    }
+private:
+    ManuscriptEditor* editor_;
+};
+
 int ruleStrokeY(const QTextBlock& block, qreal top)
 {
     const qreal height = qMax(qreal(2 * ManuscriptEditor::ruleSelectionPadding + 1),
@@ -191,21 +234,17 @@ void ManuscriptEditor::paintEvent(QPaintEvent *event)
     // Bound the lookahead by the viewport's theoretical maximum number of
     // one-pixel lines. Native hit testing includes an active IME preedit,
     // whose displayed characters have no manuscript offsets.
-    if (virtualTop_ || visibleEnd().block().firstLineNumber() <= firstVisibleBlock().firstLineNumber() + viewport()->height()) {
-        const int pitch = rowPitch();
-        const int y = firstVirtualRowTop();
-        if (y < event->rect().bottom() + 1 && y + pitch > event->rect().top()) {
-            QPainter p(viewport());
-            p.setClipRect(event->rect());
-            p.setFont(font());
-            p.setPen(palette().color(QPalette::PlaceholderText));
-            const int margin = qRound(document()->documentMargin());
-            const int width = qMax(0, viewport()->width() - 2 * margin);
-            const qreal tilde = qMax<qreal>(1, QFontMetricsF(font(), viewport()).horizontalAdvance(u'~'));
-            p.drawText(QRect(margin, y, width, pitch), Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine,
-                       QString(qCeil(width / tilde), u'~'));
-        }
+    if (!endMarker_) endMarker_ = new EndMarker(this);
+    int markerTop = viewport()->height();
+    if (virtualTop_ || visibleEnd().block().firstLineNumber() <= firstVisibleBlock().firstLineNumber() + viewport()->height())
+        markerTop = firstVirtualRowTop();
+    const bool visible = markerTop < viewport()->height() && markerTop + rowPitch() > 0;
+    if (visible) {
+        const int margin = qRound(document()->documentMargin());
+        endMarker_->setGeometry(margin, markerTop, qMax(0, viewport()->width() - 2 * margin), rowPitch());
+        endMarker_->lower();
     }
+    endMarker_->setVisible(visible);
     if (rows_ && hasFocus()) {
         QPainter p(viewport());
         p.fillRect(virtualCaretRect(), palette().text());
@@ -292,7 +331,7 @@ void ManuscriptEditor::setTopInset(int value)
     value = qBound(0, value, qMax(0, contentsRect().height()-1));
     if (topInset_ != value) {
         topInset_ = value;
-        setViewportMargins(0, value, 0, 0);
+        fitWritingArea();
     }
 }
 
@@ -373,8 +412,23 @@ void ManuscriptEditor::showEvent(QShowEvent *e)
         finishOpeningViewport();
 }
 
+void ManuscriptEditor::fitWritingArea()
+{
+    if (fittingArea_) return;
+    QScopedValueRollback<bool> guard(fittingArea_, true);
+    // Measuring the actual viewport excludes the frame, panels, and any
+    // scrollbar that takes space. Undo only the insets we applied ourselves.
+    const auto current = viewportMargins();
+    const int available = viewport()->width() + current.left() + current.right();
+    const int limit = spacing_.maximumWritingWidth;
+    const int extra = limit > 0 && viewport()->width() ? qMax(0, available - limit) : 0;
+    const QMargins fitted(extra / 2, topInset_, extra - extra / 2, 0);
+    if (current != fitted) setViewportMargins(fitted);
+}
+
 void ManuscriptEditor::resizeEvent(QResizeEvent *e)
 {
+    fitWritingArea();
     QPlainTextEdit::resizeEvent(e);
     const int margin = viewport()->width() > 56 ? 8 : 0;
     if (document()->documentMargin() != margin)
@@ -382,6 +436,7 @@ void ManuscriptEditor::resizeEvent(QResizeEvent *e)
     // QAbstractScrollArea sends viewport resizes here. A scrollbar takes space
     // from table columns even when the editor's outer size stays the same.
     if (e->size().width() != e->oldSize().width() && !tableWidthRefreshQueued_) {
+        screenRows_.clear();
         tableWidthRefreshQueued_ = true;
         QTimer::singleShot(0, this, [this] {
             tableWidthRefreshQueued_ = false;
@@ -409,6 +464,13 @@ void ManuscriptEditor::mousePressEvent(QMouseEvent *e)
         if (const auto target = tableCursorAt(e->position().toPoint(), false, &trailing)) {
             clearVirtual();
             setFocus(Qt::MouseFocusReason);
+            if (!e->modifiers()) {
+                const auto hit = tableCursorAt(e->position().toPoint(), true);
+                if (hit && selectPictureAt(*hit)) {
+                    e->accept();
+                    return;
+                }
+            }
             auto cursor = textCursor();
             cursor.setPosition(target->position(), e->modifiers().testFlag(Qt::ShiftModifier) ? QTextCursor::KeepAnchor : QTextCursor::MoveAnchor);
             setTextCursor(cursor);

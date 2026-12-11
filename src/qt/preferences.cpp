@@ -13,6 +13,7 @@
 #include <QDir>
 #include <QFontComboBox>
 #include <QFontDatabase>
+#include <QGuiApplication>
 #include <QSignalBlocker>
 #include <QFormLayout>
 #include <QHeaderView>
@@ -34,16 +35,75 @@ QString preferencesFile()
         .filePath("prettywriter/settings.ini");
 }
 
+bool availableFamily(const QString &family)
+{
+    return !family.isEmpty() && QFontDatabase::families().contains(family, Qt::CaseInsensitive);
+}
+
+// Keep the requested family separate from the one the chooser can currently
+// display. Applying unrelated changes must not erase a temporarily missing font.
+class TitleFontPicker : public QFontComboBox {
+public:
+    TitleFontPicker(Preferences &prefs, QWidget *parent)
+        : QFontComboBox(parent), prefs_(prefs),
+          selected_(prefs.settings().value("editor/title-font-family").toString())
+    {
+        setObjectName("titleFontFamily");
+        setAccessibleName(tr("Title font"));
+        setEditable(false);
+        connect(this, &QFontComboBox::currentFontChanged, this, [this](const QFont &font) {
+            // Qt selects a neighboring entry as the installed font list changes.
+            // Wait for refresh() to restore the requested family or its fallback.
+            if (!selected_.isEmpty() && availableFamily(selected_) != wasAvailable_) return;
+            selected_ = font.family();
+            wasAvailable_ = true;
+        });
+        connect(this, &QComboBox::activated, this, [this] {
+            selected_ = currentFont().family();
+            wasAvailable_ = true;
+        });
+        connect(qGuiApp, &QGuiApplication::fontDatabaseChanged, this, &TitleFontPicker::refresh);
+    }
+
+    void refresh()
+    {
+        const QSignalBlocker guard(this);
+        wasAvailable_ = availableFamily(selected_);
+        setCurrentFont(wasAvailable_ ? QFont(selected_) : prefs_.manuscriptFont());
+    }
+
+    void setInUse(bool on)
+    {
+        refresh();
+        if (on && selected_.isEmpty()) {
+            selected_ = currentFont().family();
+            wasAvailable_ = true;
+        }
+        setEnabled(on);
+    }
+
+    QString selectedFamily() const { return selected_; }
+    void reset() { selected_.clear(); refresh(); }
+
+private:
+    Preferences &prefs_;
+    QString selected_;
+    bool wasAvailable_ = false;
+};
+
 }
 
 Preferences::Preferences(const QString &file)
     : settings_(file.isEmpty() ? preferencesFile() : file, QSettings::IniFormat)
 {
+    if (qGuiApp) QObject::connect(qGuiApp, &QGuiApplication::fontDatabaseChanged, &settings_, [this] {
+        if (changed && enabled("use-title-font")) changed();
+    });
 }
 
 bool Preferences::enabled(const QString &key) const
 {
-    return settings_.value("editor/" + key, key != "copy-deleted").toBool();
+    return settings_.value("editor/" + key, key != "copy-deleted" && key != "use-title-font").toBool();
 }
 
 int Preferences::saveDelay() const
@@ -130,17 +190,25 @@ void Preferences::set(const QString &key, const QVariant &value)
 WritingSpacing Preferences::writingSpacing() const
 {
     WritingSpacing value;
-    auto percent = [this](const QString& key, int fallback) {
+    auto setting = [this](const QString& key, int fallback, int maximum = WritingSpacing::maxPercent) {
         bool valid;
         const int n = settings_.value("editor/" + key, fallback).toInt(&valid);
-        return valid && n >= 0 && n <= WritingSpacing::maxPercent ? n : fallback;
+        return valid && n >= 0 && n <= maximum ? n : fallback;
     };
     value.titles.enabled = {enabled("blank-before-title"), enabled("blank-after-title")};
-    value.titles.height = {percent("before-title-percent", value.titles.height[0]),
-                           percent("after-title-percent", value.titles.height[1])};
-    value.blankHeight = percent("blank-line-percent", value.blankHeight);
-    value.crumbGap = percent("crumb-gap-percent", value.crumbGap);
-    value.genericGap = percent("generic-gap-percent", value.genericGap);
+    value.titles.height = {setting("before-title-percent", value.titles.height[0]),
+                           setting("after-title-percent", value.titles.height[1])};
+    value.blankHeight = setting("blank-line-percent", value.blankHeight);
+    value.crumbGap = setting("crumb-gap-percent", value.crumbGap);
+    value.genericGap = setting("generic-gap-percent", value.genericGap);
+    value.maximumWritingWidth = preview_ ? preview_->maximumWritingWidth
+        : setting("maximum-writing-width", value.maximumWritingWidth, INT_MAX);
+    value.imageSpacingPercent = preview_ ? preview_->imageSpacingPercent
+        : setting("image-spacing-percent", value.imageSpacingPercent, WritingSpacing::maxImageSpacingPercent);
+    if (enabled("use-title-font")) {
+        const auto family = settings_.value("editor/title-font-family").toString();
+        if (availableFamily(family)) value.titleFontFamily = family;
+    }
     bool validWidth = false;
     const int width = settings_.value("editor/tab-width", value.tabWidth).toInt(&validWidth);
     if (validWidth && width >= 1 && width <= 256) value.tabWidth = width;
@@ -161,7 +229,12 @@ void Preferences::show(QWidget *parent)
     dialog_ = dialog;
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->setObjectName("preferencesDialog");
-    dialog->setWindowTitle("Pretty Writer™ Settings");
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
+    dialog->setWindowTitle(QObject::tr("Settings — Pretty Writer™"));
+#else
+    // Qt adds the application display name to the decorated X11 and Wayland window.
+    dialog->setWindowTitle(QObject::tr("Settings"));
+#endif
     auto *outer = new QVBoxLayout(dialog);
     auto *tabs = new QTabWidget(dialog);
     auto *writing = new QWidget(tabs);
@@ -184,6 +257,24 @@ void Preferences::show(QWidget *parent)
         return field;
     };
     const auto spacing = writingSpacing();
+    const auto widthLabel = QObject::tr("Maximum writing area width (pixels)");
+    auto *maximumWidth = new QSpinBox(writing);
+    maximumWidth->setObjectName("maximumWritingWidth");
+    maximumWidth->setAccessibleName(widthLabel);
+    maximumWidth->setRange(0, INT_MAX);
+    maximumWidth->setSpecialValueText(QObject::tr("Full pane width"));
+    maximumWidth->setValue(spacing.maximumWritingWidth);
+    const auto imageLabel = QObject::tr("Space around wrapped images (% of regular font height)");
+    auto *imageSpacing = percentField("imageSpacingPercent", imageLabel, spacing.imageSpacingPercent);
+    imageSpacing->setMaximum(WritingSpacing::maxImageSpacingPercent);
+    auto *useTitleFont = new QCheckBox(QObject::tr("Use a different font for titles"), generic);
+    useTitleFont->setObjectName("useTitleFont");
+    useTitleFont->setChecked(enabled("use-title-font"));
+    auto *titleFont = new TitleFontPicker(*this, generic);
+    titleFont->setInUse(useTitleFont->isChecked());
+    QObject::connect(useTitleFont, &QCheckBox::toggled, titleFont, &TitleFontPicker::setInUse);
+    genericLayout->addRow(useTitleFont);
+    genericLayout->addRow(QObject::tr("Title font"), titleFont);
     auto *smart = new QCheckBox(QObject::tr("Smart lists"), generic);
     auto *numberTitles = new QCheckBox(QObject::tr("Number titles in smart lists"), generic);
     smart->setChecked(enabled("smart-lists"));
@@ -219,6 +310,8 @@ void Preferences::show(QWidget *parent)
     genericLayout->addRow(restoreGeneric);
     QObject::connect(restoreGeneric, &QPushButton::clicked, generic, [=] {
         const WritingSpacing defaults;
+        useTitleFont->setChecked(false);
+        titleFont->reset();
         smart->setChecked(true);
         numberTitles->setChecked(true);
         automatic->setChecked(defaults.autoBlank);
@@ -237,7 +330,12 @@ void Preferences::show(QWidget *parent)
     restoreCrumb->setObjectName("restoreCrumbSpacing");
     crumbLayout->addRow(restoreCrumb);
     QObject::connect(restoreCrumb, &QPushButton::clicked, crumb, [crumbGap] { crumbGap->setValue(WritingSpacing().crumbGap); });
-    auto applyModeSettings = [=] {
+    auto applySettings = [=] {
+        settings_.setValue("editor/maximum-writing-width", maximumWidth->value());
+        settings_.setValue("editor/image-spacing-percent", imageSpacing->value());
+        preview_.reset();
+        settings_.setValue("editor/use-title-font", useTitleFont->isChecked());
+        settings_.setValue("editor/title-font-family", titleFont->selectedFamily());
         settings_.setValue("editor/smart-lists", smart->isChecked());
         settings_.setValue("editor/number-headings", numberTitles->isChecked());
         settings_.setValue("editor/auto-blank-after-paragraph", automatic->isChecked());
@@ -270,6 +368,8 @@ void Preferences::show(QWidget *parent)
         return field;
     };
     spin("Font &size (points)", "font-size", manuscriptFont().pointSize(), 6, 96);
+    form->addRow(widthLabel, maximumWidth);
+    form->addRow(imageLabel, imageSpacing);
     spin(QObject::tr("Tab width (columns)"), "tab-width", spacing.tabWidth, 1, 256)->setObjectName("tabWidthColumns");
     auto* mono = new QFontComboBox(dialog);
     mono->setFontFilters(QFontComboBox::MonospacedFonts);
@@ -344,18 +444,35 @@ void Preferences::show(QWidget *parent)
         QObject::connect(shortcuts, &QPushButton::clicked, window, &MainWindow::showKeyboardShortcuts);
     }
     outer->addWidget(buttons);
-    auto switchButtons = [tabs, buttons, generic, crumb](int) {
-        const bool spacing = tabs->currentWidget() == generic || tabs->currentWidget() == crumb;
-        buttons->button(QDialogButtonBox::Close)->setVisible(!spacing);
+    auto switchButtons = [=] {
+        const bool pendingTitle = useTitleFont->isChecked() != enabled("use-title-font") ||
+            titleFont->selectedFamily() != settings_.value("editor/title-font-family").toString();
+        const bool canApply = preview_ || pendingTitle || tabs->currentWidget() == generic || tabs->currentWidget() == crumb;
+        buttons->button(QDialogButtonBox::Close)->setVisible(!canApply);
         for (auto action : {QDialogButtonBox::Ok, QDialogButtonBox::Apply, QDialogButtonBox::Cancel})
-            buttons->button(action)->setVisible(spacing);
-        buttons->button(spacing ? QDialogButtonBox::Ok : QDialogButtonBox::Close)->setDefault(true);
+            buttons->button(action)->setVisible(canApply);
+        buttons->button(canApply ? QDialogButtonBox::Ok : QDialogButtonBox::Close)->setDefault(true);
     };
     QObject::connect(tabs, &QTabWidget::currentChanged, dialog, switchButtons);
-    switchButtons(tabs->currentIndex());
-    QObject::connect(buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, dialog, applyModeSettings);
-    QObject::connect(buttons, &QDialogButtonBox::accepted, dialog, [applyModeSettings, dialog] {
-        applyModeSettings();
+    switchButtons();
+    auto previewWriting = [=] {
+        preview_ = WritingPreview{maximumWidth->value(), imageSpacing->value()};
+        switchButtons();
+        if (changed) changed();
+    };
+    QObject::connect(maximumWidth, &QSpinBox::valueChanged, dialog, previewWriting);
+    QObject::connect(imageSpacing, &QSpinBox::valueChanged, dialog, previewWriting);
+    QObject::connect(dialog, &QDialog::finished, &settings_, [this] {
+        if (!preview_) return;
+        preview_.reset();
+        if (changed) changed();
+    });
+    QObject::connect(buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, dialog, [=] {
+        applySettings();
+        switchButtons();
+    });
+    QObject::connect(buttons, &QDialogButtonBox::accepted, dialog, [applySettings, dialog] {
+        applySettings();
         dialog->accept();
     });
     QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);

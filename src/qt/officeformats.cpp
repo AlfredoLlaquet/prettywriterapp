@@ -14,6 +14,7 @@
 #include <QFile>
 #include <QHash>
 #include <QRegularExpression>
+#include <QSet>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextTable>
@@ -516,6 +517,12 @@ bool writeDocx(QIODevice *target, const QTextDocument &document, QString *error)
     media.namespaces(xml);
     xml.writeStartElement("w:body");
     QMap<QString, QString> codeStyles;
+    QString titleFamily = document.defaultFont().family();
+    auto writeFamily = [](QXmlStreamWriter &writer, const QString &family) {
+        writer.writeEmptyElement("w:rFonts");
+        for (const auto *attribute : {"w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"})
+            writer.writeAttribute(attribute, family);
+    };
     auto writeParagraph = [&](const QTextBlock &block) {
         xml.writeStartElement("w:p");
         const auto paragraph = block.blockFormat();
@@ -528,6 +535,7 @@ bool writeDocx(QIODevice *target, const QTextDocument &document, QString *error)
             property(xml, "pStyle", code);
         }
         if (level) {
+            titleFamily = paragraphFont.family();
             property(xml, "pStyle", paragraph.boolProperty(MainTitleProperty)
                 ? QStringLiteral("Title") : "Heading" + QString::number(level));
         }
@@ -555,6 +563,7 @@ bool writeDocx(QIODevice *target, const QTextDocument &document, QString *error)
         }
         // The paragraph mark sets the size of an empty line and of text typed into it.
         xml.writeStartElement("w:rPr");
+        if (level) writeFamily(xml, titleFamily);
         property(xml, "sz", QString::number(qRound(paragraphFont.pointSizeF() * 2)));
         xml.writeEndElement();
         xml.writeEndElement();
@@ -583,8 +592,7 @@ bool writeDocx(QIODevice *target, const QTextDocument &document, QString *error)
             const int record = run.charFormat().intProperty(RecordEmphasisProperty);
             const int emphasis = run.charFormat().intProperty(ExplicitEmphasisProperty);
             if (record) property(xml, "rStyle", record == PrettyText::Bold ? "CrumbRecordTitle" : "CrumbRecordHeader");
-            xml.writeEmptyElement("w:rFonts");
-            for (const auto *attribute : {"w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"}) xml.writeAttribute(attribute, font.family());
+            writeFamily(xml, font.family());
             if (emphasis & PrettyText::Bold) {
                 xml.writeEmptyElement("w:b");
                 if (level && run.charFormat().fontUnderline()) property(xml, "u", "single");
@@ -625,9 +633,7 @@ bool writeDocx(QIODevice *target, const QTextDocument &document, QString *error)
     styles.writeAttribute("w:styleId", "Normal");
     property(styles, "name", "Normal");
     styles.writeStartElement("w:rPr");
-    styles.writeEmptyElement("w:rFonts");
-    styles.writeAttribute("w:ascii", document.defaultFont().family());
-    styles.writeAttribute("w:hAnsi", document.defaultFont().family());
+    writeFamily(styles, document.defaultFont().family());
     property(styles, "sz", QString::number(qRound(document.defaultFont().pointSizeF() * 2)));
     styles.writeEndElement();
     styles.writeEndElement();
@@ -637,9 +643,7 @@ bool writeDocx(QIODevice *target, const QTextDocument &document, QString *error)
         styles.writeAttribute("w:styleId", it.key());
         property(styles, "name", it.key());
         styles.writeStartElement("w:rPr");
-        styles.writeEmptyElement("w:rFonts");
-        styles.writeAttribute("w:ascii", it.value());
-        styles.writeAttribute("w:hAnsi", it.value());
+        writeFamily(styles, it.value());
         styles.writeEndElement();
         styles.writeEndElement();
     }
@@ -652,6 +656,7 @@ bool writeDocx(QIODevice *target, const QTextDocument &document, QString *error)
         property(styles, "outlineLvl", QString::number(qMax(0, i - 1)));
         styles.writeEndElement();
         styles.writeStartElement("w:rPr");
+        writeFamily(styles, titleFamily);
         styles.writeEmptyElement("w:b");
         styles.writeEndElement();
         styles.writeEndElement();
@@ -696,19 +701,23 @@ bool writeOdt(QIODevice *output, const QTextDocument &doc, QString *error)
     xml.writeNamespace(ns + "xsl-fo-compatible:1.0", "fo");
     xml.writeAttribute("office:version", "1.2");
     xml.writeStartElement("office:font-face-decls");
-    xml.writeEmptyElement("style:font-face");
-    xml.writeAttribute("style:name", "WritingFont");
-    xml.writeNamespace(ns + "svg-compatible:1.0", "svg");
-    xml.writeAttribute("svg:font-family", doc.defaultFont().family());
-    QString codeFont;
-    for (auto block = doc.begin(); block.isValid(); block = block.next()) {
-        if (!MonoblockExport::isCode(block.blockFormat())) continue;
-        codeFont = block.charFormat().font().family();
+    auto declareFont = [&](const QString &name, const QString &family) {
         xml.writeEmptyElement("style:font-face");
-        xml.writeAttribute("style:name", "PrettyTextFont");
+        xml.writeAttribute("style:name", name);
         xml.writeNamespace(ns + "svg-compatible:1.0", "svg");
-        xml.writeAttribute("svg:font-family", codeFont);
-        break;
+        xml.writeAttribute("svg:font-family", family);
+    };
+    auto fontName = [](const QTextBlockFormat &format) {
+        if (MonoblockExport::isCode(format)) return QStringLiteral("PrettyTextFont");
+        return format.headingLevel() ? QStringLiteral("TitleFont") : QStringLiteral("WritingFont");
+    };
+    declareFont("WritingFont", doc.defaultFont().family());
+    QSet<QString> declaredFonts{QStringLiteral("WritingFont")};
+    for (auto block = doc.begin(); block.isValid(); block = block.next()) {
+        const auto name = fontName(block.blockFormat());
+        if (declaredFonts.contains(name)) continue;
+        declareFont(name, block.charFormat().font().resolve(doc.defaultFont()).family());
+        declaredFonts.insert(name);
     }
     xml.writeEndElement();
     xml.writeStartElement("office:automatic-styles");
@@ -751,7 +760,7 @@ bool writeOdt(QIODevice *output, const QTextDocument &doc, QString *error)
             xml.writeAttribute("fo:line-height", QString::number(format.lineHeight() * 0.75) + "pt");
         const auto font = block.charFormat().font().resolve(doc.defaultFont());
         xml.writeEmptyElement("style:text-properties");
-        xml.writeAttribute("style:font-name", MonoblockExport::isCode(format) ? "PrettyTextFont" : "WritingFont");
+        xml.writeAttribute("style:font-name", fontName(format));
         xml.writeAttribute("fo:font-size", QString::number(font.pointSizeF()) + "pt");
         if (format.headingLevel()) xml.writeAttribute("fo:font-weight", "bold");
         xml.writeEndElement();
@@ -777,7 +786,7 @@ bool writeOdt(QIODevice *output, const QTextDocument &doc, QString *error)
             xml.writeAttribute("style:name", name);
             xml.writeAttribute("style:family", "text");
             xml.writeEmptyElement("style:text-properties");
-            xml.writeAttribute("style:font-name", MonoblockExport::isCode(block.blockFormat()) ? "PrettyTextFont" : "WritingFont");
+            xml.writeAttribute("style:font-name", fontName(block.blockFormat()));
             xml.writeAttribute("fo:font-size", QString::number(font.pointSizeF()) + "pt");
             const int emphasis = run.charFormat().intProperty(ExplicitEmphasisProperty);
             if (emphasis & PrettyText::Bold) {

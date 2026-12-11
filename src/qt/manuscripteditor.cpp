@@ -65,7 +65,20 @@ public:
         const int percent = formatted ? editor->displayBlankLinePercent(block) : -1;
         auto bounds = nativeBounds(block, percent);
         if (bounds.isEmpty()) return bounds;
-        if (!formatted) return wrapEmphasis(block, bounds);
+        if (!formatted) bounds = wrapEmphasis(block, bounds);
+        // Qt scrolls the entire viewport horizontally. Keep ordinary prose at
+        // its original position when the writer scrolls an overwide row.
+        auto* layout = block.layout();
+        if (layout->lineCount()) {
+            const qreal left = document()->documentMargin() + editor->horizontalScrollBar()->value();
+            if (!qFuzzyCompare(layout->lineAt(0).x(), left)) {
+                for (int i = 0; i < layout->lineCount(); ++i) {
+                    auto line = layout->lineAt(i);
+                    line.setPosition({left, line.y()});
+                }
+            }
+        }
+        if (!formatted) return bounds;
         const auto next = block.next();
         if (model->paragraphRole(line) == ParagraphRole::HorizontalRule) {
             const qreal bottom = next.isValid() ? 0. : document()->documentMargin();
@@ -172,6 +185,13 @@ private:
             height += line.height();
         }
         const int extent = qCeil(width + 2 * margin + editor->cursorWidth());
+        if (!wrap && layout->lineCount()) {
+            const int delta = editor->horizontalScrollBar()->value();
+            const int excess = qMax(0, extent - editor->viewport()->width());
+            auto line = layout->lineAt(0);
+            const qreal left = inset + qMax(0, delta - excess);
+            if (!qFuzzyCompare(line.x(), left)) line.setPosition({left, line.y()});
+        }
         if (!wrap && extent > editor->monospacedMinimumWidth_) {
             editor->monospacedMinimumWidth_ = extent;
             widestMonospaced_ = block;
@@ -293,17 +313,18 @@ public:
     void updateTypography()
     {
         const auto font = editor_->font();
-        titleBoldWeight_ = heavierTitleWeight(font);
+        const auto title = editor_->titleFont();
+        titleBoldWeight_ = heavierTitleWeight(title);
         body_ = {};
         body_.setFont(font);
         for (size_t i = 0; i < chapterTitles_.size(); ++i) {
             chapterTitles_[i] = {};
-            chapterTitles_[i].setFont(scaledFont(font, GenericParagraph::titleScales[i]));
+            chapterTitles_[i].setFont(scaledFont(title, GenericParagraph::titleScales[i]));
             chapterTitles_[i].setFontWeight(QFont::Bold);
             chapterTitles_[i].setUnderlineStyle(QTextCharFormat::NoUnderline);
         }
         documentTitle_ = chapterTitles_.front();
-        const auto mainFont = scaledFont(font, GenericParagraph::mainTitleScale);
+        const auto mainFont = scaledFont(title, GenericParagraph::mainTitleScale);
         if (mainFont.pixelSize() > 0)
             documentTitle_.setProperty(QTextFormat::FontPixelSize, mainFont.pixelSize());
         else
@@ -586,6 +607,7 @@ ManuscriptEditor::ManuscriptEditor(QWidget *parent)
         }
         refreshBand();
     });
+    connect(horizontalScrollBar(), &QScrollBar::valueChanged, viewport(), qOverload<>(&QWidget::update));
     connect(verticalScrollBar(), &QScrollBar::sliderPressed, this, [this]{ clearAlignment(); });
     connect(&tableBlink_, &QTimer::timeout, this, [this] {
         if (!hasFocus() || !tableAtCaret() || showManuscriptMarkup_) { tableBlink_.stop(); return; }
@@ -754,10 +776,11 @@ void ManuscriptEditor::settleVisibleCursor(bool projectSelection)
         const int v = p.visibleOffset(offset);
         if (p.source.isEmpty()) return b.position() + first;
         if (v == 0) offset = p.source.front();
-        else if (v == p.source.size()) offset = p.source.back() + 1;
-        else if (offset > p.source[v - 1] + 1 && offset < p.source[v])
-            offset = offset - p.source[v - 1] - 1 < p.source[v] - offset
-                ? p.source[v - 1] + 1 : p.source[v];
+        else if (v == p.source.size()) offset = p.caretAfter(v);
+        else if (offset < p.caretAfter(v)) offset = p.caretAfter(v);
+        else if (offset > p.caretAfter(v) && offset < p.source[v])
+            offset = offset - p.caretAfter(v) < p.source[v] - offset
+                ? p.caretAfter(v) : p.source[v];
         return b.position() + offset;
     };
     if (cursor.hasSelection() && !projectSelection) return;
@@ -898,6 +921,13 @@ void ManuscriptEditor::prepareSearch()
 void ManuscriptEditor::onCursorMoved()
 {
     settleVisibleCursor();
+    if (horizontalScrollBar()->value() && !editing_ && !replaying_) {
+        const auto block = textCursor().block();
+        const auto part = screenPart(block);
+        if (!(showManuscriptMarkup_ && Monoblock::at(block)) &&
+            (!part.row || part.row->width() + 2 * document()->documentMargin() + 4 <= viewport()->width()))
+            horizontalScrollBar()->setValue(0);
+    }
     if (!editing_) {
         if (freshParagraph_ != textCursor().block()) freshParagraph_ = {};
         if (!freshCell_.isNull() && freshCell_.position() != textCursor().position()) {
@@ -1473,6 +1503,20 @@ bool ManuscriptEditor::awaitingViMovement() const
     return vi_->awaitingMovement();
 }
 
+QFont ManuscriptEditor::titleFont() const
+{
+    auto face = showManuscriptMarkup_ ? writingFont_ : font();
+    if (model_->isGeneric() && !spacing_.titleFontFamily.isEmpty())
+        face.setFamilies({spacing_.titleFontFamily});
+    return face;
+}
+
+qreal ManuscriptEditor::wrappedImageSpace() const
+{
+    const auto regular = showManuscriptMarkup_ ? writingFont_ : font();
+    return QFontMetrics(regular, viewport()).height() * spacing_.imageSpacingPercent / 100.;
+}
+
 void ManuscriptEditor::setViewFonts(const QFont& writing, const QFont& raw)
 {
     writingFont_ = writing;
@@ -1482,6 +1526,8 @@ void ManuscriptEditor::setViewFonts(const QFont& writing, const QFont& raw)
     const auto& current = showManuscriptMarkup_ ? rawFont_ : writingFont_;
     if (font() != current)
         setFont(current);
+    else if (showManuscriptMarkup_)
+        viewport()->update();
 }
 
 int ManuscriptEditor::titleSpacingSide(const QTextBlock& block) const
@@ -1529,11 +1575,15 @@ void ManuscriptEditor::setWritingSpacing(const WritingSpacing& value)
 {
     if (value == spacing_)
         return;
+    const bool titlesChanged = value.titleFontFamily != spacing_.titleFontFamily;
     spacing_ = value;
+    fitWritingArea();
+    if (titlesChanged && highlighter_) highlighter_->updateTypography();
     spacing_.tabWidth = qMax(1, spacing_.tabWidth);
     setTabStopDistance(QFontMetricsF(font(), viewport()).horizontalAdvance(u' ') * spacing_.tabWidth);
     screenRows_.clear();
     if (highlighter_) highlighter_->rehighlight();
     document()->documentLayout()->update();
     viewport()->update();
+    if (onWritingLayoutChanged) onWritingLayoutChanged();
 }

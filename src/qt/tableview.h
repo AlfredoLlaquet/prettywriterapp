@@ -23,6 +23,7 @@ struct Draft {
 struct Highlight {
     int column, first, last; // logical cell offsets
     QTextCharFormat format;
+    bool selection = false;
 };
 
 struct Media {
@@ -30,6 +31,7 @@ struct Media {
     QString manuscript;
     bool paragraph = false, generic = false;
     QList<QTextLayout::FormatRange> fields;
+    qreal imageSpacing = 0;
 };
 
 class Row {
@@ -38,6 +40,7 @@ public:
         int blankPercent, PrettyTable::Position fresh, const Draft& draft, int marginPercent = 0, const Media& media = {});
     qreal height() const { return height_; }
     int steps() const { return steps_; }
+    QRectF picture(int column, int offset) const;
     QRectF caret(int column, int offset, bool trailing = false) const;
     PrettyTable::Position hit(QPointF point, bool onCharacter = false, bool* trailing = nullptr) const;
     int move(int column, int offset, int delta, qreal x, bool trailing, bool& newTrailing) const;
@@ -56,10 +59,13 @@ private:
     struct Line {
         QTextLine text;
         int paragraphStart;
-        int start() const { return paragraphStart + text.textStart(); }
+        // Picture lines have a source position and a rectangle, but no text run.
+        int picture = -1;
+        int start() const { return picture < 0 ? paragraphStart + text.textStart() : paragraphStart; }
+        int length() const { return picture < 0 ? text.textLength() : 1; }
     };
     struct Cell {
-        struct Picture { int source; QRectF box; QImage pixels; QString address; };
+        struct Picture { int source, end; QRectF box; QImage pixels; QString address; qreal lineTop; };
         QList<Picture> pictures;
         PrettyText::Line content;
         std::vector<Paragraph> paragraphs;
@@ -68,6 +74,8 @@ private:
         int visible(int source, bool composition = false) const;
         int source(int visible) const;
         int lineAt(int visible, bool trailing = false) const;
+        qreal top(int index) const;
+        int spanAt(int index, qreal x) const;
         int offsetAt(int line, qreal x, bool& trailing) const;
     };
     qreal illustrate(Cell& cell, const QString& words, const QList<InlineReferences::Reference>& images,

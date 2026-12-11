@@ -32,6 +32,8 @@
 #include <QInputMethodEvent>
 #include <QLineEdit>
 #include <QFrame>
+#include <QDialogButtonBox>
+#include <QFontComboBox>
 #include <QStyleFactory>
 #include <QPushButton>
 #include <QScrollBar>
@@ -42,6 +44,7 @@
 #include <QTreeWidget>
 #include <QWindow>
 #include <cstdio>
+#include "marker-measurement.h"
 
 namespace {
 QString label(QString text) { return text.section('\t', 0, 0).remove('&'); }
@@ -193,7 +196,7 @@ QJsonObject snapshot(QWidget *w, const QJsonObject &expected) {
             {"confirmationFocus",confirmation && focused && focused->window() == confirmation},
             {"saveAsVisible",visibleSaveAs(w) != nullptr},
             {"dirty",title.startsWith(QStringLiteral("• "))},
-            {"line",cursor.blockNumber()}, {"scroll",e->verticalScrollBar()->value()},
+            {"line",cursor.blockNumber()}, {"horizontalScroll",e->horizontalScrollBar()->value()}, {"scroll",e->verticalScrollBar()->value()},
             {"readonly",e->isReadOnly()}, {"tab",title}, {"tabs",tabs->count()}};
     const auto details = inspectEditing(w,e,expected);
     for (auto it = details.begin(); it != details.end(); ++it) result[it.key()] = it.value();
@@ -206,11 +209,18 @@ void returnToWriter(QWidget *window,QPlainTextEdit *editor)
     window->activateWindow();
     editor->setFocus(Qt::OtherFocusReason);
 }
+#include "area-observations.h"
+
 QString perform(const QJsonObject &s, QWidget *w) {
     const auto op = s.value("action").toString(), argument = s.value("value").toString();
     auto *e = editor(w);
     if (!e) return "The active tab has no editor.";
     if (op == "inspect") return {};
+    if (op == "click-wrapped") return clickWrappedText(e,s["value"].toInt());
+    if (op == "measure-end") return measureEnd(e,argument);
+    if (op == "measure-area") return measureArea(e,s["value"].toInt(),s["capture"].toString());
+    if (op == "picture") return interactWithPicture(w,e,s);
+    if (op == "area-preferences") return areaPreferences(w,e,argument);
     if (op == "apply-all") return applyAllReplacements(w,s);
     if (op == "cleanup-report") return cleanupReport(s,w,e);
     if (op == "inspect-numbering-pixels") return inspectNumberingPixels(e,s);

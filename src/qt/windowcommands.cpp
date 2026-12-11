@@ -453,19 +453,6 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *e)
             const auto address = ManuscriptReferences::addressAt(editor(), pos, false);
             if (!address.isEmpty()) { QToolTip::showText(hover->globalPos(), address, editor()->viewport()); return true; }
         }
-        if (e->type() == QEvent::MouseButtonDblClick) {
-            const auto* click = static_cast<QMouseEvent*>(e);
-            const int pos = editor()->characterUnderPointer(click->position().toPoint());
-            if (click->button() == Qt::LeftButton && pos >= 0) {
-                QTextCursor at(editor()->document());
-                at.setPosition(pos);
-                if (ManuscriptReferences::selection(editor(), at).reference(InlineReferences::Kind::Image, false)) {
-                    editor()->setTextCursor(at);
-                    imageEdit_->trigger();
-                    return true;
-                }
-            }
-        }
     }
     if (e->type() == QEvent::MouseButtonPress && watched == active_->editor_->viewport()
         && !editor()->showManuscriptMarkup()) {

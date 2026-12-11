@@ -7,6 +7,7 @@
 #include <QPointer>
 #include <QSettings>
 #include <functional>
+#include <optional>
 
 class QDialog;
 class QWidget;
@@ -33,6 +34,11 @@ private:
     QWidget *synonymPage(QWidget *parent);
     QSettings settings_;
     QPointer<QDialog> dialog_;
+    struct WritingPreview {
+        int maximumWritingWidth;
+        int imageSpacingPercent;
+    };
+    std::optional<WritingPreview> preview_;
 };
 
 #endif

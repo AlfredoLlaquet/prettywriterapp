@@ -59,6 +59,7 @@ private:
     QPointer<SynonymChoices> choices_;
     SynonymWritingSettings settings_;
     std::optional<SynonymSuggestion> suggestion_;
+    QString suspendedTitleFamily_;
     QString statusHint_;
     QTimer highlights_;
     QList<QPair<int, int>> paintedRanges_;

@@ -30,6 +30,7 @@ class Preview final : public QWidget {
 public:
     using QWidget::QWidget;
     ImageOptions options;
+    qreal imageSpacing = 0;
     QImage picture;
     QSize sizeHint() const override { return {360, 120}; }
 protected:
@@ -47,12 +48,15 @@ protected:
         if (options.position == Placement::Center) left += (area.width() - size.width()) / 2;
         if (options.position == Placement::Right) left = area.right() - size.width();
         QRectF box({left, area.top() + 14}, size);
-        p.setPen(QPen(palette().mid().color(), 2));
+        // Like the image itself, spacing in the preview is at half scale.
+        const qreal gap = options.wrap ? imageSpacing * .5 : 0;
+        const auto exclusion = box.adjusted(-gap, -gap, gap, gap);
+        p.setPen(QPen(palette().mid().color(), 2, Qt::SolidLine, Qt::FlatCap));
         for (qreal y = area.top() + 4; y < area.bottom(); y += 9) {
-            if (y < box.top() || y > box.bottom()) p.drawLine(QPointF(area.left(), y), QPointF(area.right(), y));
+            if (y + 1 <= exclusion.top() || y - 1 >= exclusion.bottom()) p.drawLine(QPointF(area.left(), y), QPointF(area.right(), y));
             else if (options.wrap) {
-                if (left > area.left() + 5) p.drawLine(QPointF(area.left(), y), QPointF(left-5, y));
-                if (box.right() < area.right() - 5) p.drawLine(QPointF(box.right()+5, y), QPointF(area.right(), y));
+                if (exclusion.left() > area.left()) p.drawLine(QPointF(area.left(), y), QPointF(exclusion.left(), y));
+                if (exclusion.right() < area.right()) p.drawLine(QPointF(exclusion.right(), y), QPointF(area.right(), y));
             }
         }
         if (picture.isNull()) {
@@ -131,7 +135,7 @@ std::optional<LinkEdit> hyperlink(QWidget* parent, const QString& manuscript, co
 }
 
 std::optional<Reference> image(QWidget* parent, const QString& manuscript, ManuscriptImages::Cache& cache,
-                                const std::optional<Reference>& current)
+                                const std::optional<Reference>& current, qreal imageSpacing)
 {
     QDialog dialog(parent);
     dialog.setObjectName("imageDialog");
@@ -176,6 +180,7 @@ std::optional<Reference> image(QWidget* parent, const QString& manuscript, Manus
     flow->setCurrentIndex(initial.wrap ? 1 : 0);
     form->addRow(QObject::tr("Text flow"), flow);
     Preview preview(&dialog);
+    preview.imageSpacing = imageSpacing;
     preview.setMinimumHeight(100);
     form->addRow(QObject::tr("Preview"), &preview);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);

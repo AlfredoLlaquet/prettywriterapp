@@ -1,5 +1,6 @@
 """Drive one installed executable and compare observations with independent fixtures."""
 import argparse
+import area_sessions
 import csv
 import json
 import literal_sessions
@@ -267,6 +268,8 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
         settings=home/"config"/"prettywriter"/"settings.ini"
         settings.parent.mkdir(parents=True)
         settings.write_text(config)
+        picture=home/"CrumbWriter.jpg"
+        picture.write_bytes(area_sessions.JPEG)
         document=home/NAME
         document.write_bytes(initial.encode())
         companion=home/NAME.replace(".txt",".characters.txt")
@@ -284,6 +287,7 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
                  XDG_DATA_HOME=str(home/"data"), XDG_CACHE_HOME=str(home/"cache"),
                  XDG_STATE_HOME=str(home/"state"), XDG_RUNTIME_DIR=str(runtime),
                  QT_PLUGIN_PATH=os.pathsep.join(filter(None,(str(Path(__file__).resolve().parent),os.environ.get("QT_PLUGIN_PATH")))),
+                 PRETTYWRITER_TEST_DRIVER=str(Path(__file__).resolve().parent),
                  QT_QPA_GENERIC_PLUGINS="prettywriter-regression", PRETTYWRITER_TEST_DIRECTORY=str(out.resolve()))
         command=[str(binary), "--", str(anchor), str(document)]
         version=subprocess.check_output([str(binary),"--version"],env=env,text=True).strip()
@@ -291,6 +295,9 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
                    "commit":os.environ.get("PRETTYWRITER_SOURCE_COMMIT",os.environ.get("GITHUB_SHA","")),
                    "platform":env.get("QT_QPA_PLATFORM"),"desktop":env.get("XDG_CURRENT_DESKTOP"),
                    "scale":env.get("QT_SCALE_FACTOR","1")})
+        if case=="area-settings" and env.get("QT_QPA_PLATFORM")=="wayland":
+            # Observe the native title sent to KWin, independent of Qt's widget title.
+            env["WAYLAND_DEBUG"]="client"
         with (out/"process.log").open("w") as log:
             result=subprocess.run(command,stdout=log,stderr=subprocess.STDOUT,env=env,timeout=max(40,len(steps)*.2+20))
         if result.returncode or not (out/"passed").exists():
@@ -298,13 +305,17 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
             if location.exists(): print(location.read_text(),file=sys.stderr)
             else: print((out/"process.log").read_text()[-2400:], file=sys.stderr)
             raise AssertionError(f"{case}: installed editing failed ({result.returncode})")
-        if case=="settings" or case.startswith("application-close"):
+        if case in ("settings","area-settings") or case.startswith("application-close"):
             # Start a new installed process with the original profile. Supply
             # no filenames on restart so draft and tab restoration are real.
             restart=out/"restart"
             restart.mkdir(exist_ok=True)
             env["PRETTYWRITER_TEST_DIRECTORY"]=str(restart.resolve())
-            if case=="settings":
+            if case=="area-settings":
+                restart_steps=[step("area-preferences","restart",dict(focus=True),wait=True),
+                               step("measure-area",540,dict(focus=True),capture="after-restart")]
+                arguments=[str(binary),"--",str(document)]
+            elif case=="settings":
                 restart_steps=[step("settings","verify",{})]
                 arguments=[str(binary),"--",str(document)]
             else:
@@ -322,6 +333,9 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
                 diff=restart/"first-difference.json"
                 raise AssertionError(f"{case}: restart differs: {diff.read_text() if diff.exists() else restarted.returncode}")
             checked_platform(restart, env.get("QT_QPA_PLATFORM"))
+            if case=="area-settings" and env.get("XDG_CURRENT_DESKTOP")=="KDE":
+                for directory in (out,restart):
+                    area_sessions.verify_captions(directory,env["QT_QPA_PLATFORM"])
         if case == "assigned-shortcut":
             entries = json.loads((out/"commands.json").read_text())
             copy = next(row for row in entries if row["id"] == "copy-crumb")
@@ -336,6 +350,8 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
         if expected is not None and document.read_bytes()!=expected.encode():
             (out/"observed.pretty.txt").write_bytes(document.read_bytes())
             raise AssertionError(f"{case}: reopened UTF-8 bytes differ")
+        if picture.read_bytes()!=area_sessions.JPEG:
+            raise AssertionError(f"{case}: the referenced JPEG changed")
         if companion.read_bytes()!=COMPANION or anchor.read_bytes()!=b"Anchor":
             raise AssertionError(f"{case}: companion or other manuscript changed")
         qt_platform = checked_platform(out, env.get("QT_QPA_PLATFORM"))
@@ -511,7 +527,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary",type=Path)
     parser.add_argument("evidence",type=Path)
-    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","file-commands","settings","stale-confirmation","application-close","navigation","assigned-shortcut","appearance","literal","literal-appearance","commands","all"),default="all")
+    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","file-commands","settings","stale-confirmation","application-close","navigation","assigned-shortcut","appearance","literal","literal-appearance","area","area-appearance","commands","all"),default="all")
     parser.add_argument("--seed",type=int,default=None)
     parser.add_argument("--operations",type=int,default=20)
     parser.add_argument("--replay",type=Path)
@@ -519,6 +535,10 @@ def main():
     binary=args.binary.resolve()
     cases={"scripted":scripted,"closing":closing,"file-commands":file_commands,"settings":settings,"stale-confirmation":stale_confirmation,"inventory":lambda:([step("inventory","",{})],BEGIN)}
     errors=[]
+    if args.case in ("appearance", "area-appearance"):
+        errors.extend(area_sessions.appearance(sys.modules[__name__],binary,args.evidence/"area-appearance"))
+    if args.case in ("all", "area"):
+        errors.extend(area_sessions.run(sys.modules[__name__],binary,args.evidence/"area",args.seed or 7801,args.operations))
     if args.case in ("appearance","literal-appearance"):
         if args.case=="appearance":errors.extend(appearance_matrix(binary, args.evidence/"appearance"))
         errors.extend(literal_sessions.appearance(sys.modules[__name__],binary,args.evidence/"literal-appearance"))
@@ -564,6 +584,11 @@ def main():
             seed=args.seed if args.seed is not None else random.SystemRandom().getrandbits(63)
             run_generated(binary,args.evidence/"generated",seed,args.operations,args.replay)
             if args.case=="generated" and not args.replay:
+                name,initial,steps,result=area_sessions.generated(sys.modules[__name__],seed,args.operations)
+                directory=args.evidence/name
+                directory.mkdir(parents=True,exist_ok=True)
+                write_json(directory/"seed.json",{"seed":seed,"operations":args.operations})
+                drive(binary,directory,name,initial,steps,result,area_sessions.CONFIG)
                 name,initial,steps,result,configuration=literal_sessions.generated(sys.modules[__name__],seed,args.operations)
                 directory=args.evidence/name
                 directory.mkdir(parents=True,exist_ok=True)

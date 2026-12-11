@@ -205,6 +205,7 @@ void ManuscriptEditor::typeText(const QString &text, int replaceStart, int repla
 {
     if (isReadOnly())
         return;
+    if (!replaceStart && !replaceLength && writeBesidePicture(text, Input::Typed)) return;
     const auto current = textCursor();
     auto target = current;
     if (replaceStart || replaceLength) {
@@ -356,7 +357,8 @@ bool ManuscriptEditor::allowsProseEdit(const QTextCursor& cursor, QStringView in
 
 void ManuscriptEditor::insertSelection(const QString &text, Input kind, QString *pasteReason)
 {
-    if (isReadOnly() || editMonospacedSelection(textCursor(), text, kind)
+    if (isReadOnly() || (kind == Input::Paste && writeBesidePicture(text, kind))
+        || editMonospacedSelection(textCursor(), text, kind)
         || editTableSelection(textCursor(), text, kind, pasteReason)) return;
     if (!rows_ && !allowsProseEdit(textCursor(), text)) return;
     finishTyping();
@@ -434,7 +436,7 @@ void ManuscriptEditor::redo() { if (!isReadOnly()) replayEdit(true); }
 void ManuscriptEditor::removeByKey(bool backward, bool byWord)
 {
     if (eraseMonospacedCharacter(backward, byWord)) return;
-    if (eraseTableCharacter(backward, byWord)) return;
+    if (writeBesidePicture({}, Input::Erase) || eraseTableCharacter(backward, byWord)) return;
     auto c = textCursor();
     if (backward && !byWord && proposalBlock_.isValid() && c.block() == proposalBlock_) {
         clearProposal();
@@ -734,7 +736,19 @@ bool ManuscriptEditor::event(QEvent *e)
             return true;
         }
     }
-    return QPlainTextEdit::event(e);
+    const bool handled = QPlainTextEdit::event(e);
+    if (e->type() == QEvent::Resize || e->type() == QEvent::ScreenChangeInternal
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+        || e->type() == QEvent::DevicePixelRatioChange
+#endif
+    ) {
+        fitWritingArea();
+        if (e->type() != QEvent::Resize) {
+            refreshTableWidths();
+            viewport()->update();
+        }
+    }
+    return handled;
 }
 
 // A formatted paragraph has fewer caret stops than its source. Use Unicode
@@ -765,7 +779,7 @@ bool ManuscriptEditor::moveVisibleCharacter(QTextCursor& c, bool backward, bool 
             const auto next = Monoblock::at(neighbor) ? PrettyText::literalLine(neighbor.text())
                 : PrettyText::analyze(neighbor.text(), model().isGeneric());
             const int prefix = PrettyText::prefixSize(next.headingStyle);
-            const int column = backward ? (next.source.isEmpty() ? prefix : next.source.last() + 1)
+            const int column = backward ? (next.source.isEmpty() ? prefix : next.caretAfter(int(next.source.size())))
                                         : next.source.value(0, prefix);
             c.setPosition(neighbor.position() + column, mode);
         }
@@ -783,7 +797,7 @@ bool ManuscriptEditor::moveVisibleCharacter(QTextCursor& c, bool backward, bool 
         }
     }
     if (dest != pos) {
-        const int column = backward ? parsed.source[dest] : parsed.source[dest - 1] + 1;
+        const int column = backward ? parsed.source[dest] : parsed.caretAfter(dest);
         c.setPosition(block.position() + column, mode);
     }
     return true;
@@ -854,7 +868,7 @@ void ManuscriptEditor::keyPressEvent(QKeyEvent *e)
         navigateTitle(key == Qt::Key_Up);
         return;
     }
-    if (moveTableCaret(key, mods)) return;
+    if (moveThroughIllustration(key, mods) || moveTableCaret(key, mods)) return;
     if (isComposedTextKey(*e)) { typeText(e->text()); return; }
 #ifdef Q_OS_MACOS
     if (mods == (Qt::ControlModifier | Qt::ShiftModifier) && key == Qt::Key_Space) {
@@ -987,8 +1001,8 @@ void ManuscriptEditor::mouseDoubleClickEvent(QMouseEvent *event)
         if (position >= 0) {
             const auto target = tableCursorAt(event->position().toPoint(), true);
             if (target && onEditImage && ManuscriptReferences::selection(this,*target).reference(InlineReferences::Kind::Image,false)) {
-                setTextCursor(*target);
-                onEditImage(*target);
+                selectPictureAt(*target);
+                onEditImage(textCursor());
                 event->accept();
                 return;
             }

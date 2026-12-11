@@ -2,7 +2,13 @@ In this file, the agents must maintain the change history, record the decisions 
 
 # Pretty Writer™
 
-Version 0.7.0 in development, Project 3 of 6. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+Version 0.7.0 in development, Project 4 of 6. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+
+## Project 4 verification in progress · December 11, 2026
+
+Project 4 integrates the writing area, title typeface, picture editing and end marker on the Project 3 handoff at `1486e07`. All three agents’ changes are included in this development push. The incoming and integrated Make suites and all 40 integrated CMake tests passed locally. The independent verifier reproduced ten failures on the incoming build and passed the same checks on Project 4. The 17 new editing scenarios, Settings restart, 12 theme and scale combinations, and 16 title exports passed locally. The combined tests caught two additional defects. Canceling Edit Image collapsed the picture selection and Redo left the caret after the first typed letter. Both fixes passed. Run focus tests serially on a shared display because simultaneously active windows compete for keyboard focus.
+
+Check the Build and test and Manuscript regression tests runs for this commit. Verify the FreeBSD 15 amd64 package on clean FreeBSD 15.1, inspect both Plasma display systems and the stock sessions, then record the tested commit, evidence and package digest here. Keep Project 5 pending until those checks pass. Use normal development pushes for any fixes. A manual full build creates other packages.
 
 ## Project 3 complete · December 11, 2026
 
@@ -111,6 +117,10 @@ An ordinary push to `development` uses the FreeBSD 15 development path in [Build
 
 ### Change history
 
+**December 11, 2026 · Version 0.7.0 · Project 4 of 6 · Writing area, titles and pictures.** Center the manuscript viewport within the space left by the panels, frame and scrollbar. The maximum starts at 960 logical pixels. Zero uses the full pane. Keep the padding inside the viewport. When a table or source line is wider, scroll only the content that needs the space. Measure all six Generic title levels from the writing size and use the chosen family for layout, suggestions and exports. Remember an unavailable family while displaying the regular writing font. These choices belong to the installation, so changing them leaves native manuscript bytes intact.
+
+Use the same picture rectangle for painting, selection, clicks and keyboard movement in prose and cells. The two legal caret stops are the edges of the entire reference. Preserve existing words beside a picture. An empty segment beside a picture contributes no text line. In Generic mode, direct typing on a selected standalone picture creates a paragraph and groups the initial typing with it for Undo. Keep table paragraphs inside the same cell. Wrapped pictures reserve 25% of the regular font height on each side by default. The preview uses the same preference. Draw the accessible end marker in the viewport so no display characters enter the manuscript. Keep this geometry for Project 5.
+
 **December 11, 2026 · Version 0.7.0 · Project 3 of 6 · Pretty Text and literal editing.** Generate and recognize exactly the amended 100-code-point opening. The leading ordinary space is part of the opening in every language. Parse the published file, the live editor, imported fragments, and exports with the same pairing rule. A valid line count identifies an outer block whose literal contents would otherwise change its boundaries. Validate the exact closing line before interpreting a count. Uncounted openings pair from the inside out, and a complete outer pair owns its contents. Work from a sparse index of physical boundary lines so routine prose edits do not rescan the manuscript.
 
 Keep the source characters of selected lines when creating a block. A block’s clipboard text and its displayed lines preserve literal characters. Maintain the body-line count and a change to its contents in one Undo operation, including across live saves. Draw the rule for each visible body line, including wrapped and empty lines. Expose the complete source in Pretty Text. Enter inserts one break inside a block, throughout editable Pretty Text, and on existing blank lines in both modes. Apply the individual spacing preferences only to populated paragraphs, titles and list items in Generic Writing View. Decide whether a paragraph is blank from its visible characters, including styled whitespace in a table cell. When applying multiple search replacements, retain each affected block’s original boundaries until all its replacements have run. Updating the count afterward keeps earlier matches in the same block aligned and preserves a single Undo.
@@ -212,6 +222,8 @@ The paths below belong to the current checkout. The [Crumb Writer source map at 
 
 Each entry gives the file’s role. Paired headers and implementations share a row. When adding or moving files, compare these paths with the output of `git ls-files` from the repository root.
 
+- [Project 4 writing area and picture files](#project-4-writing-area-and-picture-files)
+- [Project 3 format, editing, and verification files](#project-3-format-editing-and-verification-files)
 - [Project 2 editing and verification files](#project-2-editing-and-verification-files)
 - [Manuscript references and illustrations](#manuscript-references-and-illustrations)
 - [Pretty Text, editor controls and tests](#pretty-text-editor-controls-and-tests)
@@ -226,6 +238,24 @@ Each entry gives the file’s role. Paired headers and implementations share a r
 - [Navigation, search and writing tools](#navigation-search-and-writing-tools)
 - [Tests and desktop fixtures](#tests-and-desktop-fixtures)
 - [Vendored MyThes engine](#vendored-mythes-engine)
+
+### Project 4 writing area and picture files
+
+The application source paths in this table are relative to `src/qt/`.
+
+| Files | Purpose |
+| --- | --- |
+| `preferences.cpp`, `preferences.h`, `writingspacing.h` | Preview width and image spacing in open documents. Apply or cancel changes. Store the title font choice separately from the checkbox. Supply the Settings caption once. |
+| `manuscripteditor.cpp`, `manuscripteditor.h`, `editorviewport.cpp` | Center the viewport, retain alignment when the scrollbar changes, measure title styles and expose the display-only End of Manuscript label. |
+| `prettytext.cpp`, `editorillustrations.cpp`, `editorinput.cpp`, `editorclipboard.cpp` | Map a picture to one visible character. Handle movement, typing, pasting and deletion without splitting a reference or creating an unintended line. |
+| `imageflow.cpp`, `tableview.cpp`, `tableview.h`, `editortable.cpp`, `editortableview.cpp` | Share picture and line positions between paragraphs and cells. Reserve space, paint the selection outline and navigate across real text lines. |
+| `referencecommands.cpp`, `referencedialogs.cpp`, `referencedialogs.h`, `windowcommands.cpp` | Select inserted pictures, use the same editing target on double-click and show the chosen spacing in the preview. |
+| `synonymwriting.cpp`, `synonymwriting.h`, `formatprose.cpp`, `officeformats.cpp`, `documentformats.cpp` | Preserve the title family in suggestions and formatted output from either view. |
+| [README.md](README.md) | Explain the settings, marker and picture editing in the reader guide and in offline Help. |
+| [test-writingarea.cpp](tests/qt/test-writingarea.cpp), [marker-measurement.h](tests/regression/marker-measurement.h), `CMakeLists.txt`, `Makefile` | Run repeatable Qt checks of wrapped text, caret positions, preferences, glyphs and the marker drawn on screen. |
+| [area_sessions.py](tests/regression/area_sessions.py), [area-observations.h](tests/regression/area-observations.h), [capture-desktop.cpp](tests/regression/capture-desktop.cpp) | Drive the installed editor, compare expected text and positions, inspect picture pixels and capture the Settings title bar on the virtual desktop. |
+| `tests/installed-editing.sh`, `tests/regression/driver.cpp`, `run.py`, `literal-witnesses.py`, `.github/workflows/check.yml`, `regression.yml` | Build and transport the driver. Repeat the editing sessions, generated sequences, baseline comparisons and appearance checks. |
+| [test-formats-regression.cpp](tests/qt/test-formats-regression.cpp), [formats.py](tests/regression/formats.py) | Check the actual title and body fonts in DOCX, ODT, HTML and PDF. Compare exports from both views with different display spacing. |
 
 ### Project 3 format, editing, and verification files
 

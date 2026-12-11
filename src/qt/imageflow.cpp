@@ -11,7 +11,7 @@ qreal Row::illustrate(Cell& cell, const QString& words, const QList<InlineRefere
                       qreal margin, const QFont& font, QPaintDevice* device, const Media& media)
 {
     const QFontMetricsF metrics(font, device);
-    const qreal gap = qMax<qreal>(3, metrics.horizontalAdvance(u' '));
+    const qreal gap = media.imageSpacing;
     QRectF floated;
     const auto addText = [&](int start, int end) {
         auto layout = std::make_unique<QTextLayout>(words.mid(start, end - start), font, device);
@@ -29,10 +29,10 @@ qreal Row::illustrate(Cell& cell, const QString& words, const QList<InlineRefere
         while (line.isValid()) {
             QList<QPair<qreal,qreal>> spans;
             if (floated.isValid() && y < floated.bottom()) {
-                const auto before = floated.left() - gap - x, after = x + width - floated.right() - gap;
+                const auto before = floated.left() - x, after = x + width - floated.right();
                 if (before >= metrics.horizontalAdvance(u'W')) spans.append({x,before});
-                if (after >= metrics.horizontalAdvance(u'W')) spans.append({floated.right()+gap,after});
-                if (spans.isEmpty()) { y = floated.bottom() + gap; continue; }
+                if (after >= metrics.horizontalAdvance(u'W')) spans.append({floated.right(),after});
+                if (spans.isEmpty()) { y = floated.bottom(); continue; }
             } else spans.append({x,width});
             qreal pitch = 0;
             for (const auto& span : spans) {
@@ -54,22 +54,30 @@ qreal Row::illustrate(Cell& cell, const QString& words, const QList<InlineRefere
         const int nextImage = imageIndex < images.size() ? cell.visible(images[imageIndex].start) : int(words.size());
         const int newline = words.indexOf(u'\n', start);
         const int end = newline >= 0 ? qMin(newline, nextImage) : nextImage;
-        if (start < end || (end == words.size() || end == newline)) addText(start, end);
+        // Only a real, empty paragraph supplies an empty text line. The
+        // boundary beside an image is already a complete caret stop.
+        if (start < end || ((end == words.size() || end == newline) && (!start || words[start-1] == u'\n')))
+            addText(start, end);
         if (end == words.size()) break;
         if (end == newline) {
+            if (floated.isValid()) y = qMax(y, floated.bottom());
+            floated = {};
             y += margin;
         } else {
             const auto& image = images[imageIndex++];
             const auto pixels = media.cache->load(InlineReferences::resolve(image.address, media.manuscript));
-            const auto size = image.image.size(pixels.size(), width);
-            if (floated.isValid()) y = qMax(y, floated.bottom() + gap);
+            auto size = image.image.size(pixels.size(), width);
+            if (size.width() > width) size *= width / size.width();
+            if (floated.isValid()) y = qMax(y, floated.bottom());
+            const qreal space = image.image.wrap ? gap : 0;
             qreal left = x;
             if (image.image.position == InlineReferences::Placement::Center) left += (width - size.width()) / 2;
             if (image.image.position == InlineReferences::Placement::Right) left += width - size.width();
-            const QRectF box(QPointF(left,y),size);
-            cell.pictures.append({image.start,box,pixels,image.address});
-            if (image.image.wrap) floated = box;
-            else { y += size.height() + gap; floated = {}; }
+            const QRectF box(QPointF(left, y + space), size);
+            cell.lines.append({{}, end, int(cell.pictures.size())});
+            cell.pictures.append({image.start, image.end, box, pixels, image.address, y});
+            if (image.image.wrap) floated = box.adjusted(-space, -space, space, space);
+            else { y = box.bottom(); floated = {}; }
         }
         start = end + 1;
     }

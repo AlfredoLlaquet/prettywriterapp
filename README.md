@@ -14,13 +14,15 @@ Write a novel in Generic mode, or keep a collection of numbered pieces in Crumb 
 - [Writing prose](#from-a-page-of-notes-to-a-whole-book) · [Writing crumbs](#writing-crumbs-in-crumb-mode) · [Word counts](#how-words-are-counted) · [Statistics and daily count](#statistics-and-daily-count)
 - [Pretty Text and formatting](#read-the-underlying-pretty-text) · [Edit the source](#editing-pretty-text-directly) · [Titles](#titles-and-emphasis) · [Spacing and tabs](#paragraph-spacing-tabs-and-lists) · [Smart lists](#smart-lists) · [Dividers](#dividers)
 - [Tables](#tables) · [Links to files and passages](#hyperlinks) · [Images](#images) · [Fixed-width blocks](#fixed-width-blocks)
-- [Windows and tabs](#working-with-several-documents) · [Writing and navigation](#writing-and-navigation) · [Keyboard shortcuts](#keyboard-shortcuts) · [Movement selections](#live-movement-selections) · [Panel layouts](#arrange-panels-and-columns) · [Unicode symbols](#insert-a-unicode-symbol)
+- [Windows and tabs](#working-with-several-documents) · [Writing area width](#fit-the-writing-area-to-your-window) · [Writing and navigation](#writing-and-navigation) · [Keyboard shortcuts](#keyboard-shortcuts) · [Movement selections](#live-movement-selections) · [Panel layouts](#arrange-panels-and-columns) · [Unicode symbols](#insert-a-unicode-symbol)
 - [Find and replace](#find-and-replace) · [Characters, recurring terms, and spelling](#characters-recurring-and-spelling) · [Dictionaries](#links-word-selection-and-dictionaries) · [Bookmarks and backups](#bookmarks-and-saves)
 - [Nerd Section](#nerd-section) · [On-disk format](#plain-text-file-format) · [Source builds](#build-and-run-from-source) · [Verify a download](#verify-a-download) · [License](#license-and-warranty)
 
 ## Install the FreeBSD development build
 
-This test build of Pretty Writer™ 0.7.0 runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and [download the FreeBSD 15 package ZIP for Project 3](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48857864379/artifacts/16562712853). Extract `prettywriter-0.7.0-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™.
+The development package of Pretty Writer™ 0.7.0 is for **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and open [the FreeBSD development builds](https://github.com/AlfredoLlaquet/prettywriterapp/actions/workflows/check.yml?query=branch%3Adevelopment). Choose a successful build that includes **FreeBSD 15.1**. Under **Artifacts**, download `freebsd15-installer`.
+
+Extract `prettywriter-0.7.0-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™.
 
 ~~~sh
 pkg install ./prettywriter-0.7.0-FreeBSD-15-amd64.pkg
@@ -116,7 +118,7 @@ When opening a text file with an extension other than the native .pretty.txt, Pr
 
 In the text import dialog, **Fixed cols.** joins consecutive wrapped lines into one paragraph. Blank paragraphs, marked headings, dividers, Pretty Text table rows, separate list items, and Crumb records keep their boundaries. Leave the box clear to preserve deliberate breaks in verse. An underline made of three or more matching strokes beneath a title can supply its style. For example, an underline of equals signs produces a Main Title, while hyphens produce Title 1. Review the converted text before saving it under a new name.
 
-**File → Export** writes a separate copy. DOCX, ODT, HTML, and PDF use the writing font and size, heading hierarchy, bold, italics, and dividers, even when **Format → Pretty Text** is active. The receiving device needs the selected font for editable formats. PDF export checks the font’s embedding permissions. For legacy text, choose a code page. If it cannot represent a character, the export stops before replacing the destination. **Fixed-width text** defaults to 80 columns. Enter another width in **Columns** when required. In fixed-width prose, one space after a period expands to two. Tables retain their own column widths and punctuation. Ordinary **Save** keeps the native UTF-8 manuscript and its companion files.
+**File → Export** writes a separate copy. DOCX, ODT, HTML, and PDF keep your writing font and size, title font and levels, bold, italics, and dividers. You get the same formatting when you export from Pretty Text. To see the same fonts in an editable copy, install those fonts on the computer where you open the copy. If a font prevents PDF export, choose another font in Settings. For legacy text, choose a code page. If it cannot represent a character, the export stops before replacing the destination. **Fixed-width text** defaults to 80 columns. Enter another width in **Columns** when required. In fixed-width prose, one space after a period expands to two. Tables retain their own column widths and punctuation. Ordinary **Save** keeps the native UTF-8 manuscript and its companion files.
 
 | Table export | What you get |
 | --- | --- |
@@ -202,6 +204,12 @@ Under **Settings → Writing**, **Pretty Text font** and **Pretty Text size** se
 
 In Generic mode, use the toolbar’s **Style** list, the **Format → Style** menu, or a keyboard shortcut. Use <kbd data-command="main-title">Ctrl+Shift+K, M</kbd> for Main Title or <kbd data-command="regular-text">Ctrl+Shift+K, 0</kbd> for Regular Text. The five numbered titles have individual bindings in the Style list. The expanded Style list shows the current shortcut for each option. The closed control shows the style of the current paragraph. Main Title has the largest type. It can occur more than once and shares the top outline level with Title 1.
 
+By default, all six title styles use your writing font. To choose another typeface for them, open **Settings → Generic mode** and check **Use a different font for titles**. The first time you check the box, **Title font** shows your writing font. Choose a family and press **Apply** to see the change in every open Generic-mode manuscript. **OK** applies your choice and closes Settings. **Cancel** discards changes since the last Apply.
+
+Changing **Font size (points)** on the Writing tab resizes all six title levels together. Titles stay bold and keep the emphasis you added to individual words. Clearing the checkbox and pressing **Apply** restores the writing font. Checking the box again recalls your last choice. If that font is missing, Pretty Writer™ uses the writing font until your chosen font is available again. Crumb titles, fixed-width blocks, and Pretty Text keep their own fonts.
+
+In Pretty Text, the six title styles look like this.
+
 ~~~text
 ━ Main Title ━
 ─ Title 1 ─
@@ -251,7 +259,7 @@ The red **Leave this line blank for title spacing** hint identifies a title-side
 
 ### Spaces, tabs, and the end of the manuscript
 
-Outside table cells, leading, repeated, and trailing spaces, real tabs, and trailing blank lines survive saving, autosaving, switching views, and reopening. A dim row of tildes marks the first line beyond all real lines, including trailing blanks. Move the caret onto or below that row without adding any text. Typing there creates enough real breaks to reach your position.
+Outside table cells, leading, repeated, and trailing spaces, real tabs, and trailing blank lines survive saving, autosaving, switching views, and reopening. In both views, a dim row of tildes with `~End~of~Manuscript~` in the center follows the last line, including any blank lines at the end. The marker stays out of selections, searches, word counts, saved manuscripts, and exports. Moving the caret onto or below the marker adds no lines. Typing there creates enough lines to reach your position.
 
 <kbd data-command="insert-tab">Tab</kbd> outside a table inserts a real tab. At the default width, a tab after `abc` advances one column. In proportional text the distance between stops is measured in space widths. **Shift+Tab** has no default manuscript command outside tables. Inside a table, <kbd data-command="table-next-cell">Tab</kbd> moves to the next cell and <kbd data-command="table-previous-cell">Shift+Tab</kbd> moves back.
 
@@ -356,7 +364,18 @@ A local path is relative to the folder of the manuscript containing it. `pepe.ht
 
 Choose **Insert → Image…** with the caret where the picture belongs. Select a local file or enter its web address. **Original size** fits an oversized picture within the available width. Alternatively enter width and height in pixels, or a percentage of the available text width. **Keep proportions** links the pixel dimensions. In a table cell a percentage uses that cell’s available width.
 
-Choose Left, Center, or Right, then **On its own line** or **Wrap text around image**. The preview shows how the text flows. With a centered wrapped picture, read the left portion and then the right portion of each line. The image stays anchored in its original paragraph, including in a crumb. The status bar identifies the selected picture by filename. Choose **Insert → Edit Image…** to change its settings. Double-clicking the picture or choosing **Edit Image…** from its right-click menu opens the same settings. In a table, the status bar identifies the picture or link while you are on it and shows the row and column when you return to ordinary text. If a source is missing, the editor displays its address so you can locate or replace it.
+Choose **Left**, **Center**, or **Right**, then **On its own line** or **Wrap text around image**. The preview shows how the text flows. With a centered picture, read the left part and then the right part of each wrapped line. When there is too little room beside the picture, the words continue below it.
+
+**Settings → Writing → Space around wrapped images (% of regular font height)** sets the gap on all four sides in Writing View. The default is 25%. For example, if your writing font is 20 pixels high, the gap is 5 pixels. Choose any whole percentage from 0 to 200. You can see the change in open manuscripts and in the image preview. Choose **Apply** to keep the change or **Cancel** to restore the previous gap. Pictures set to **On its own line** use the usual paragraph spacing. The gap affects both writing modes and leaves exports unchanged.
+
+In Writing View, inserting or clicking a picture selects it. An outline surrounds the picture, and the status bar shows its name, for example **Image · Harbor at dawn.jpg**. If the picture is missing, you can still select its placeholder. In a table, the status bar shows the row and column again when you return to the text. Double-click the picture or choose **Insert → Edit Image…** to change its settings. The same command appears on the picture’s right-click menu.
+
+- <kbd data-command="character-left">Left</kbd> and <kbd data-command="character-right">Right</kbd> move the caret just before or after the picture. <kbd data-command="line-up">Up</kbd> and <kbd data-command="line-down">Down</kbd> move to the previous or next writing line. If the next line in that direction contains only a picture, Pretty Writer™ selects the picture. Arrow keys never create lines.
+- In Generic mode, select a picture that occupies its entire paragraph and press <kbd data-command="paragraph-break">Enter</kbd> to start a paragraph below it. You can also type or paste directly. Pretty Writer™ starts the paragraph and puts your text there. In a table, the paragraph stays in the same cell.
+- If a picture shares a paragraph with words, typing while the picture is selected puts the text immediately after it. In a crumb, the picture and the words stay together. Use <kbd data-command="new-crumb">Ctrl+N</kbd> to start another crumb.
+- With a picture selected, <kbd data-command="delete-next">Delete</kbd> or <kbd data-command="delete-previous">Backspace</kbd> removes its reference from the manuscript. The picture file stays on disk. **Undo** restores the picture. If you typed directly below a selected picture, one Undo removes the new text and the paragraph created for it.
+
+Here are two image references as they appear in Pretty Text.
 
 ~~~text
 ● images/Harbor at dawn.jpg ○
@@ -398,6 +417,14 @@ Generic mode uses the same rules for spaces, em dashes, and slashes surrounded b
 By default the next launch restores the windows, tab order, selected tab, caret and scroll positions, including retained untitled drafts. To change this behavior, open **Settings → Writing** and turn **Restore open windows and tabs at startup** on or off. A missing file is reported while the remaining tabs reopen. <kbd data-command="close-tab">Ctrl+F4</kbd> closes a tab. <kbd data-command="reopen-closed-tab">Ctrl+Shift+T</kbd> reopens the most recently closed saved document where you left it. <kbd data-command="close-window">Alt+W</kbd> closes the window. If any documents still have changes waiting to be saved, the editor identifies them before closing. In the writing area, <kbd data-command="delete-word-or-space">Ctrl+W</kbd> deletes a word and <kbd data-command="new-crumb">Ctrl+N</kbd> appends a crumb or paragraph.
 
 The status line names a file while Pretty Writer™ opens, imports, or exports it. During session restoration it shows which tab is opening and the total number of tabs. When you ask it to recalculate list numbers, it identifies the scope of the calculation. Your usual status returns automatically.
+
+### Fit the writing area to your window
+
+On a wide screen, Pretty Writer™ centers the manuscript and limits its width to 960 pixels. In a narrower window, the manuscript uses all the space between the side panels. If you open a panel or resize the window, the words wrap again. Your selection and your place in the text stay put.
+
+To set your own limit, open **Settings → Writing → Maximum writing area width (pixels)**. Enter a whole number of pixels, or enter zero for **Full pane width**. You can see the result in each open manuscript. Choose **Apply** to keep the width, **OK** to keep it and close Settings, or **Cancel** to restore the previous width.
+
+The setting applies to Writing View and Pretty Text in both writing modes. You can scroll sideways in a wide table or on a long fixed-width line without moving the surrounding prose. Changing the width leaves your saved manuscript and exports unchanged.
 
 ## Writing and navigation
 
@@ -614,6 +641,10 @@ Pretty Writer™ forked [Crumb Writer 4.1.3](https://github.com/AlfredoLlaquet/c
 
 The C core recognizes crumb records, counts words, and provides storage and platform file operations. The Qt 6 Widgets editor uses C++17. A manuscript session owns its editing and saving state. Pretty Text parsers supply the editor, outline, table layout, and document converters. The package builds the embedded README, format guide, icons, and license notices into the application for offline use. The resource list is `data/prettywriter.qrc`.
 
+The editor measures the writing area in logical pixels after the frame, visible panels, and scrollbar take their space. It splits any surplus between the left and right margins and keeps the normal text padding inside the limit. The editor uses the same picture rectangle for drawing, mouse selection, and caret movement. The space reserved around a wrapped image scales with the regular writing font, even beside a title.
+
+The title font belongs to the application preferences. Pretty Text stores the title level and the emphasis marks. The document converters read those marks and apply the regular and title fonts independently of the active view. DOCX and ODT name the font families in the document styles. HTML declares them on the body and headings. PDF export checks the permissions on the font faces it needs for titles.
+
 The BSD-compatible Makefile and CMake both build the editor and its C and Qt test suites. `prettywriter --version` reports the application version. An installed `prettywriter --smoke-test` checks a visible window, bundled resources, the Unicode catalog, syntax languages, English spelling and thesaurus data, PDF export and extraction, Unicode filenames, byte-preserving backups, writing, and companion data. Run GUI tests in a graphical session with functioning native keyboard focus. The GitHub development build workflow, sources, and release recipes are available for inspection. [Build and test workflow](https://github.com/AlfredoLlaquet/prettywriterapp/blob/development/.github/workflows/check.yml) · [Source tree](https://github.com/AlfredoLlaquet/prettywriterapp/tree/development)
 
 The [manuscript regression workflow](.github/workflows/regression.yml) runs separately from the FreeBSD package build. It compares each editing action with a recorded expectation, tests exported documents with independent readers, and generates new editing sequences. Each run keeps the initial manuscript, the random seed, and the actions. A failure records the first difference between the expected and observed editor states. The [command inventory](tests/regression/command-coverage.tsv) lists each command and the project responsible for testing it.
@@ -754,7 +785,7 @@ sha256 -q prettywriter-0.7.0-FreeBSD-15-amd64.pkg
 cat SHA256SUMS
 ~~~
 
-The Project 3 package from [source cf0418f](https://github.com/AlfredoLlaquet/prettywriterapp/commit/cf0418fbdaf6364f19f5422ebf260f1e80c14f44) has SHA-256 `bd4682ac9af8a96097a54964fc58670210a714ecafc477735a456e95e3a7a0c4`. The [FreeBSD build and installation reports](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48857864379) accompany the package.
+Several development builds can share a version number. Use the GitHub Actions run where you downloaded `freebsd15-installer` to find the source commit and the installation reports for that build.
 
 The native build records the source commit in the package manifest. To inspect the locally installed package, run `pkg info prettywriter`. To check the files it installed against the package database, run `pkg check -s prettywriter`. A future release has its own checksums. The release workflow includes preparation of GitHub artifact attestations, which can be verified for a published asset using `gh attestation verify FILE --repo AlfredoLlaquet/prettywriterapp`. [Release workflow](https://github.com/AlfredoLlaquet/prettywriterapp/blob/development/.github/workflows/release.yml) · [GitHub CLI verification](https://cli.github.com/manual/gh_attestation_verify)
 

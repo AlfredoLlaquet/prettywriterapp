@@ -95,12 +95,116 @@ def fixture(fmt,path):
     return expected
 
 
+TITLE_SOURCE = """━ Topaz ━
+─ Quartz ─
+─ ─ Ruby
+─ ─ ─ Agate
+─ ─ ─ ─ ◃Beryl▹
+─ ─ ─ ─ ─ Jasper
+Granite
+● (50%,>,~) CrumbWriter.jpg ○ Ship"""
+TITLE_WORDS = ("Topaz", "Quartz", "Ruby", "Agate", "Beryl", "Jasper")
+BODY_WORDS = ("Granite", "Ship")
+
+
+def attribute(element, name):
+    return next((value for key, value in element.attrib.items() if local(key)==name), "")
+
+
+def read_title_fonts(fmt, path):
+    """Map actual exported words to families, independent of the Qt document."""
+    families = {}
+    if fmt == "pdf":
+        result = subprocess.check_output(["pdftohtml", "-xml", "-stdout", "-i", path], timeout=15)
+        root = ET.fromstring(result)
+        faces = {node.get("id"):node.get("family") for node in root.iter("fontspec")}
+        for node in root.iter("text"):
+            text = "".join(node.itertext()).strip()
+            if text: families[text] = faces[node.get("font")]
+    elif fmt == "html":
+        result = path.read_bytes()
+        root = ET.fromstring(result)
+        body = next(node for node in root.iter() if local(node.tag)=="body")
+        def family(element):
+            for prop in element.get("style", "").split(";"):
+                if prop.strip().startswith("font-family:"):
+                    return prop.split(":", 1)[1].strip().strip("'")
+        for node in body.iter():
+            tag = local(node.tag)
+            if tag not in ("p","h1","h2","h3","h4","h5","h6"): continue
+            text = "".join(node.itertext()).strip()
+            if text: families[text] = family(node) or family(body)
+    else:
+        with zipfile.ZipFile(path) as archive:
+            result = archive.read("word/document.xml" if fmt=="docx" else "content.xml")
+        root = ET.fromstring(result)
+        if fmt=="docx":
+            for run in root.iter():
+                if local(run.tag)!="r": continue
+                text = "".join(e.text or "" for e in run.iter() if local(e.tag)=="t").strip()
+                if not text: continue
+                fonts = next(e for e in run.iter() if local(e.tag)=="rFonts")
+                assert attribute(fonts,"ascii")==attribute(fonts,"hAnsi")
+                families[text] = attribute(fonts,"ascii")
+        else:
+            faces = {attribute(e,"name"):attribute(e,"font-family") for e in root.iter()
+                     if local(e.tag)=="font-face"}
+            styles = {attribute(e,"name"):attribute(t,"font-name") for e in root.iter()
+                      if local(e.tag)=="style" for t in e if local(t.tag)=="text-properties"}
+            for run in root.iter():
+                if local(run.tag) not in ("p","span","h"): continue
+                text = "".join(run.itertext()).strip()
+                if not text: continue
+                family=faces[styles[attribute(run,"style-name")]]
+                assert text not in families or families[text]==family
+                families[text]=family
+    for word in TITLE_WORDS+BODY_WORDS:
+        face = families.get(word, "").replace(" ", "")
+        assert ("DejaVuSerif" if word in TITLE_WORDS else "DejaVuSans") in face, (word, families)
+    assert not any("Manuscript" in word or "~End~" in word for word in families)
+    return result
+
+
+def title_exports(binary, out, home, env, failed):
+    import area_sessions
+    for fmt in ("docx","odt","html","pdf"):
+        reference = None
+        for view in ("writing","pretty-text"):
+            for spacing in (0,25):
+                case=f"titles-{fmt}-{view}-{spacing}"
+                try:
+                    directory=out/case
+                    directory.mkdir(exist_ok=True)
+                    manuscript=home/"Harbor.pretty.txt"
+                    manuscript.write_text(TITLE_SOURCE)
+                    (home/"CrumbWriter.jpg").write_bytes(area_sessions.JPEG)
+                    destination=home/case
+                    destination.mkdir()
+                    export=destination/f"Harbor.{fmt}"
+                    observed=directory/"observed.pretty.txt"
+                    with (directory/"process.log").open("w") as log:
+                        subprocess.run([binary,"export",manuscript,FORMATS[fmt],export,observed,view,str(spacing)],
+                                       check=True,timeout=25,env=env,stdout=log,stderr=subprocess.STDOUT)
+                    assert observed.read_bytes()==manuscript.read_bytes()==TITLE_SOURCE.encode()
+                    sample=directory/export.name
+                    sample.write_bytes(export.read_bytes())
+                    result=read_title_fonts(fmt,sample)
+                    if reference is None: reference=result
+                    else: assert reference==result, "The active view or spacing changed the exported document."
+                    print(case,"passed",flush=True)
+                except (AssertionError, OSError, ValueError, KeyError, StopIteration, ET.ParseError,
+                        subprocess.SubprocessError) as error:
+                    failed.append(case)
+                    print(case, repr(error), file=sys.stderr)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument("binary",type=Path);parser.add_argument("evidence",type=Path)
     args=parser.parse_args(); binary=args.binary.resolve(); out=args.evidence.resolve();out.mkdir(parents=True,exist_ok=True)
     failed=[]
     with tempfile.TemporaryDirectory() as temp:
         home=Path(temp); env=dict(os.environ,XDG_CONFIG_HOME=str(home/"cfg"),XDG_DATA_HOME=str(home/"data"))
+        title_exports(binary,out,home,env,failed)
         for fmt,fil in FORMATS.items():
             for operation in ("import", "export"):
                 if operation=="export" and fmt=="rtf": continue

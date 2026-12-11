@@ -21,17 +21,32 @@ int main(int argc, char **argv)
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc, argv);
     const auto args = app.arguments();
-    if (args.size() != 6) return 2;
+    if (args.size() != 6 && args.size() != 8) return 2;
+    const bool titles = args.size() == 8;
     const bool exporting = args[1] == "export";
     const QString baseline = args[2], filter = args[3], selected = args[4], observation = args[5];
     QTemporaryDir directory;
     Preferences preferences(directory.filePath("writer.ini"));
     preferences.settings().setValue("editor/live-save", false);
+    if (titles) {
+        auto &settings = preferences.settings();
+        settings.setValue("editor/font-family", "DejaVu Sans");
+        settings.setValue("editor/use-title-font", true);
+        settings.setValue("editor/title-font-family", "DejaVu Serif");
+        settings.setValue("editor/image-spacing-percent", args[7].toInt());
+    }
     MainWindow window(preferences);
     if (!window.openDocumentInTab(baseline)) return 3;
     window.show();
     window.activateWindow();
     app.processEvents();
+    if (titles && args[6]=="pretty-text") {
+        auto *view = window.findChild<QAction *>("prettyTextView");
+        if (!view || !view->isEnabled()) return 9;
+        view->trigger();
+        app.processEvents();
+        if (!window.editor()->showManuscriptMarkup()) return 10;
+    }
     QAction *command = nullptr;
     for (auto *menu : window.findChildren<QMenu *>())
         if (menu->title().remove('&') == "File")

@@ -84,8 +84,12 @@ int Line::visibleOffset(int offset) const
 
 int Line::caretAfter(int visible) const
 {
-    return visible > 0 && !source.isEmpty() ? source[qMin(visible, int(source.size())) - 1] + 1
-                                           : source.value(0, prefixSize(headingStyle));
+    if (visible <= 0 || source.isEmpty()) return source.value(0, prefixSize(headingStyle));
+    const int previous = qMin(visible, int(source.size())) - 1;
+    if (words[previous] == u'●')
+        for (const auto& ref : references)
+            if (ref.image && ref.first == previous) return ref.end;
+    return source[previous] + 1;
 }
 
 int Line::styleAtCaret(int offset) const

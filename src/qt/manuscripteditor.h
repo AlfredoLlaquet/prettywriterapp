@@ -96,6 +96,8 @@ public:
     {
         return writingFont_;
     }
+    QFont titleFont() const;
+    qreal wrappedImageSpace() const;
     void setWritingSpacing(const WritingSpacing& spacing);
     const WritingSpacing& writingSpacing() const { return spacing_; }
     void setTitleSpacing(const TitleSpacing& titles)
@@ -128,6 +130,7 @@ public:
     bool copiesDeletedText() const { return copyDeleted_; }
     void copyRemovedText(const QString &text);
     std::function<void()> onTypedText;
+    std::function<void()> onWritingLayoutChanged;
     std::function<void(const QString&)> onPasteRefused;
     void finishTyping();
     bool editInProgress() const { return editing_ || replaying_; }
@@ -140,6 +143,7 @@ public:
     std::function<void()> onViAccepted;
 
     void jumpTo(int position, bool center = true);
+    bool selectPictureAt(const QTextCursor& cursor, bool after = false);
     void selectRange(int anchor, int position, bool center = true);
     void selectMatch(int start, int end);
     void setSearchHighlights(const QList<QTextEdit::ExtraSelection> &ranges);
@@ -204,6 +208,7 @@ private:
     std::unique_ptr<ManuscriptImages::Cache> imageCache_;
     ScreenPart illustrationPart(const QTextBlock& block) const;
     ScreenPart screenPart(const QTextBlock& block) const;
+    qreal screenRowLeft(const ScreenPart& part) const;
     qreal screenRowTop(const QTextBlock& block, const ScreenPart& part) const;
     std::optional<QTextCursor> tableCursorAt(QPoint point, bool onCharacter = false, bool* trailing = nullptr) const;
     void paintTables(QPainter& painter, const QRect& clip, QRegion& prose);
@@ -224,15 +229,16 @@ private:
     QTimer tableBlink_;
     enum class Alignment { Visible, Center, Top };
     enum class Input { Typed, Paste, RichPaste, Erase, WholeWord, Replacement };
-    enum class EditRun { None, Typing, Backspace, Delete };
+    enum class EditRun { None, Typing, PictureCellTyping, Backspace, Delete };
     struct TableState { int firstBlock; PrettyTable::Table table; };
     class EditViewUndoItem final : public QAbstractUndoItem {
     public:
         explicit EditViewUndoItem(ManuscriptEditor &editor);
         void undo() override { editor_.replayedView_ = this; }
-        void redo() override { editor_.replayedView_ = this; }
+        void redo() override { if (!useTypingCaret) editor_.replayedView_ = this; }
         void restore(bool forward) const;
         void saveSelection(const QTextCursor &cursor);
+        bool useTypingCaret = false;
         int appendedLine = -1;
         std::optional<TableState> oldTable, newTable;
     private:
@@ -267,6 +273,8 @@ private:
     void removeByKey(bool backward, bool byWord);
     void beginInputBlock(QTextCursor &cursor, EditRun run);
     void eraseSelection(QTextCursor cursor, EditRun run = EditRun::None, bool wholeWord = false);
+    bool writeBesidePicture(const QString& input, Input kind);
+    bool moveThroughIllustration(int key, Qt::KeyboardModifiers modifiers);
     void insertSelection(const QString &text, Input kind, QString *pasteReason = nullptr);
     bool allowsProseEdit(const QTextCursor& cursor, QStringView inserted) const;
     bool editTableSelection(const QTextCursor& cursor, const QString& text, Input kind, QString* pasteReason = nullptr,
@@ -309,6 +317,9 @@ private:
     void align(Alignment mode);
     void finishOpeningViewport();
     void clearAlignment();
+    void fitWritingArea();
+    bool fittingArea_ = false;
+    QLabel* endMarker_ = nullptr;
     void setTopInset(int value);
     int firstVirtualRowTop() const;
     QRect virtualCaretRect() const;

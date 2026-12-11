@@ -42,7 +42,7 @@ MYTHES_OBJECT = third_party/mythes/mythes.o
 APP_OBJECTS = $(MYTHES_OBJECT) $(QT_OBJECTS) $(CORE_OBJECTS) $(RESOURCE)
 QT_TESTS = tests/qt/test-model tests/qt/test-documentstore tests/qt/test-bookmarks \
            tests/qt/test-editor tests/qt/test-search tests/qt/test-navigation tests/qt/test-synonyms tests/qt/test-spelling \
-           tests/qt/test-window tests/qt/test-editingcommands tests/qt/test-literalediting tests/qt/test-vi tests/qt/test-resize tests/qt/test-symbols \
+           tests/qt/test-window tests/qt/test-editingcommands tests/qt/test-literalediting tests/qt/test-writingarea tests/qt/test-vi tests/qt/test-resize tests/qt/test-symbols \
            tests/qt/test-synonymwriting tests/qt/test-appearance tests/qt/test-layout tests/qt/test-wordtools tests/qt/test-manuscriptoptions tests/qt/test-release31 tests/qt/test-prettytext \
            tests/qt/test-prettyediting tests/qt/test-smartlists tests/qt/test-manuscriptwhitespace tests/qt/test-titlespacing tests/qt/test-titleworkflow tests/qt/test-interchange tests/qt/test-references tests/qt/test-writingcommands tests/qt/test-monoblocks \
            tests/qt/test-shortcuts tests/qt/test-prettytable tests/qt/test-tableediting tests/qt/test-tablecommands tests/qt/test-tableexports tests/qt/test-officetables
@@ -120,6 +120,9 @@ tests/qt/test-synonyms: tests/qt/test-synonyms.cpp $(SYNONYM_OBJECTS) src/qt/mon
 
 tests/qt/test-spelling: tests/qt/test-spelling.cpp $(SPELL_OBJECTS) $(EDITOR_OBJECTS) $(CORE_OBJECTS)
 	$(TEST_LINK) $(SPELL_OBJECTS) $(EDITOR_OBJECTS) $(CORE_OBJECTS) $(LIBS)
+
+tests/qt/test-writingarea: tests/qt/test-writingarea.cpp tests/regression/marker-measurement.h $(APP_OBJECTS)
+	$(TEST_LINK) $(APP_OBJECTS) $(LIBS)
 
 tests/qt/test-literalediting: tests/qt/test-literalediting.cpp $(APP_OBJECTS)
 	$(TEST_LINK) $(APP_OBJECTS) $(LIBS)
