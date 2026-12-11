@@ -1,5 +1,5 @@
 #include "monoblock.h"
-#include "manuscripttext.h"
+#include <QTextCursor>
 #include <QTextDocument>
 #include <QVariant>
 #include <algorithm>
@@ -223,13 +223,19 @@ void preserveBoundaries(const Range& range)
     if (lines < 0) return;
     if (range.counted) {
         const auto count = range.first();
-        const auto value = countValue(count.text());
-        if (value && *value != lines) ManuscriptText::updateBlock(count, count.text(), lineCount(lines));
+        const auto text = count.text();
+        const auto value = countValue(text);
+        if (value && *value != lines) {
+            QTextCursor edit(count);
+            edit.setPosition(count.position() + int(text.size()), QTextCursor::KeepAnchor);
+            edit.insertText(lineCount(lines));
+        }
         return;
     }
+    // Use the same physical lines the document index examines for boundaries.
     QStringList body;
     for (auto block = range.open.next(); block != range.close; block = block.next())
-        body.append(ManuscriptText::blockText(block));
+        body.append(block.text());
     if (!needsCount(body)) return;
     QTextCursor count(range.open);
     count.insertText(lineCount(lines));
