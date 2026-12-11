@@ -40,8 +40,18 @@ def save_and_reopen(driver, text, position):
             step("menu", "Window|Reopen closed tab", at(driver, text, position), wait=True)]
 
 
+def picture_offset(driver):
+    # A stored source offset may land inside a reference when the manuscript
+    # reopens. Writing View places the caret after the entire object.
+    source = "Before\n● CrumbWriter.png ○\nAfter"
+    wanted = dict(at(driver,source,source.index("○")+1),status="Image · CrumbWriter.png")
+    return "picture-offset",source,[driver.step("position",8,wanted,capture="after-reference")]
+
+
 def witnesses(driver):
     step = driver.step
+    name, prior, steps = picture_offset(driver)
+    yield name, prior, steps, CONFIG, "position"
     source = "A\n" + IMAGE + "\nB"
     yield "select-picture", source, [
         step("picture", "click", selected(driver, source), capture="selected-picture")], CONFIG, "position"
@@ -73,7 +83,9 @@ def witnesses(driver):
 
 
 def pictures(driver):
-    step, state = driver.step, driver.state
+    step = driver.step
+    name, text, steps = picture_offset(driver)
+    yield name, text, steps, text
     initial = "A\n\nB"
     source = "A\n" + IMAGE + "\nB"
     below = source.index("\nB") + 1

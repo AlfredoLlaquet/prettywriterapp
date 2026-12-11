@@ -461,7 +461,7 @@ def editing_examples():
     picture = "Before\n● CrumbWriter.png ○\nAfter"
     block = " ━"*50+"\nFixed text.\n"+" ═"*50
     for name, text, position, status in (
-            ("image-status",picture,8,"Image · CrumbWriter.png"),
+            ("image-status",picture,picture.index("●"),"Image · CrumbWriter.png"),
             ("block-status",block,104,"Fixed-width block · Text")):
         wanted = dict(location(text,position),status=status)
         yield name, text, [step("position",position,wanted)], {"status"}
