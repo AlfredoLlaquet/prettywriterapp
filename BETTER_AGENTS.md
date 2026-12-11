@@ -10,7 +10,7 @@ Project 4 integrates the writing area, title typeface, picture editing and end m
 
 The initial [FreeBSD run](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48896742546) and [regression run](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48896742552) use `9d62b45`. In the full editing session the earlier image status check requested a caret inside a picture reference. Writing View correctly moved the caret past the closing circle. The corrected check verifies the status at the opening circle. A separate test checks that the internal position moves past the reference. No application code changed for this correction.
 
-Verify the FreeBSD 15 amd64 package from this push on clean FreeBSD 15.1, inspect both Plasma display systems and the stock sessions, then record the tested commit, evidence and package digest here. Check both workflows for remaining failures before Project 5. Only normal development pushes select the FreeBSD 15 package alone.
+Both runs use source [77ba9c2](https://github.com/AlfredoLlaquet/prettywriterapp/commit/77ba9c2675c84acd06b2cf817982fb69a7ca7555). Follow [FreeBSD run 48898014117](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48898014117) and [regression run 48898014070](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48898014070). Verify the FreeBSD 15 amd64 package from this push on clean FreeBSD 15.1, inspect both Plasma display systems and the stock sessions, then record the tested commit, evidence and package digest here. Check both workflows for remaining failures before Project 5. Only normal development pushes select the FreeBSD 15 package alone.
 
 ## Project 3 complete · December 11, 2026
 
