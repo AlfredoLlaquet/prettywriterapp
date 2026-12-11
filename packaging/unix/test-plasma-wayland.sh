@@ -51,7 +51,7 @@ plasma)
     pkg query '%n %v' plasma6-kwin plasma6-plasma-desktop plasma6-plasma-workspace
     export XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 WAYLAND_DISPLAY=prettywriter-ci
     export PRETTYWRITER_TEST_INPUT_DISPLAY=":$number"
-    LC_MESSAGES=C KWIN_COMPOSE=Q kwin_wayland --x11-display "$PRETTYWRITER_TEST_INPUT_DISPLAY" --width 2560 --height 1600 --no-lockscreen --socket "$WAYLAND_DISPLAY" >compositor.log 2>&1 &
+    KWIN_COMPOSE=Q kwin_wayland --x11-display "$PRETTYWRITER_TEST_INPUT_DISPLAY" --width 2560 --height 1600 --no-lockscreen --socket "$WAYLAND_DISPLAY" >compositor.log 2>&1 &
     ;;
 cage)
     pkg query '%n %v' cage
@@ -74,9 +74,18 @@ done
 test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
 if [ "$PRETTYWRITER_WAYLAND_DESKTOP" = plasma ]; then
     phase='focusing the compositor window for native keyboard input'
-    compositor_window=$(DISPLAY="$PRETTYWRITER_TEST_INPUT_DISPLAY" timeout 45 xdotool search \
-        --onlyvisible --limit 1 --sync --name 'KDE Wayland Compositor')
-    DISPLAY="$PRETTYWRITER_TEST_INPUT_DISPLAY" timeout 15 xdotool windowfocus --sync "$compositor_window"
+    # KWin publishes the process ID on its output window. xdotool's title
+    # search reads a different X11 property from the one KWin uses.
+    host_display() { DISPLAY="$PRETTYWRITER_TEST_INPUT_DISPLAY" "$@"; }
+    if ! compositor_window=$(host_display timeout 30 xdotool search --onlyvisible --limit 1 --sync --pid "$compositor"); then
+        host_display xwininfo -root -tree >&2
+        exit 1
+    fi
+    host_display xprop -id "$compositor_window" _NET_WM_PID _NET_WM_NAME WM_NAME
+    host_display timeout 15 xdotool windowfocus --sync "$compositor_window"
+    focused_window=$(host_display xdotool getwindowfocus -f)
+    echo "KWin output window $compositor_window, focused window $focused_window."
+    test "$focused_window" = "$compositor_window"
     # Plasma loads its desktop only after the activity manager starts. D-Bus
     # services must inherit the display chosen after the session bus started.
     phase='starting the Plasma activity manager'
@@ -100,8 +109,10 @@ phase='launching the installed editor'
 /usr/local/bin/prettywriter --smoke-test
 if [ -n "${PRETTYWRITER_REGRESSION_EVIDENCE:-}" ]; then
     phase='editing, saving, closing and reopening with the installed editor'
-    /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/wayland"
-    /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/wayland" --case appearance
+    editing_status=0
+    /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/wayland" || editing_status=$?
+    /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/wayland" --case appearance || editing_status=$?
+    test "$editing_status" -eq 0
 fi
 set -- ./*.pretty.txt
 test "$#" = 1
