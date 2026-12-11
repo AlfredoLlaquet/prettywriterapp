@@ -142,6 +142,28 @@ QString inspectPublication(QWidget *window,QPlainTextEdit *view,const QJsonObjec
     return {};
 }
 
+QString applyAllReplacements(QWidget *window, const QJsonObject &step)
+{
+    QWidget *panel = nullptr;
+    for (auto *item : window->findChildren<QWidget *>("cw-search-panel"))
+        if (item->isVisible()) { panel = item; break; }
+    if (!panel) return "Find and Replace did not open.";
+    auto *query = panel->findChild<QLineEdit *>("cw-find");
+    auto *replacement = panel->findChild<QLineEdit *>("cw-replacement");
+    auto *button = panel->findChild<QPushButton *>("cw-replace-all");
+    if (!query || !replacement || !button || !query->isVisible() || !replacement->isVisible())
+        return "Find and Replace did not open.";
+    query->setText(step["value"].toString());
+    replacement->setText(step["replacement"].toString());
+    if (!waitFor([&] { return button->isEnabled(); })) return "The preview button is disabled.";
+    button->click();
+    if (!waitFor([&] { return button->isEnabled() && button->text().contains("Apply"); }))
+        return "The replacement preview did not open.";
+    button->click();
+    key(query, Qt::Key_Escape);
+    return {};
+}
+
 QString cleanupReport(const QJsonObject &step,QWidget *window,QPlainTextEdit *view)
 {
     const auto title=step["value"].toString();

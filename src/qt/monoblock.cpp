@@ -1,4 +1,5 @@
 #include "monoblock.h"
+#include "manuscripttext.h"
 #include <QTextDocument>
 #include <QVariant>
 #include <algorithm>
@@ -212,6 +213,27 @@ bool needsCount(const QStringList& body)
     marks.append({last, Kind::Close, {}});
     const auto ranges = matchBoundaries(marks);
     return ranges.size() != 1 || ranges.front().first != 0 || ranges.front().last != last;
+}
+
+void preserveBoundaries(const Range& range)
+{
+    if (!range.open.isValid() || !range.close.isValid() || !openingLanguage(range.open.text())
+        || range.close.text() != closing()) return;
+    const int lines = range.close.blockNumber() - range.open.blockNumber() - 1;
+    if (lines < 0) return;
+    if (range.counted) {
+        const auto count = range.first();
+        const auto value = countValue(count.text());
+        if (value && *value != lines) ManuscriptText::updateBlock(count, count.text(), lineCount(lines));
+        return;
+    }
+    QStringList body;
+    for (auto block = range.open.next(); block != range.close; block = block.next())
+        body.append(ManuscriptText::blockText(block));
+    if (!needsCount(body)) return;
+    QTextCursor count(range.open);
+    count.insertText(lineCount(lines));
+    count.insertBlock();
 }
 
 QStringList enclose(const QString& openingLine, const QStringList& body, bool keepCount)

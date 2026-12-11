@@ -472,7 +472,7 @@ bool ManuscriptEditor::editTableSelection(const QTextCursor& cursor, const QStri
         const bool empty = local.block().text().isEmpty() && !local.hasSelection();
         const bool list = explicitList || GenericList::prefixLength(local.block()) > 0
             || (tableProposalAt_.valid() && sameCell(a, tableProposalAt_));
-        const bool blank = ManuscriptSpacing::blankBlock(local.block());
+        const bool blank = enter && ManuscriptSpacing::blankWritingLine(local.block(), false);
         const bool addSpace = !blank && (list ? spacing_.autoListBlank : spacing_.autoBlank);
         const auto breaks = QString(addSpace ? 2 : 1, u'\n');
         QString prefix;

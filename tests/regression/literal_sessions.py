@@ -44,6 +44,35 @@ def witnesses(driver):
                  capture="wrapped-rule")],CONFIG,"The long literal line did not wrap."
 
 
+def followup_witnesses(driver):
+    """These four checks first failed on the integrated Project 3 checkpoint."""
+    step, state = driver.step, driver.state
+    source = "A\n◂   ▸\nB"
+    after = "A\n \n  \nB"
+    yield "visibly-blank-paragraph", source, [
+        step("position", 4, state(source, 4, dirty=False)),
+        step("key", "Return", state(after, 4), capture="split-paragraph")], CONFIG, "text"
+
+    top, bottom = "┌────────┬───────┐", "└────────┴───────┘"
+    source = "\n".join(("A", top, "│ ◂   ▸  │ Other │", bottom, "B"))
+    after = "\n".join(("A", top, "│        │ Other │", "│        │       │", bottom, "B"))
+    initial = source.index("◂") + 2
+    yield "visibly-blank-cell", source, [
+        step("position", initial, state(source, initial, dirty=False)),
+        step("key", "Return", dict(text=after, focus=True, dirty=True, line=3), capture="split-cell")], CONFIG, "text"
+
+    for name, counted in (("replace-counted-lines", True), ("replace-literal-openings", False)):
+        start = "@block-lines=3\n" + JS + "\n" + PLAIN if counted else JS
+        source = "Before\n" + start + "\nFERRY\nFERRY\n" + CLOSE + "\nAfter"
+        replacement = "first\nsecond" if counted else CPP
+        expected_body = (PLAIN+"\n" if counted else "") + replacement+"\n"+replacement
+        expected = "Before\n@block-lines=" + ("5" if counted else "2") + "\n" + JS + "\n" + expected_body+"\n"+CLOSE+"\nAfter"
+        yield name, source, [
+            step("key", "Ctrl+H", dict(text=source, dirty=False, focus=False), wait=True),
+            step("apply-all", "FERRY", dict(text=expected, dirty=True, focus=True),
+                 replacement=replacement, wait=True, capture="applied-replacements")], CONFIG, "text"
+
+
 def cleanup_scenarios(driver):
     step=driver.step
     link="Read ◖the map◗ (folder/a  b.txt#p\"wet  deck\")."
@@ -164,7 +193,7 @@ def generated(driver,seed,count):
 
 def run(driver,binary,out,seed,operations):
     tests=list(enter_cases(driver))+list(cleanup_scenarios(driver))+[literal_session(driver),generated(driver,seed,operations)]
-    for name,source,steps,conf,_ in witnesses(driver):
+    for name,source,steps,conf,_ in (*witnesses(driver), *followup_witnesses(driver)):
         tests.append((name,source,steps,source,conf))
     files=Path(__file__).resolve().parent
     reference=(files/"Pretty-Text-Format.txt").read_bytes().decode()

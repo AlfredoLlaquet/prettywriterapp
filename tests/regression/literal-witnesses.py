@@ -17,7 +17,8 @@ incoming=sys.argv[5]
 fixed=os.environ.get("PRETTYWRITER_SOURCE_COMMIT") or os.environ["GITHUB_SHA"]
 demonstrated=[]
 failures=[]
-for case,source,steps,settings,symptom in literal_sessions.witnesses(driver):
+cases = literal_sessions.followup_witnesses if "--checkpoint" in sys.argv[6:] else literal_sessions.witnesses
+for case,source,steps,settings,symptom in cases(driver):
     before=output/case/"before";before.mkdir(parents=True,exist_ok=True)
     after=output/case/"after"
     try:

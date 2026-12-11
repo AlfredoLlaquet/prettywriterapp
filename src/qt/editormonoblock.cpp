@@ -289,16 +289,9 @@ bool ManuscriptEditor::editMonospacedSelection(QTextCursor cursor, const QString
              line = line.next()) {
             checkPairing = Monoblock::mayAffectPairing(line.text());
         }
-        if (range->counted) {
-            const int bodyLines = range->close.blockNumber() - range->open.blockNumber() - 1;
-            const auto count = range->first();
-            if (originalBodyLines != bodyLines)
-                ManuscriptText::updateBlock(count, count.text(), Monoblock::lineCount(bodyLines));
-        } else if (checkPairing && Monoblock::needsCount(contents(*range).split(u'\n'))) {
-            QTextCursor count(range->open);
-            count.insertText(Monoblock::lineCount(range->close.blockNumber() - range->open.blockNumber() - 1));
-            count.insertBlock();
-        }
+        const bool countChanged = range->counted &&
+            range->close.blockNumber() - range->open.blockNumber() - 1 != originalBodyLines;
+        if (checkPairing || countChanged) Monoblock::preserveBoundaries(*range);
         cursor.endEditBlock();
         editRun_ = run;
         typingMask_ = -1;

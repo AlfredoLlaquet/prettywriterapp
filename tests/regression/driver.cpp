@@ -211,6 +211,7 @@ QString perform(const QJsonObject &s, QWidget *w) {
     auto *e = editor(w);
     if (!e) return "The active tab has no editor.";
     if (op == "inspect") return {};
+    if (op == "apply-all") return applyAllReplacements(w,s);
     if (op == "cleanup-report") return cleanupReport(s,w,e);
     if (op == "inspect-numbering-pixels") return inspectNumberingPixels(e,s);
     if (op == "inspect-block-rule") return inspectBlockRule(s,e);

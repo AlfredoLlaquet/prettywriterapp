@@ -3,6 +3,7 @@
 #include "monoblock.h"
 #include "documentformats.h"
 #include "prettytable.h"
+#include "prettytext.h"
 #include "writingspacing.h"
 
 #include <QApplication>
@@ -255,6 +256,69 @@ void cleanupCells()
     same(editor.cleanManuscript(true),"No tabs to expand.");
     editor.undo();same(editor.manuscriptText(),tabbed);
 }
+void formattedBlanks()
+{
+    ManuscriptEditor editor;
+    editor.resize(500, 450);
+    editor.show();
+    editor.setFocus();
+    auto spacing = editor.writingSpacing();
+    spacing.autoBlank = true;
+    spacing.autoListBlank = true;
+    editor.setWritingSpacing(spacing);
+    const QString markedSpaces = QStringLiteral("◂   ▸");
+
+    trial = "Enter after one of three bold spaces splits the visible paragraph once";
+    const QString manuscript = "A\n" + markedSpaces + "\nB";
+    editor.loadText(manuscript);
+    go(editor, 1, 2);
+    key(editor, Qt::Key_Return, "\r");
+    auto checkProse = [&] {
+        CHECK(editor.document()->blockCount() == 4);
+        QTextCursor all(editor.document());
+        all.select(QTextCursor::Document);
+        same(editor.selectionText(all), "A\n \n  \nB");
+    };
+    checkProse();
+    const auto divided = editor.manuscriptText();
+    CHECK(editor.textCursor().blockNumber() == 2);
+    editor.undo();
+    same(editor.manuscriptText(), manuscript);
+    editor.redo();
+    checkProse();
+    editor.loadText(divided);
+    checkProse();
+
+    trial = "Enter after one of three bold spaces splits only the selected table cell";
+    auto table = PrettyTable::Table::create(1, 2, 36, PrettyTable::Border::Fine).value();
+    table.rows[0][0] = markedSpaces;
+    table.rows[0][1] = "Other";
+    const auto initial = table.render();
+    const auto source = initial.lines.join('\n');
+    editor.loadText(source);
+    const auto start = initial.source({0, 0, 2});
+    go(editor, start.line, start.offset);
+    key(editor, Qt::Key_Return, "\r");
+    auto checkCell = [&] {
+        auto present = editor.tableAt(editor.document()->begin());
+        CHECK(present && present->parsed.table.rows.size() == 1 && present->parsed.table.widths.size() == 2);
+        const auto cells = present->parsed.table.rows.front();
+        same(cells[1], "Other");
+        const auto parts = cells[0].split('\n');
+        CHECK(parts.size() == 2);
+        same(PrettyText::analyze(parts[0], false).words, " ");
+        same(PrettyText::analyze(parts[1], false).words, "  ");
+    };
+    checkCell();
+    const auto result = editor.manuscriptText();
+    editor.undo();
+    same(editor.manuscriptText(), source);
+    editor.redo();
+    checkCell();
+    editor.loadText(result);
+    checkCell();
+}
+
 void enter()
 {
     ManuscriptEditor editor;
@@ -324,7 +388,7 @@ void enter()
 int main(int argc,char **argv)
 {
     QApplication app(argc,argv);
-    const QList<QPair<QString,void(*)()>> cases{{"openings",opens},{"ranges",ranges},{"literal",pasteBodies},{"counts",countedEdits},{"cleanup",cleanupCells},{"enter",enter}};
+    const QList<QPair<QString,void(*)()>> cases{{"openings",opens},{"ranges",ranges},{"literal",pasteBodies},{"counts",countedEdits},{"cleanup",cleanupCells},{"enter",enter},{"formatted-blanks",formattedBlanks}};
     for(const auto &[name,run]:cases) if(argc==1 || QString::fromUtf8(argv[1])==name) {run();QTextStream(stdout)<<"Passed "<<name<<'\n';}
     return 0;
 }

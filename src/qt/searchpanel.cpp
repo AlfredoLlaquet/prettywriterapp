@@ -3,6 +3,7 @@
 #include "crumbmodel.h"
 #include "manuscripteditor.h"
 #include "manuscripttext.h"
+#include "monoblock.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -13,6 +14,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QMap>
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QPromise>
@@ -25,6 +27,7 @@
 #include <QStringListModel>
 #include <QTextBlock>
 #include <QThreadPool>
+#include <QSet>
 #include <QTimer>
 #include <QToolButton>
 #include <algorithm>
@@ -1020,22 +1023,42 @@ void SearchPanel::applyPreview()
     }
     {
         QScopedValueRollback<bool> guard(replacing, true);
-        QTextCursor transaction(editor->document());
+        auto* document = editor->document();
+        QMap<int, Monoblock::Range> changedBlocks;
+        QSet<int> literalEdits;
+        if (!editor->showManuscriptMarkup() && Monoblock::boundaryCount(document)) {
+            // Record the original boundaries before any replacement moves them.
+            // Inserting a count immediately would shift earlier hits in the same block.
+            for (const auto& edit : plan.edits) {
+                const auto span = edit.original;
+                const int start = viewOffsets.sourcePosition(span.start, span.start != span.end);
+                const auto first = document->findBlock(start);
+                const auto block = Monoblock::at(first);
+                if (block && !block->boundary(first) &&
+                    viewOffsets.sourcePosition(span.end) < block->close.position()) {
+                    literalEdits.insert(span.start);
+                    changedBlocks.insert(block->open.blockNumber(), *block);
+                }
+            }
+        }
+        QTextCursor transaction(document);
         transaction.beginEditBlock();
         for (auto it = plan.edits.crbegin(); it != plan.edits.crend(); ++it) {
             const int first = it->original.start, last = it->original.end;
             if (viewOffsets.crossesTableBoundary(first, last)) { ++skipped; continue; }
             const int start = viewOffsets.liveSourcePosition(editor, first, first != last);
             const int end = viewOffsets.liveSourcePosition(editor, last, false);
-            if (!editor->showManuscriptMarkup() && editor->isTableBlock(editor->document()->findBlock(start))) {
+            if (!literalEdits.contains(first) && !editor->showManuscriptMarkup() && editor->isTableBlock(document->findBlock(start))) {
                 editor->replaceRangeLiteral(start, end, it->replacement, false);
             } else {
                 QTextCursor edit(editor->document());
                 edit.setPosition(start);
                 edit.setPosition(end, QTextCursor::KeepAnchor);
-                ManuscriptText::replaceVisibleRange(edit, it->replacement);
+                if (literalEdits.contains(first)) ManuscriptText::insert(edit, it->replacement);
+                else ManuscriptText::replaceVisibleRange(edit, it->replacement);
             }
         }
+        for (const auto& block : changedBlocks) Monoblock::preserveBoundaries(block);
         transaction.endEditBlock();
     }
     editor->copyRemovedText(removed);

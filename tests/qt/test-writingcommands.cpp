@@ -97,6 +97,40 @@ void replaceAll(MainWindow &window, const QString &needle, const QString &replac
     key(window.findChild<QLineEdit *>("cw-find"), Qt::Key_Escape);
 }
 
+void replaceLiteralExamples(const QTemporaryDir &directory, Preferences &prefs)
+{
+    const QString cpp = QStringLiteral(" ━[C++] ") + QStringLiteral(" ━").repeated(46);
+    const QString script = QStringLiteral(" ━[JavaScript]") + QStringLiteral(" ━").repeated(43);
+    const QString plain = QStringLiteral(" ━").repeated(50);
+    const QString close = QStringLiteral(" ═").repeated(50);
+    for (bool counted : {false, true}) {
+        const QString opening = counted ? "@block-lines=3\n" + script + "\n" + plain : script;
+        const QString source = "Before\n" + opening + "\nFERRY\nFERRY\n" + close + "\nAfter";
+        const QString replacement = counted ? QStringLiteral("first\nsecond") : cpp;
+        const QString body = (counted ? plain + "\n" : QString()) + replacement + "\n" + replacement;
+        const QString count = counted ? "@block-lines=5" : "@block-lines=2";
+        const QString expected = "Before\n" + count + "\n" + script + "\n" + body + "\n" + close + "\nAfter";
+        const QString path = directory.filePath(counted ? "Counted.pretty.txt" : "Uncounted.pretty.txt");
+        write(path, source.toUtf8());
+        MainWindow window(prefs);
+        require(window.loadDocument(path), "open the Find and Replace block example");
+        window.show();
+        window.activateWindow();
+        auto *editor = window.editor();
+        editor->setFocus();
+        require(until([&] { return editor->hasFocus(); }), "focus the literal replacement example");
+        replaceAll(window, "FERRY", replacement);
+        require(editor->manuscriptText() == expected, "Apply All keeps both matches and their outer block count");
+        require(editor->textCursor().document()->blockCount() == expected.count(u'\n')+1, "all physical lines survive Apply All");
+        editor->undo();
+        require(editor->manuscriptText() == source, "one Undo restores both matches and the original block");
+        editor->redo();
+        require(editor->manuscriptText() == expected, "one Redo restores both matches and the corrected count");
+        action(window, "Save")->trigger();
+        require(until([&] { return read(path) == expected.toUtf8(); }), "save all replacement bytes");
+    }
+}
+
 void writingCommands(const QTemporaryDir &dir, Preferences &prefs)
 {
     const QString file = dir.filePath("Commands.pretty.txt");
@@ -331,6 +365,7 @@ int main(int argc, char **argv)
     prefs.settings().setValue("editor/backup", false);
     require(prefs.enabled("live-save") && !prefs.enabled("copy-deleted") && prefs.saveDelay() == 300, "factory writing defaults");
     writingCommands(tmp, prefs);
+    replaceLiteralExamples(tmp, prefs);
     directAddAtTop(tmp, prefs);
     shuffledGenres(tmp, prefs);
     return 0;

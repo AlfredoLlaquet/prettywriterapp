@@ -106,10 +106,8 @@ QString ManuscriptEditor::paragraphBreak() const
 {
     if (showManuscriptMarkup_ || !model_->isGeneric()) return QStringLiteral("\n");
     const auto block = textCursor().block();
-    if (Monoblock::at(block) || ManuscriptSpacing::blankBlock(block)) return QStringLiteral("\n");
-    const auto source = ManuscriptText::blockText(block);
-    const bool title = PrettyText::heading(source);
-    if (title && ManuscriptSpacing::blank(PrettyText::analyze(source, true).words)) return QStringLiteral("\n");
+    if (Monoblock::at(block) || ManuscriptSpacing::blankWritingLine(block, true)) return QStringLiteral("\n");
+    const bool title = PrettyText::heading(block.text());
     const bool list = !title && (block == proposalBlock_ || GenericList::prefixLength(block));
     const bool blank = title ? spacing_.titles.enabled[TitleSpacing::BlankAfter]
                              : list ? spacing_.autoListBlank : spacing_.autoBlank;

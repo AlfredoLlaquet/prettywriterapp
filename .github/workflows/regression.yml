@@ -65,6 +65,14 @@ jobs:
           git worktree add --detach /tmp/project-2 "$incoming"
           make -C /tmp/project-2 -j2 prettywriter
           xvfb-run -a python3 tests/regression/literal-witnesses.py /tmp/driver/run.py /tmp/project-2/prettywriter /tmp/test-install/bin/prettywriter evidence/literal-witnesses "$incoming"
+      - name: Reproduce the formatted blank line and Apply All defects from the first Project 3 build
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          incoming=d3254c01fbde18664844035da960a8db4a220266
+          git worktree add --detach /tmp/project-3-checkpoint "$incoming"
+          make -C /tmp/project-3-checkpoint -j2 prettywriter
+          xvfb-run -a python3 tests/regression/literal-witnesses.py /tmp/driver/run.py /tmp/project-3-checkpoint/prettywriter /tmp/test-install/bin/prettywriter evidence/literal-checkpoint-witnesses "$incoming" --checkpoint
       - name: Preserve screenshots, recorded states, seeds and replay files
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

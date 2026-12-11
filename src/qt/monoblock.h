@@ -30,6 +30,7 @@ struct SourceRange {
 };
 bool mayAffectPairing(QStringView line);
 bool needsCount(const QStringList& body);
+void preserveBoundaries(const Range& range);
 QString lineCount(int lines);
 QStringList enclose(const QString& openingLine, const QStringList& body, bool keepCount = false);
 QList<SourceRange> sourceRanges(const QStringList& lines);
