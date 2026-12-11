@@ -20,7 +20,7 @@ Write a novel in Generic mode, or keep a collection of numbered pieces in Crumb 
 
 ## Install the FreeBSD development build
 
-This test build of Pretty Writer™ 0.7.0 runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and open the latest successful [development build](https://github.com/AlfredoLlaquet/prettywriterapp/actions/workflows/check.yml?query=branch%3Adevelopment) and download the FreeBSD 15 package ZIP under **Artifacts**. Extract `prettywriter-0.7.0-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™.
+This test build of Pretty Writer™ 0.7.0 runs on **FreeBSD 15.1, amd64** (64-bit Intel or AMD). Sign in to GitHub and [download the FreeBSD package ZIP for Project 2](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48844074737/artifacts/16557485173). Extract `prettywriter-0.7.0-FreeBSD-15-amd64.pkg` and `SHA256SUMS` from the ZIP into the same folder. Open a terminal in that folder and run the following command as root to install Pretty Writer™.
 
 ~~~sh
 pkg install ./prettywriter-0.7.0-FreeBSD-15-amd64.pkg
@@ -745,6 +745,8 @@ Open a terminal in the folder where you extracted the package and `SHA256SUMS`. 
 sha256 -q prettywriter-0.7.0-FreeBSD-15-amd64.pkg
 cat SHA256SUMS
 ~~~
+
+The package built from [Project 2 source e3f8075](https://github.com/AlfredoLlaquet/prettywriterapp/commit/e3f8075a6d42ff2bf91d79923e1ed291e6b41051) has SHA-256 `1fe7ba4d6fd809e9814bb3b9dc2907137dd9bfcd1df2b289d0a58fbc2b0bc1d4`. See the [FreeBSD build and installed-package tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48844074737) for the matching download and test evidence.
 
 The native build records the source commit in the package manifest. To inspect the locally installed package, run `pkg info prettywriter`. To check the files it installed against the package database, run `pkg check -s prettywriter`. A future release has its own checksums. The release workflow includes preparation of GitHub artifact attestations, which can be verified for a published asset using `gh attestation verify FILE --repo AlfredoLlaquet/prettywriterapp`. [Release workflow](https://github.com/AlfredoLlaquet/prettywriterapp/blob/development/.github/workflows/release.yml) · [GitHub CLI verification](https://cli.github.com/manual/gh_attestation_verify)
 
