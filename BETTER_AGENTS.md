@@ -8,7 +8,11 @@ Version 0.7.0 in development, Project 2 of 6. Created and directed by Alfredo Ll
 
 Project 2 covers editing commands and their targets. Work on development. The starting revision was [45970d8](https://github.com/AlfredoLlaquet/prettywriterapp/commit/45970d828ee2c3d6f1b2287879b78aab53ac84e6), the Project 1 documentation commit. Both Project 1 runs succeeded. All 37 local suites and the 15 installed scenarios passed on the starting revision. The application version remains 0.7.0. Build only the FreeBSD 15 amd64 development package.
 
-The [decisions](#change-history) and [file map](#project-2-editing-and-verification-files) below describe the implementation and tests. The incoming suites passed again locally on Linux with Qt 6.8.2. The new tests also check delayed clipboard feedback, commands sent to another cell or crumb, and the behavior of actual menu items. Confirm both GitHub workflows, the installed desktop traces, and the package checksums for this commit before starting Project 3. Project 3 owns the format amendment. Leave the extended right-click menu and Command Palette to Project 6.
+Both agents’ implementation and tests are on development in [63209e1](https://github.com/AlfredoLlaquet/prettywriterapp/commit/63209e17633745e3af8d205091e860ee163db1e6). The [Linux regression run 48839686273](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48839686273) passed. Local CMake passed all 38 suites. Both prettytext branches and the bundled reference match at Git blob `9fb037b7dc7196fb8dac80884ee6dd89fbfd072f`.
+
+Resume with [FreeBSD run 48839686761](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48839686761), initially [build job 150176015776](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48839686761/job/150176015776). This run builds the sole FreeBSD 15 amd64 package and tests two clean FreeBSD 15.1 installations. The [previous run](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48829297817) passed stock Wayland, stock X11 and Plasma X11. Plasma Wayland lacked native keyboard input. The [change history](#change-history) explains the correction.
+
+The package and its new installed tests still need verification. Check both X11 and Wayland on each installation, including 45 scenarios and nine restarts on each desktop. For Plasma Wayland confirm all 54 `native-input.json` records. Start with `first-difference.json`, `native-input.json` and `process.log` if a case fails. Compare the package manifest’s source revision with 63209e1, verify the package and payload checksums, and review the appearance and [Linux regression evidence](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48839686273/artifacts/16553822598). When the checks pass, record the links and SHA-256 here and in the README and hand the tested commit to Project 3. Use these existing runs after any interruption.
 
 ## Project 1 complete · December 11, 2026
 
@@ -37,6 +41,8 @@ Pretty Writer™ continues Crumb Writer 4.1.3 from commit [2e1e85d](https://gith
 - [Historical search](#search-and-replacement) · [Writing panels](#characters-and-recurring) · [Word counts](#word-counts-statistics-and-daily-totals) · [Save and recovery](#saving-closing-and-recovery) · [Native appearance checks](#visual-checks-for-controls-and-windows)
 
 ## Decisions and maintenance directives
+
+Before starting GitHub Actions, the coordinating agent confirms that every agent’s work is committed and pushed. Record the current revision, incomplete work, unresolved problems, pending tests and the next step here. For a push that starts Actions automatically, include that record in the commit being pushed. As soon as GitHub assigns run IDs, add them to the same entry in a documentation-only commit with `[skip ci]`. Anyone resuming the project can follow those runs. Replace the pending status with verified results when the work finishes.
 
 Read this document before changing the repository. When changing behavior, record the decision, date, reason, affected files and verification here. Update the corresponding reader instructions and file-map entries in the same change. Keep the earlier decision and identify what superseded it. For a continuation, compare the previous guide and its actual implementation before retiring a feature, test or instruction.
 
