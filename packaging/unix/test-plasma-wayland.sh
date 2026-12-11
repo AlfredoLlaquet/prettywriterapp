@@ -28,6 +28,7 @@ cleanup() {
     for pid in "$editor_pid" "$shell_pid" "$compositor"; do
         [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
     done
+    wait || :
 }
 trap cleanup EXIT
 has_frame() {
@@ -45,7 +46,7 @@ cage)
     # Let Cage name its own socket. Its client reports that name only once
     # the headless output has started with the software renderer.
     WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman cage -- sh -c \
-        'echo "$WAYLAND_DISPLAY" > cage-display; exec sleep 240' >compositor.log 2>&1 &
+        'echo "$WAYLAND_DISPLAY" > cage-display; exec sleep 1200' >compositor.log 2>&1 &
     ;;
 *) exit 1 ;;
 esac
@@ -81,7 +82,7 @@ phase='launching the installed editor'
 /usr/local/bin/prettywriter --smoke-test
 if [ -n "${PRETTYWRITER_REGRESSION_EVIDENCE:-}" ]; then
     phase='editing, saving, closing and reopening with the installed editor'
-    python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/wayland"
+    /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/wayland"
 fi
 set -- ./*.pretty.txt
 test "$#" = 1

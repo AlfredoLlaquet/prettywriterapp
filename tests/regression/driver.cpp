@@ -64,14 +64,32 @@ QPlainTextEdit *editor(QWidget *w) {
     auto *tabs = w->findChild<QTabWidget *>("manuscript");
     return tabs ? qobject_cast<QPlainTextEdit *>(tabs->currentWidget()) : nullptr;
 }
+QMessageBox *visibleConfirmation(QWidget *window)
+{
+    for (auto *box : window->findChildren<QMessageBox *>("confirmClose"))
+        if (box->isVisible()) return box;
+    return nullptr;
+}
+
+void captureWindow(QWidget *window, const QDir &directory, const QString &name)
+{
+    window->grab().save(directory.filePath(name + ".png"));
+    if (auto *box = visibleConfirmation(window))
+        box->grab().save(directory.filePath(name + "-dialog.png"));
+}
+
 QJsonObject snapshot(QWidget *w) {
     const auto *e = editor(w);
     const auto *tabs = w->findChild<QTabWidget *>("manuscript");
     if (!e || !tabs) return {};
+    const auto *confirmation = visibleConfirmation(w);
+    const auto *focused = QApplication::focusWidget();
     const auto cursor = e->textCursor();
     const auto title = tabs->tabText(tabs->currentIndex());
     return {{"text",e->toPlainText()}, {"position",cursor.position()}, {"anchor",cursor.anchor()},
-            {"focus",e->hasFocus()}, {"dirty",title.startsWith(QStringLiteral("• "))},
+            {"focus",e->hasFocus()}, {"confirmationVisible",confirmation != nullptr},
+            {"confirmationFocus",confirmation && focused && focused->window() == confirmation},
+            {"dirty",title.startsWith(QStringLiteral("• "))},
             {"line",cursor.blockNumber()}, {"scroll",e->verticalScrollBar()->value()},
             {"readonly",e->isReadOnly()}, {"tab",title}, {"tabs",tabs->count()}};
 }
@@ -178,8 +196,8 @@ QString perform(const QJsonObject &s, QWidget *w) {
     } else if (op == "window-close") {
         w->close();
     } else if (op == "confirm") {
-        auto *box = w->findChild<QMessageBox *>("confirmClose");
-        if (!box || !box->isVisible()) return "The close confirmation did not open.";
+        auto *box = visibleConfirmation(w);
+        if (!box) return "The close confirmation did not open.";
         for (const auto &name : s.value("names").toArray())
             if (!box->informativeText().contains(name.toString(),Qt::CaseInsensitive))
                 return "The confirmation does not name " + name.toString() + ": " + box->informativeText();
@@ -271,6 +289,7 @@ QString perform(const QJsonObject &s, QWidget *w) {
 void run() {
     const QDir outputDir(QString::fromUtf8(qgetenv("PRETTYWRITER_TEST_DIRECTORY")));
     if (outputDir.path() == ".") return;
+    output(outputDir.filePath("qt-platform.txt"),QGuiApplication::platformName().toUtf8());
     if (!waitFor([] { auto *w=manuscriptWindow(); return w && editor(w) && editor(w)->hasFocus(); })) {
         output(outputDir.filePath("first-difference.json"), "{\"error\":\"The editor did not receive startup focus.\"}");
         QApplication::exit(2); return;
@@ -313,10 +332,10 @@ void run() {
         trace.flush();
         if (!match) {
             output(outputDir.filePath("first-difference.json"), QJsonDocument(record).toJson());
-            w->grab().save(outputDir.filePath("first-difference.png"));
+            captureWindow(w,outputDir,"first-difference");
             QApplication::exit(1); return;
         }
-        if (step.value("capture").isString()) w->grab().save(outputDir.filePath(step.value("capture").toString()+".png"));
+        if (step.value("capture").isString()) captureWindow(w,outputDir,step.value("capture").toString());
     }
     output(outputDir.filePath("passed"), QByteArray::number(steps.size()));
     QApplication::exit(0);

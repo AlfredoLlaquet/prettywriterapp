@@ -14,6 +14,7 @@ cleanup() {
     for pid in "$shell_pid" "$manager" "$server"; do
         [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
     done
+    wait || :
 }
 trap cleanup EXIT
 Xvfb -screen 0 1280x800x24 -nolisten tcp -displayfd 1 > display &
@@ -39,6 +40,6 @@ if [ "$PRETTYWRITER_WAYLAND_DESKTOP" = plasma ]; then
         --method org.freedesktop.DBus.Properties.Get org.kde.PlasmaShell shell | grep -F org.kde.plasma.desktop
 fi
 /usr/local/bin/prettywriter --smoke-test
-python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/x11"
+/usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/x11"
 if [ -n "$manager" ]; then kill -0 "$manager" "$shell_pid"; fi
 DESKTOP

@@ -12,7 +12,8 @@ editor_pid= server_pid=
 cleanup() {
     [ -z "$editor_pid" ] || kill "$editor_pid" 2>/dev/null || :
     [ -z "$server_pid" ] || kill "$server_pid" 2>/dev/null || :
-    rm -rf "$work"
+    # Desktop services can still be writing their last settings as D-Bus exits.
+    rm -rf "$work" 2>/dev/null || { sleep 2; rm -rf "$work"; }
 }
 trap cleanup EXIT
 
@@ -112,20 +113,30 @@ grep -Fx 'Exec=prettywriter %F' "$desktop"
 test -s "$prefix/share/icons/hicolor/256x256/apps/org.thecrumbs.PrettyWriter.png"
 verify_docs
 prettywriter --smoke-test
+if [ -n "$server_pid" ]; then
+    kill "$server_pid"
+    wait "$server_pid" || :
+    server_pid=
+fi
+desktop_status=0
 if [ -n "${PRETTYWRITER_WAYLAND_USER:-}" ]; then
     chmod 711 "$work"
     if [ -n "${PRETTYWRITER_REGRESSION_EVIDENCE:-}" ]; then
-        mkdir -p "$PRETTYWRITER_REGRESSION_EVIDENCE" "$work/x11"
-        cp "$scripts/test-installed-x11.sh" "$work/x11/"
+        mkdir -p "$PRETTYWRITER_REGRESSION_EVIDENCE"
         chown "$PRETTYWRITER_WAYLAND_USER" "$PRETTYWRITER_REGRESSION_EVIDENCE"
-        chown -R "$PRETTYWRITER_WAYLAND_USER" "$work/x11"
-        (cd "$work/x11" && su -m "$PRETTYWRITER_WAYLAND_USER" -c 'sh ./test-installed-x11.sh')
     fi
+    # Keep both traces even if the first desktop exposes a regression.
     mkdir "$work/wayland"
     cp "$name" "$stem".*.txt "$stem".bookmarks.json "$scripts/test-plasma-wayland.sh" "$work/wayland/"
     chown -R "$PRETTYWRITER_WAYLAND_USER" "$work/wayland"
-    (cd "$work/wayland" && su -m "$PRETTYWRITER_WAYLAND_USER" -c 'sh ./test-plasma-wayland.sh')
-    cmp "$name" "$work/wayland/$name"
+    (cd "$work/wayland" && su -m "$PRETTYWRITER_WAYLAND_USER" -c 'sh ./test-plasma-wayland.sh') || desktop_status=1
+    cmp "$name" "$work/wayland/$name" || desktop_status=1
+    if [ -n "${PRETTYWRITER_REGRESSION_EVIDENCE:-}" ]; then
+        mkdir "$work/x11"
+        cp "$scripts/test-installed-x11.sh" "$work/x11/"
+        chown -R "$PRETTYWRITER_WAYLAND_USER" "$work/x11"
+        (cd "$work/x11" && su -m "$PRETTYWRITER_WAYLAND_USER" -c 'sh ./test-installed-x11.sh') || desktop_status=1
+    fi
 fi
 for file in "$work/before/"*; do cmp "$file" "$(basename "$file")"; done
 cmp "$settings" "$work/settings"
@@ -135,3 +146,4 @@ test ! -e "$prefix/bin/prettywriter"
 test ! -e "$desktop"
 for file in "$work/before/"*; do cmp "$file" "$(basename "$file")"; done
 cmp "$settings" "$work/settings"
+exit "$desktop_status"

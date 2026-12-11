@@ -91,7 +91,7 @@ def main():
     try: driver.drive(baseline,out/"old-close","baseline-close",driver.BEGIN,checks,expected)
     except AssertionError:
         mismatch=json.loads((out/"old-close"/"first-difference.json").read_text())
-        assert "close buttons" in mismatch["error"],mismatch
+        assert "close buttons" in mismatch.get("error", ""),mismatch
     else: raise AssertionError("The incoming close dialog was expected to expose different button labels")
     for scale in ("1","1.5"):
         folder=out/("baseline-scale-"+scale)

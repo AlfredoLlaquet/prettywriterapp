@@ -251,7 +251,8 @@ jobs:
             REPO
               pkg update -f -r FreeBSD-ports
             fi
-            pkg install -y xorg-vfbserver dejavu dbus
+            pkg install -y xorg-vfbserver dejavu dbus python3
+            test -x /usr/local/bin/python3
             if [ '${{ matrix.release }}' = '15.1' ]; then
               if [ '${{ matrix.desktop }}' = 'Plasma release_1' ]; then
                 pkg install -y -r FreeBSD-ports plasma6-plasma-desktop plasma6-plasma-workspace plasma6-kactivitymanagerd
@@ -279,6 +280,7 @@ jobs:
             if [ -n "${PRETTYWRITER_WAYLAND_DESKTOP:-}" ]; then export PRETTYWRITER_WAYLAND_USER=pwdesktop; fi
             mkdir -p /tmp/prettywriter-regression-driver
             tar -C /tmp/prettywriter-regression-driver -xzf regression-driver/driver.tar.gz
+            chmod -R a+rX /tmp/prettywriter-regression-driver
             export PRETTYWRITER_REGRESSION_EVIDENCE=/tmp/prettywriter-installed-evidence
             sh packaging/unix/test-install.sh packages
       - name: Retrieve observed editing states from the clean installation

@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import platform
-import shutil
 import random
 import subprocess
 import sys
@@ -19,7 +18,7 @@ NAME = "La lluna – port.pretty.txt"
 
 def state(text, position, anchor=None, dirty=True, focus=True, readonly=False):
     return dict(text=text, position=position, anchor=position if anchor is None else anchor,
-                focus=focus, dirty=dirty, line=text[:position].count("\n"), scroll=0, readonly=readonly)
+                focus=focus, confirmationVisible=False, dirty=dirty, line=text[:position].count("\n"), scroll=0, readonly=readonly)
 
 
 def step(action, value, expect, **options):
@@ -60,21 +59,24 @@ def scripted():
     return s, text
 
 
+# Unsaved Changes is nonmodal. A window manager may focus the dialog, or
+# leave the writer in the manuscript. Record both actual focus states while
+# the dialog is open, then require manuscript focus when editing resumes.
 def closing():
     # Keep one named tab beside the test manuscript so tab close and reopen
     # exercise the installed writer without ending its process.
     s=[step("key","Ctrl+PgUp",state(BEGIN,0,dirty=False)),
        step("type","New",state("New"+BEGIN,3))]
     for answer in ("Keep Editing","Escape","Window close"):
-        s += [step("menu","Window|Close tab",dict(dirty=True, text="New"+BEGIN, focus=False),
+        s += [step("menu","Window|Close tab",dict(dirty=True, text="New"+BEGIN, confirmationVisible=True),
                    capture="unsaved-changes" if answer == "Keep Editing" else None),
               step("confirm",answer,state("New"+BEGIN,3),wait=True)]
-    s += [step("menu","Window|Close tab",dict(dirty=True, text="New"+BEGIN, focus=False)),
+    s += [step("menu","Window|Close tab",dict(dirty=True, text="New"+BEGIN, confirmationVisible=True)),
           step("confirm","Discard and Close",state("Anchor",6,dirty=False),wait=True),
           step("menu","Window|Reopen closed tab",state(BEGIN,3,dirty=False),wait=True),
           step("key","Ctrl+PgUp",state(BEGIN,0,dirty=False)),
           step("type","Kept",state("Kept"+BEGIN,4)),
-          step("menu","Window|Close tab",dict(dirty=True, text="Kept"+BEGIN, focus=False)),
+          step("menu","Window|Close tab",dict(dirty=True, text="Kept"+BEGIN, confirmationVisible=True)),
           step("confirm","Save and Close",state("Anchor",6,dirty=False),wait=True),
           step("menu","Window|Reopen closed tab",state("Kept"+BEGIN,4,dirty=False),wait=True)]
     return s, "Kept"+BEGIN
@@ -103,8 +105,8 @@ def settings():
 def stale_confirmation():
     text="New"+BEGIN
     return [step("key","Ctrl+PgUp",state(BEGIN,0,dirty=False)),step("type","New",state(text,3)),
-            step("menu","Window|Close tab",{"dirty":True,"focus":False}),
-            step("late-edit","er",{"dirty":True,"text":"Newer"+BEGIN,"focus":False}),
+            step("menu","Window|Close tab",{"dirty":True,"confirmationVisible":True}),
+            step("late-edit","er",{"dirty":True,"text":"Newer"+BEGIN,"confirmationVisible":True}),
             step("confirm","Discard and Close",state("Newer"+BEGIN,5),names=[NAME],wait=True)], BEGIN
 
 
@@ -116,12 +118,12 @@ def application_close(restore,live,choice,window=False):
            step("type","Untitled draft",{"text":"Untitled draft","focus":True,"dirty":True})]
     for response in ("Keep Editing", choice):
         steps.append(step("window-close" if window else "menu","" if window else "File|Quit Pretty Writer™",
-                          {"text":"Untitled draft","focus":False}))
+                          {"text":"Untitled draft","confirmationVisible":True}))
         names=[NAME,"Untitled"] + (["draft"] if restore else [])
-        steps.append(step("confirm",response,{} if response!="Keep Editing" else {"text":"Untitled draft","dirty":True,"focus":True},
+        steps.append(step("confirm",response,{} if response!="Keep Editing" else {"text":"Untitled draft","dirty":True,"focus":True,"confirmationVisible":False},
                           names=names,wait=True))
     if choice=="Save and Close" and not restore:
-        steps.append(step("cancel-chooser","",{"text":"Untitled draft","dirty":True,"focus":True},wait=True))
+        steps.append(step("cancel-chooser","",{"text":"Untitled draft","dirty":True,"focus":True,"confirmationVisible":False},wait=True))
     else: steps.append(step("finish-quit","",{}))
     return steps,first if choice=="Save and Close" else BEGIN
 
@@ -293,7 +295,8 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
             raise AssertionError(f"{case}: reopened UTF-8 bytes differ")
         if companion.read_bytes()!=COMPANION or anchor.read_bytes()!=b"Anchor":
             raise AssertionError(f"{case}: companion or other manuscript changed")
-        print(f"{case}: {len(steps)} expected states passed on {env.get('QT_QPA_PLATFORM')}",flush=True)
+        qt_platform = (out/"qt-platform.txt").read_text().strip()
+        print(f"{case}: {len(steps)} expected states passed on {qt_platform}",flush=True)
 
 
 def main():
