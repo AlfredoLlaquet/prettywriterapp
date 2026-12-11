@@ -81,8 +81,8 @@ export	Export…	1	formats.py / export
 file-menu	Open File Menu	2	run.py / scripted
 find-and-replace	Find and Replace…	2	test-search.cpp / controlsAndReplace
 find-backward	Find backward…	2	test-search.cpp / anchoredNavigation
-find-forward	Find forward…	2	run.py / navigation
-find-plain-text	Find plain text…	3	Independent UI case due in project 3
+find-forward	Find forward…	2	test-window.cpp / testMentionCommands
+find-plain-text	Find plain text…	2	run.py / navigation
 find-regular-expression	Find regular expression…	2	run.py / navigation
 follow-link-reference-or-mention	Follow Link, Reference, or Mention	2	test-window.cpp / testMentionCommands
 format-menu	Open Format Menu	2	test-editingcommands.cpp / menus

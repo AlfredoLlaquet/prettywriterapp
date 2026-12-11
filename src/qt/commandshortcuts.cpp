@@ -151,7 +151,8 @@ void CommandShortcuts::collectMenu(QMenu *menu, const QString &section, const QS
             {"copyTitleAddress","Meta+Alt+J"}, {"copyParagraphAddress","Meta+Alt+P"},
             {"arrange-panels-and-columns","Meta+Shift+F10"}
         };
-        if (mac.contains(id)) keys.append(parse(mac.value(id)));
+        if (id == "editHyperlink") keys.prepend(parse(mac.value(id)));
+        else if (mac.contains(id)) keys.append(parse(mac.value(id)));
 #endif
         Mask scope = Main;
         QString where = QObject::tr("Manuscript window");
@@ -162,7 +163,8 @@ void CommandShortcuts::collectMenu(QMenu *menu, const QString &section, const QS
             id == "continue-list" || name.contains("enumber") || name.contains("ecalculate"))
             scopeTo(Writing, QObject::tr("Writing View"));
         if (section == "Table")
-            scopeTo(id == "tableInsert" ? Prose : Cell, id == "tableInsert" ? QObject::tr("Writing View, outside tables") : QObject::tr("Table"));
+            scopeTo((id == "tableInsert" ? Prose : Cell) | Source,
+                    id == "tableInsert" ? QObject::tr("Outside tables") : QObject::tr("Table"));
         if (section == "Look Up in Merriam-Webster" || id == "go-back" || id == "go-forward" ||
             id == "previousTitle" || id == "nextTitle" || id == "undo" || id == "redo" ||
             id == "copy-lowercase-header" || id == "copy-crumb" || id == "delete-current-crumb" ||
@@ -235,7 +237,10 @@ bool CommandShortcuts::availableAt(const QString &id, const QTextCursor &target)
     if (id == "paste") return !ed->isReadOnly() && ed->canPaste();
     if (id == "undo" || id == "redo")
         return !ed->isReadOnly() && (id == "undo" ? ed->document()->isUndoAvailable() : ed->document()->isRedoAvailable());
-    if (id == "table-menu") return ed->model().isGeneric() && !ed->isReadOnly() && !Monoblock::at(target.block());
+    if (id == "table-menu" || tableSuffixes.contains(id)) {
+        if (!ed->model().isGeneric() || ed->isReadOnly() || ed->virtualRows() || Monoblock::at(target.block())) return false;
+        return id == "table-menu" || (id == "tableInsert" ? !cell : cell);
+    }
     if (id == "editHyperlink" || id == "editExistingHyperlink" || id == "insertImage" || id == "editImage" ||
         id == "copyTitleAddress" || id == "copyParagraphAddress")
         return window_.mediaAvailableAt(id, ed, target);
@@ -243,8 +248,6 @@ bool CommandShortcuts::availableAt(const QString &id, const QTextCursor &target)
     if (id == "mono.create") return ed->canCreateMonospacedBlock(target);
     if (id.startsWith("mono.")) return !ed->virtualRows() && Monoblock::at(target.block())
         && (writable || id == "mono.copy");
-    if (tableSuffixes.contains(id))
-        return writable && ed->model().isGeneric() && !Monoblock::at(target.block()) && (cell != (id == "tableInsert"));
     if (id == "bold" || id == "italics")
         return writable && !Monoblock::at(target.block()) && (target.hasSelection() || !PrettyText::isRule(target.block().text()));
     if (id == "insert-divider" || id == "change-divider-style" || id == "delete-divider") {

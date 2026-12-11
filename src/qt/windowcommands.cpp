@@ -335,9 +335,10 @@ std::function<bool()> MainWindow::validateEditingTarget()
     QPointer<ManuscriptEditor> target = editor();
     const auto cursor = target->textCursor();
     return [this, target, revision = target->textRevision(), manuscript = path(),
+            source = target->showManuscriptMarkup(),
             position = cursor.position(), anchor = cursor.anchor()] {
         if (target && active_ && editor() == target && path() == manuscript &&
-            !target->isReadOnly() && !target->showManuscriptMarkup() &&
+            !target->isReadOnly() && target->showManuscriptMarkup() == source &&
             target->textRevision() == revision && target->textCursor().position() == position &&
             target->textCursor().anchor() == anchor)
             return true;

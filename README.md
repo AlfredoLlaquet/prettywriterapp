@@ -28,7 +28,7 @@ pkg install ./prettywriter-0.7.0-FreeBSD-15-amd64.pkg
 
 Open **Pretty Writer™** from your desktop’s applications menu or run `prettywriter`. From a terminal, `prettywriter Harbor.pretty.txt` opens that manuscript. **Help → About Pretty Writer™** shows the installed version.
 
-For an update, save your manuscripts, close Pretty Writer™, and run the install command for the new package. To uninstall, run `pkg delete prettywriter` as root. Your manuscripts and their companions stay in their folders. This development delivery contains one FreeBSD package. For OpenBSD, Linux, Windows, and macOS, see [source builds](#build-and-run-from-source).
+To update from an earlier development build of 0.7.0, save your manuscripts and close Pretty Writer™. In the folder where you extracted the new package, run `pkg install -f ./prettywriter-0.7.0-FreeBSD-15-amd64.pkg` as root. The `-f` option replaces the installed copy even when both builds have the same version number. To uninstall, run `pkg delete prettywriter` as root. Your manuscripts and their companions stay in their folders. This development delivery contains one FreeBSD package. For OpenBSD, Linux, Windows, and macOS, see [source builds](#build-and-run-from-source).
 
 ### Installing a platform release
 
@@ -287,7 +287,9 @@ Double-click a divider, or place the caret on it and choose **Insert → Divider
 
 ### Tables
 
-In Generic mode, choose **Table → Insert Table…**. Enter rows, columns, border style, and the total width in Pretty Text. The default is 100 character positions, from the left outside border through the right one. An empty table appears immediately. The available text width is divided as evenly as possible. A column needs at least one text position and one space of padding on either side. Neighboring cells share one border. A two-column table therefore needs at least nine positions.
+In Generic mode, choose **Table → Insert Table…**. The Table menu works in Writing View and while you edit Pretty Text. If Pretty Text is read-only, choose **Format → Edit Pretty Text** first.
+
+In the Insert Table dialog, enter the number of rows and columns, the border style, and the total width in Pretty Text. The default is 100 character positions, from the left outside border through the right one. An empty table appears immediately. The available text width is divided as evenly as possible. A column needs at least one text position and one space of padding on either side. Neighboring cells share one border. A two-column table therefore needs at least nine positions.
 
 | Border style | Appearance |
 | --- | --- |

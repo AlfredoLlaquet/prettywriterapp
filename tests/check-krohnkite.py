@@ -223,14 +223,17 @@ def session(app, run):
             key(alpha, 'Escape')
             key(alpha, 'ctrl+Prior')
             key(alpha, 'ctrl+Down')
+            # Keep the caret before the period through both copy commands.
+            # Typing afterward must insert the letter at that same position.
+            key(alpha, 'ctrl+End')
+            key(alpha, 'Left')
             key(alpha, 'ctrl+1')
             copied = clipboard_bytes()
             assert copied == b'crumb 2', f'lowercase header clipboard bytes: {copied!r}'
             key(alpha, 'ctrl+q')
             copied = clipboard_bytes()
             assert copied == middle.encode(), f'clipboard bytes: {copied!r}'
-            key(alpha, 'Escape')
-            edited = original.replace(middle, middle + 'x')
+            edited = original.replace('Copy this crumb.', 'Copy this crumbx.')
             for chord, contents in [('x', edited), ('ctrl+y', original.replace(middle + '\n', '')),
                                     ('ctrl+z', edited), ('ctrl+z', original)]:
                 key(alpha, chord)

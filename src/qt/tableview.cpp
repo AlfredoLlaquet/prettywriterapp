@@ -162,7 +162,10 @@ PrettyTable::Position Row::hit(QPointF point, bool onCharacter, bool* trailing) 
     const int col = qBound(0, int(it - edges_.cbegin()) - 1, int(cells_.size()) - 1);
     const auto& cell = cells_[col];
     for (const auto& image : cell.pictures) {
-        if (image.box.contains(point)) return {row_, col, image.source};
+        // The pointer addresses a viewport pixel. Qt rounds the picture
+        // edges when painting a percentage width, so the first painted
+        // pixel can lie just to the left of the fractional layout edge.
+        if (image.box.toRect().contains(point.toPoint())) return {row_, col, image.source};
     }
     const auto after = std::upper_bound(cell.lines.cbegin(), cell.lines.cend(), point.y(),
         [](qreal y, const Line& line) { return y < line.text.y(); });

@@ -474,7 +474,9 @@ void clipboard()
     const QString first = QStringLiteral(" Bóci 1: Sea: At the port.");
     const QString last = QStringLiteral("Bóci 42: End: At the lighthouse.");
     QString text = QStringLiteral("A very long collection title//") + first + "\n";
-    for (int i = 2; i < 42; ++i) text += QStringLiteral("Bóci %1: Waves: Blue.\n").arg(i);
+    // Give the page enough wrapped lines to scroll on a large desktop.
+    for (int i = 2; i < 42; ++i)
+        text += QStringLiteral("Bóci %1: Waves:").arg(i) + QStringLiteral(" Blue.").repeated(54) + "\n";
     text += last + "\n\n";
     Window w(text);
     auto *e = w.editor;
@@ -678,8 +680,15 @@ void hyperlinks()
     key(e, Qt::Key_J, {}, "j");
     CHECK(!registry.pending());
     same(e->manuscriptText(),expected);
+    auto *status = w.window.findChild<QLabel *>("documentStatus");
+    CHECK(status && status->text() != "Saved");
     key(e, Qt::Key_S, Qt::ControlModifier);
-    CHECK(waitFor([&] { return QFile::exists(w.path) && read(w.path) == expected; }));
+    // The disk changes before the editor receives the save result.
+    CHECK(waitFor([&] { return status->text() == "Saved"; },5000));
+    QFile saved(w.path);
+    CHECK(saved.open(QIODevice::ReadOnly));
+    CHECK(saved.readAll() == expected.toUtf8());
+    saved.close();
     w.window.closeCurrentTab();
     CHECK(waitFor([&] { return w.window.path() != w.path; }));
     MainWindow reopened(w.preferences);
@@ -764,6 +773,23 @@ void table()
     w.click("Format|Pretty Text");
     CHECK(!menu->isEnabled());
     CHECK(!registry.invokeAt("tableDeleteRow", target("Ada")));
+    CHECK(!registry.availableAt("tableColumnWidth",target("Tea")));
+    w.click("Format|Edit Pretty Text");
+    w.select(target("Tea").position());
+    CHECK(e->showManuscriptMarkup() && !e->isReadOnly());
+    CHECK(menu->isEnabled() && named(menu,"Change Column Width…")->isEnabled());
+    CHECK(registry.availableAt("tableColumnWidth",e->textCursor()));
+    w.click("Table|Change Column Width…",[](QDialog *dialog) {
+        auto *width = qobject_cast<QInputDialog *>(dialog);
+        CHECK(width && width->intValue() == 5);
+        width->setIntValue(4);
+        dialog->accept();
+    });
+    parsed = PrettyTable::parse(e->manuscriptText().split('\n'));
+    CHECK(parsed && parsed->table.widths == QList<int>({4,4}));
+    CHECK(e->showManuscriptMarkup() && !e->isReadOnly());
+    same(parsed->table.rows[0][0],"Ada");
+    same(parsed->table.rows[0][1],"Tea");
     w.click("Format|Writing View");
 
     auto example = PrettyTable::Table::create(2,2,70,PrettyTable::Border::Fine);
@@ -848,18 +874,44 @@ void images()
         CHECK(waitFor([&] {
             const auto image = view->grab().toImage();
             const auto ratio = image.devicePixelRatio();
+            QRect painted;
             for (int y=4; y<image.height()-4; y+=6)
                 for (int x=4; x<image.width()-4; x+=6)
-                    if (image.pixelColor(x,y) == ink && image.pixelColor(x+3,y+3) == ink) {
-                        point = QPoint(qRound(x/ratio),qRound(y/ratio));
-                        return true;
-                    }
-            return false;
+                    if (image.pixelColor(x,y) == ink)
+                        painted = painted.united(QRect(x,y,1,1));
+            if (painted.width() < 12 || painted.height() < 12) return false;
+            point = painted.center() / ratio;
+            return true;
         }));
         return point;
     };
     w.select(2);
     CHECK(!edit->isEnabled());
+    // At 35%, the left edge of a right-aligned picture often falls
+    // between pixels. Hit the first painted pixel at half its height.
+    if (view->devicePixelRatioF() == 1) {
+        const int initial = e->width();
+        const int minimum = e->minimumWidth(), maximum = e->maximumWidth();
+        for (int i = 0; i < 20; ++i) {
+            e->setFixedWidth(initial-i);
+            QApplication::processEvents();
+            const auto middle = onPicture();
+            const auto pixels = view->grab().toImage();
+            CHECK(pixels.pixelColor(middle) == ink);
+            int x = middle.x();
+            while (x > 0 && pixels.pixelColor(x-1,middle.y()) == ink) --x;
+            const auto center = e->characterUnderPointer(middle);
+            const auto edge = e->characterUnderPointer(QPoint(x,middle.y()));
+            CHECK(center == source(35).indexOf(u'●'));
+            if (edge != center)
+                std::fprintf(stderr,"Viewport width %d, first painted pixel %d, expected character %d, observed %d.\n",
+                             view->width(),x,center,edge);
+            CHECK(edge == center);
+        }
+        e->setMinimumWidth(minimum);
+        e->setMaximumWidth(maximum);
+        QApplication::processEvents();
+    }
     auto point = onPicture();
     answerNextDialog(settings(35,40));
     mouse(view,QEvent::MouseButtonDblClick,point);
