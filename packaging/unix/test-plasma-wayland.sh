@@ -25,7 +25,7 @@ cleanup() {
             fi
         done
     fi
-    if [ -n "$input_server" ]; then : > cage-finished; fi
+    if [ "$PRETTYWRITER_WAYLAND_DESKTOP" = cage ]; then : > cage-finished; fi
     for pid in "$editor_pid" "$shell_pid" "$compositor" "$input_server"; do
         [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
     done
@@ -36,25 +36,25 @@ has_frame() {
     grep -Eq 'wl_surface[^.]*\.attach\(wl_buffer' "$1"
 }
 pkg query '%n %v' qt6-base qt6-wayland
+# Both compositors take input from this private X server. The installed
+# editor and Plasma connect only to Wayland. No physical GPU is required.
+Xvfb -screen 0 2560x1600x24 -nolisten tcp -displayfd 1 > input-display &
+input_server=$!
+for attempt in $(jot 60); do
+    kill -0 "$input_server"
+    [ ! -s input-display ] || break
+    sleep 1
+done
+read -r number < input-display
 case "$PRETTYWRITER_WAYLAND_DESKTOP" in
 plasma)
     pkg query '%n %v' plasma6-kwin plasma6-plasma-desktop plasma6-plasma-workspace
     export XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6 WAYLAND_DISPLAY=prettywriter-ci
-    KWIN_COMPOSE=Q kwin_wayland --virtual --width 2560 --height 1600 --no-lockscreen --socket "$WAYLAND_DISPLAY" >compositor.log 2>&1 &
+    export PRETTYWRITER_TEST_INPUT_DISPLAY=":$number"
+    LC_MESSAGES=C KWIN_COMPOSE=Q kwin_wayland --x11-display "$PRETTYWRITER_TEST_INPUT_DISPLAY" --width 2560 --height 1600 --no-lockscreen --socket "$WAYLAND_DISPLAY" >compositor.log 2>&1 &
     ;;
 cage)
     pkg query '%n %v' cage
-    # Cage needs a keyboard and a pointer for focus and clipboard events.
-    # Only Cage sees this virtual display. The installed editor connects to
-    # Cage through its Wayland socket. Its Qt platform is checked on each run.
-    Xvfb -screen 0 2560x1600x24 -nolisten tcp -displayfd 1 > input-display &
-    input_server=$!
-    for attempt in $(jot 60); do
-        kill -0 "$input_server"
-        [ ! -s input-display ] || break
-        sleep 1
-    done
-    read -r number < input-display
     DISPLAY=":$number" WLR_BACKENDS=x11 WLR_RENDERER=pixman cage -- sh -c '
         echo "$WAYLAND_DISPLAY" > cage-display
         for second in $(jot 1200); do
@@ -73,6 +73,10 @@ for attempt in $(jot 60); do
 done
 test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
 if [ "$PRETTYWRITER_WAYLAND_DESKTOP" = plasma ]; then
+    phase='focusing the compositor window for native keyboard input'
+    compositor_window=$(DISPLAY="$PRETTYWRITER_TEST_INPUT_DISPLAY" timeout 45 xdotool search \
+        --onlyvisible --limit 1 --sync --name 'KDE Wayland Compositor')
+    DISPLAY="$PRETTYWRITER_TEST_INPUT_DISPLAY" timeout 15 xdotool windowfocus --sync "$compositor_window"
     # Plasma loads its desktop only after the activity manager starts. D-Bus
     # services must inherit the display chosen after the session bus started.
     phase='starting the Plasma activity manager'

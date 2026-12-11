@@ -255,7 +255,7 @@ jobs:
             test -x /usr/local/bin/python3
             if [ '${{ matrix.release }}' = '15.1' ]; then
               if [ '${{ matrix.desktop }}' = 'Plasma release_1' ]; then
-                pkg install -y -r FreeBSD-ports plasma6-plasma-desktop plasma6-plasma-workspace plasma6-kactivitymanagerd
+                pkg install -y -r FreeBSD-ports plasma6-plasma-desktop plasma6-plasma-workspace plasma6-kactivitymanagerd xdotool
                 if ! command -v kwin_x11 >/dev/null; then
                   pkg install -y -r FreeBSD-ports plasma6-kwin-x11
                 fi

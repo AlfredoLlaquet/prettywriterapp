@@ -21,6 +21,8 @@
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPlainTextEdit>
+#include <QProcess>
+#include <QProcessEnvironment>
 #include <QLabel>
 #include <QCheckBox>
 #include <QSpinBox>
@@ -35,6 +37,7 @@
 #include <QThread>
 #include <QTimer>
 #include <QTreeWidget>
+#include <QWindow>
 #include <cstdio>
 
 namespace {
@@ -90,6 +93,85 @@ void captureWindow(QWidget *window, const QDir &directory, const QString &name)
         box->grab().save(directory.filePath(name + "-dialog.png"));
     if (auto *dialog = visibleSaveAs(window))
         dialog->grab().save(directory.filePath(name + "-save-as.png"));
+}
+
+// Wayland needs an input event from the compositor to grant this client a
+// popup grab and ownership of the clipboard. Events sent to Qt widgets inside
+// the process do not carry the compositor's input serial.
+class NativeShiftEvents : public QObject {
+public:
+    explicit NativeShiftEvents(QWindow *window) : window(window) {}
+    bool pressed = false;
+    bool released = false;
+    quint32 scanCode = 0;
+    quint64 pressTime = 0;
+    quint64 releaseTime = 0;
+protected:
+    bool eventFilter(QObject *receiver, QEvent *event) override {
+        if (receiver != window || !event->spontaneous() ||
+            (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease))
+            return false;
+        const auto *keyEvent = static_cast<QKeyEvent *>(event);
+        if (keyEvent->key() != Qt::Key_Shift || keyEvent->isAutoRepeat()) return false;
+        if (event->type() == QEvent::KeyPress) {
+            pressed = true;
+            scanCode = keyEvent->nativeScanCode();
+            pressTime = keyEvent->timestamp();
+        } else if (pressed && keyEvent->nativeScanCode() == scanCode) {
+            released = true;
+            releaseTime = keyEvent->timestamp();
+        }
+        return false;
+    }
+private:
+    QWindow *window;
+};
+
+QString establishWaylandInput(QWidget *window, const QDir &directory)
+{
+    const auto display = qEnvironmentVariable("PRETTYWRITER_TEST_INPUT_DISPLAY");
+    if (display.isEmpty()) return {};
+    if (QGuiApplication::platformName() != "wayland") return "The installed editor did not use Wayland.";
+    auto *surface = window->windowHandle();
+    if (!waitFor([&] { return surface && surface->isExposed(); }))
+        return "The compositor did not expose the manuscript window.";
+    auto *view = editor(window);
+    const auto text = view->toPlainText();
+    const int position = view->textCursor().position();
+    const int anchor = view->textCursor().anchor();
+    const int scroll = view->verticalScrollBar()->value();
+    NativeShiftEvents events(surface);
+    qApp->installEventFilter(&events);
+    auto environment = QProcessEnvironment::systemEnvironment();
+    environment.insert("DISPLAY", display);
+    QString error;
+    int attempts = 0;
+    while (!events.released && attempts < 6) {
+        ++attempts;
+        QProcess input;
+        input.setProcessEnvironment(environment);
+        input.start("xdotool", {"key","--delay","20","Shift_L"});
+        if (!input.waitForFinished(1200) || input.exitStatus() != QProcess::NormalExit || input.exitCode() != 0) {
+            error = "Could not send Shift to the compositor. " + input.errorString() +
+                    " " + QString::fromUtf8(input.readAllStandardError());
+            break;
+        }
+        waitFor([&] { return events.released; }, 700);
+    }
+    qApp->removeEventFilter(&events);
+    const auto after = view->textCursor();
+    if (error.isEmpty() && !events.released)
+        error = "The manuscript window did not receive a native Shift press and release.";
+    if (error.isEmpty() && (!view->hasFocus() || text != view->toPlainText() ||
+        position != after.position() || anchor != after.anchor() ||
+        scroll != view->verticalScrollBar()->value()))
+        error = "The manuscript, selection, scroll position or focus changed while establishing keyboard input.";
+    const QJsonObject evidence{{"platform",QGuiApplication::platformName()},{"display",display},
+        {"attempts",attempts},{"nativeShiftPressed",events.pressed},{"nativeShiftReleased",events.released},
+        {"nativeScanCode",int(events.scanCode)},{"pressTime",qint64(events.pressTime)},
+        {"releaseTime",qint64(events.releaseTime)},{"error",error}};
+    output(directory.filePath("native-input.json"),QJsonDocument(evidence).toJson());
+    return error;
 }
 
 #include "editing-observations.h"
@@ -324,6 +406,11 @@ void run() {
         QApplication::exit(2); return;
     }
     auto *w = manuscriptWindow();
+    const auto inputError = establishWaylandInput(w,outputDir);
+    if (!inputError.isEmpty()) {
+        output(outputDir.filePath("first-difference.json"),QJsonDocument(QJsonObject{{"error",inputError}}).toJson());
+        QApplication::exit(2); return;
+    }
     QFile f(outputDir.filePath("steps.json"));
     if (!f.open(QIODevice::ReadOnly)) qFatal("Cannot open the editing steps");
     const auto steps = QJsonDocument::fromJson(f.readAll()).array();
