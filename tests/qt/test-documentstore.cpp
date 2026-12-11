@@ -9,6 +9,7 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
+#include <QLockFile>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTimer>
@@ -244,6 +245,11 @@ void laterRecoveryKeepsCurrentCompanions(const QString &path)
 {
     Fixture f(path, "opening manuscript");
     QByteArray names("Marina\n");
+    QStringList warnings;
+    f.store.onError = [&](const QString &message) {
+        warnings << message;
+        f.error = message;
+    };
     f.store.captureFormat = [&] {
         return DocumentStore::FormatState{{{".characters", std::nullopt, names}}};
     };
@@ -254,6 +260,8 @@ void laterRecoveryKeepsCurrentCompanions(const QString &path)
     const QString draft = f.store.draftPath();
     const QString companion = ManuscriptPath::companion(draft, ".characters");
     CHECK(!draft.isEmpty() && contents(companion) == names);
+    CHECK(warnings.size() == 1 && warnings.first().contains(QFileInfo(path).fileName()));
+    CHECK(warnings.first().contains(draft) && f.store.isDirty());
     CHECK(DocumentStore::recoveryDrafts().contains(draft));
     CHECK(!DocumentStore::recoveryDrafts().contains(companion));
 
@@ -263,7 +271,27 @@ void laterRecoveryKeepsCurrentCompanions(const QString &path)
     WAIT_FOR(f.store, f.error, f.published.size() == 2 && !f.store.isSaving());
     CHECK(contents(draft) == f.text.toUtf8());
     CHECK(contents(companion) == names);
-    CHECK(contents(path) == "external manuscript");
+    CHECK(contents(path) == "external manuscript" && warnings.size() == 1);
+
+    // Keep the draft busy across two real automatic attempts. Only the first
+    // failed recovery attempt should add a warning for this manuscript.
+    QLockFile lock(draft + ".companions-write.lock");
+    CHECK(lock.tryLock(0));
+    for (int attempt = 1; attempt <= 2; ++attempt) {
+        const int before = f.snapshots;
+        f.edit(QStringLiteral("another revision %1").arg(attempt));
+        WAIT_FOR(f.store, f.error, f.snapshots > before && !f.store.isSaving());
+        CHECK(warnings.size() == 2 && warnings.last().contains(QFileInfo(path).fileName()));
+        CHECK(warnings.last() != warnings.first() && f.store.isDirty());
+        CHECK(contents(draft) == "second local revision" && contents(companion) == names);
+        CHECK(contents(path) == "external manuscript" && f.published.size() == 2);
+    }
+    lock.unlock();
+    names += "Joana\n";
+    f.edit("recovery works again");
+    WAIT_FOR(f.store, f.error, f.published.size() == 3 && !f.store.isSaving());
+    CHECK(warnings.size() == 2 && contents(path) == "external manuscript");
+    CHECK(contents(draft) == f.text.toUtf8() && contents(companion) == names);
 }
 
 void closeDuringAutomaticSave(const QString &path)
@@ -510,11 +538,18 @@ void discardCancelsAnUntitledDraftBeforePublication()
     }
 }
 
-void blockedWriterAndSecondManuscript(const QTemporaryDir &tmp)
+void blockedWriterAndSecondManuscript(const QTemporaryDir &tmp, bool requestManualSave)
 {
-    const QString first = tmp.filePath(QStringLiteral("Cèlia.pretty.txt"));
-    const QString second = tmp.filePath("Second.pretty.txt");
+    const auto kind = requestManualSave ? QStringLiteral("manual") : QStringLiteral("automatic");
+    const QString first = tmp.filePath(QStringLiteral("Cèlia %1.pretty.txt").arg(kind));
+    const QString second = tmp.filePath(QStringLiteral("Second %1.pretty.txt").arg(kind));
+    const auto firstNames = ManuscriptPath::companion(first, ".characters");
+    const auto secondNames = ManuscriptPath::companion(second, ".characters");
     writeFile(first, "Original");
+    writeFile(firstNames, "Marina\n");
+    writeFile(secondNames, "Isabel\n");
+    FormatCompanion::Sidecar characters{".characters", QByteArray("Marina\n"), "Marina\nCèlia\n"};
+    const auto firstSnapshotNames = characters.value;
     QSemaphore entered, resume;
     DocumentStore blocked(nullptr, [&] { entered.release(); resume.acquire(); });
     QString text, error;
@@ -522,6 +557,11 @@ void blockedWriterAndSecondManuscript(const QTemporaryDir &tmp)
     CHECK(blocked.open(first, false, &text, &error));
     blocked.setSnapshotProvider([&] { return text; });
     blocked.captureMetadata = [&] { return text.toUtf8(); };
+    blocked.captureFormat = [&] { return DocumentStore::FormatState{{characters}}; };
+    blocked.onFormatPublished = [&](const QString &path, const DocumentStore::FormatState &saved) {
+        CHECK(path == first && saved.companions.size() == 1);
+        characters.opened = saved.companions.first().value;
+    };
     blocked.onPublished = [&](const QString &path, const QByteArray &snapshot) {
         CHECK(path == first);
         publications << QString::fromUtf8(snapshot);
@@ -534,25 +574,33 @@ void blockedWriterAndSecondManuscript(const QTemporaryDir &tmp)
     entered.acquire();
     for (int i = 0; i < 20; ++i) {
         text += QChar(u'a' + i);
+        characters.value += "Sailor " + QByteArray::number(i) + "\n";
         blocked.markEdited();
     }
     const QString latest = text;
     CHECK(publications.isEmpty() && contents(first) == "Original" && blocked.isDirty());
+    CHECK(contents(firstNames) == "Marina\n");
     Fixture other(second, "Other");
+    const QByteArray otherNames = "Isabel\nNora\n";
+    other.store.captureFormat = [&] {
+        return DocumentStore::FormatState{{{".characters", QByteArray("Isabel\n"), otherNames}}};
+    };
     other.edit(QStringLiteral("Second manuscript — independent.\n\n"));
     other.store.save();
     WAIT_FOR(other.store, other.error, !other.store.isDirty());
-    CHECK(contents(second) == other.text.toUtf8());
+    CHECK(contents(second) == other.text.toUtf8() && contents(secondNames) == otherNames);
     CHECK(other.published.size() == 1 && other.published.first().second == other.text.toUtf8());
-    blocked.save();
+    if (requestManualSave) blocked.save();
     resume.release();
     WAIT_FOR(blocked, error, entered.available() > 0);
     entered.acquire();
     CHECK(publications == QStringList{"First complete revision"} && blocked.isDirty());
-    CHECK(contents(first) == "First complete revision");
+    CHECK(contents(first) == "First complete revision" && contents(firstNames) == firstSnapshotNames);
     resume.release();
     WAIT_FOR(blocked, error, !blocked.isSaving() && !blocked.isDirty());
     CHECK(publications.size() == 2 && publications.last() == latest && contents(first) == latest.toUtf8());
+    CHECK(contents(firstNames) == characters.value && contents(secondNames) == otherNames);
+    CHECK(contents(second) == other.text.toUtf8() && other.published.size() == 1);
     CHECK(errors.isEmpty());
     DocumentStore reopened;
     CHECK(reopened.open(first, false, &text, &error) && text == latest);
@@ -577,7 +625,8 @@ int main(int argc, char **argv)
     qputenv("XDG_DATA_HOME", QFile::encodeName(work.filePath("private-data")));
     QCoreApplication application(argc, argv);
     oneSecondTargetUsesQuietTimeAndRemainsBounded();
-    blockedWriterAndSecondManuscript(work);
+    blockedWriterAndSecondManuscript(work, false);
+    blockedWriterAndSecondManuscript(work, true);
     automaticSaveWaitsForAnIndivisibleEdit(work.filePath("long-paste.pretty.txt"));
     discardCancelsAnUntitledDraftBeforePublication();
     datedBackupAndLatestClose(work.filePath(QStringLiteral("Títol 日本 🐦.txt")));

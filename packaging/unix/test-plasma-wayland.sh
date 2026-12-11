@@ -12,7 +12,7 @@ chmod 700 "$XDG_RUNTIME_DIR"
 unset DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS
 export XDG_SESSION_TYPE=wayland QT_QUICK_BACKEND=software QT_QPA_PLATFORM=wayland
 dbus-run-session -- sh -eu <<'WAYLAND'
-compositor= shell_pid= editor_pid=
+compositor= shell_pid= editor_pid= input_server=
 phase='starting the Wayland compositor'
 cleanup() {
     result=$?
@@ -25,7 +25,8 @@ cleanup() {
             fi
         done
     fi
-    for pid in "$editor_pid" "$shell_pid" "$compositor"; do
+    if [ -n "$input_server" ]; then : > cage-finished; fi
+    for pid in "$editor_pid" "$shell_pid" "$compositor" "$input_server"; do
         [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
     done
     wait || :
@@ -43,10 +44,23 @@ plasma)
     ;;
 cage)
     pkg query '%n %v' cage
-    # Let Cage name its own socket. Its client reports that name only once
-    # the headless output has started with the software renderer.
-    WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman cage -- sh -c \
-        'echo "$WAYLAND_DISPLAY" > cage-display; exec sleep 1200' >compositor.log 2>&1 &
+    # Cage needs a keyboard and a pointer for focus and clipboard events.
+    # Only Cage sees this virtual display. The installed editor connects to
+    # Cage through its Wayland socket. Its Qt platform is checked on each run.
+    Xvfb -screen 0 1280x800x24 -nolisten tcp -displayfd 1 > input-display &
+    input_server=$!
+    for attempt in $(jot 60); do
+        kill -0 "$input_server"
+        [ ! -s input-display ] || break
+        sleep 1
+    done
+    read -r number < input-display
+    DISPLAY=":$number" WLR_BACKENDS=x11 WLR_RENDERER=pixman cage -- sh -c '
+        echo "$WAYLAND_DISPLAY" > cage-display
+        for second in $(jot 1200); do
+            [ ! -f cage-finished ] || exit 0
+            sleep 1
+        done' >compositor.log 2>&1 &
     ;;
 *) exit 1 ;;
 esac

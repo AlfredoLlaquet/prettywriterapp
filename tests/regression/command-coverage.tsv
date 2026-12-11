@@ -33,7 +33,7 @@ characters	Characters	2	Independent UI case due in project 2
 chooseImageFile	Choose Image File	4	Independent UI case due in project 4
 chooseLinkFile	Choose Link Destination File	2	Independent UI case due in project 2
 close-tab	Close tab	1	run.py / closing
-close-window	Close window	2	Independent UI case due in project 2
+close-window	Close window	1	test-window.cpp / testWritingTools (Alt+W) and run.py / application-close
 compare-with-startup-backup	Compare with startup backup…	1	run.py / file-commands
 complete-name	Complete Name	2	Independent UI case due in project 2
 completion-accept	Insert Name Completion	5	Independent UI case due in project 5
@@ -230,7 +230,7 @@ select-word-left	Select One Word Left	2	Independent UI case due in project 2
 select-word-right	Select One Word Right	2	Independent UI case due in project 2
 set-count	Set Today’s Count	2	Independent UI case due in project 2
 set-today-s-count	Set Today’s Count…	2	Independent UI case due in project 2
-settings	Settings…	1	test-writingcommands.cpp / Settings and restart
+settings	Settings…	1	run.py / settings
 settings-menu	Open Settings Menu	2	Independent UI case due in project 2
 show-or-hide-navigation	Show or Hide Navigation	2	Independent UI case due in project 2
 show-or-hide-synonym-lists	Show or Hide Synonym Lists	5	Independent UI case due in project 5

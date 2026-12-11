@@ -22,6 +22,8 @@ def state(text, position, anchor=None, dirty=True, focus=True, readonly=False):
 
 
 def step(action, value, expect, **options):
+    if expect.get("confirmationVisible"):
+        options.setdefault("wait", True)
     return dict(action=action, value=value, expect=expect, **options)
 
 
@@ -65,13 +67,16 @@ def scripted():
 def closing():
     # Keep one named tab beside the test manuscript so tab close and reopen
     # exercise the installed writer without ending its process.
+    selected = state("New"+BEGIN, 0, 3)
     s=[step("key","Ctrl+PgUp",state(BEGIN,0,dirty=False)),
-       step("type","New",state("New"+BEGIN,3))]
+       step("type","New",state("New"+BEGIN,3)),
+       step("key","Shift+Home",selected)]
     for answer in ("Keep Editing","Escape","Window close"):
-        s += [step("menu","Window|Close tab",dict(dirty=True, text="New"+BEGIN, confirmationVisible=True),
+        s += [step("menu","Window|Close tab",dict(dirty=True, text="New"+BEGIN, position=0, anchor=3, confirmationVisible=True),
                    capture="unsaved-changes" if answer == "Keep Editing" else None),
-              step("confirm",answer,state("New"+BEGIN,3),wait=True)]
-    s += [step("menu","Window|Close tab",dict(dirty=True, text="New"+BEGIN, confirmationVisible=True)),
+              step("confirm",answer,selected,wait=True)]
+    s += [step("key","Right",state("New"+BEGIN,3)),
+          step("menu","Window|Close tab",dict(dirty=True, text="New"+BEGIN, confirmationVisible=True)),
           step("confirm","Discard and Close",state("Anchor",6,dirty=False),wait=True),
           step("menu","Window|Reopen closed tab",state(BEGIN,3,dirty=False),wait=True),
           step("key","Ctrl+PgUp",state(BEGIN,0,dirty=False)),
@@ -87,8 +92,8 @@ def file_commands():
     return [step("key","Ctrl+PgUp",state(BEGIN,0,dirty=False)),
             step("type","Now",state(text,3)),
             step("backup","",state(text,3),wait=True),
-            step("menu","File|Save As…",{"text":text,"dirty":True}),
-            step("cancel-chooser","",state(text,3),wait=True),
+            step("menu","File|Save As…",{"text":text,"dirty":True,"saveAsVisible":True},wait=True),
+            step("cancel-chooser","",dict(state(text,3),saveAsVisible=False),wait=True),
             step("open-pretty-source","",{"text":"Source","dirty":False,"tabs":3,"focus":True},wait=True)], BEGIN
 
 
@@ -120,10 +125,15 @@ def application_close(restore,live,choice,window=False):
         steps.append(step("window-close" if window else "menu","" if window else "File|Quit Pretty Writer™",
                           {"text":"Untitled draft","confirmationVisible":True}))
         names=[NAME,"Untitled"] + (["draft"] if restore else [])
-        steps.append(step("confirm",response,{} if response!="Keep Editing" else {"text":"Untitled draft","dirty":True,"focus":True,"confirmationVisible":False},
-                          names=names,wait=True))
+        expected = {}
+        if response == "Keep Editing":
+            expected = {"text":"Untitled draft","dirty":True,"focus":True,"confirmationVisible":False}
+        elif response == "Save and Close" and not restore:
+            expected = {"confirmationVisible":False,"saveAsVisible":True}
+        steps.append(step("confirm",response,expected,names=names,wait=True))
     if choice=="Save and Close" and not restore:
-        steps.append(step("cancel-chooser","",{"text":"Untitled draft","dirty":True,"focus":True,"confirmationVisible":False},wait=True))
+        steps.append(step("cancel-chooser","",{"text":"Untitled draft","dirty":True,"focus":True,
+                                                 "confirmationVisible":False,"saveAsVisible":False},wait=True))
     else: steps.append(step("finish-quit","",{}))
     return steps,first if choice=="Save and Close" else BEGIN
 
@@ -193,15 +203,25 @@ def run_generated(binary, out, seed, count, replay=None):
         drive(binary, directory, "generated", "Tide", steps, expected)
     try:
         attempt(out, operations)
-    except AssertionError:
+    except AssertionError as failure:
+        write_json(out/"failure.json", {"error":str(failure)})
         # Keep precisely the original discrepancy while reducing the sequence.
         def signature(path):
             f = path/"first-difference.json"
-            if not f.is_file(): return None
-            diff=json.loads(f.read_text())
-            expected, actual=diff["action"]["expect"],diff["observed"]
-            return diff["action"]["action"], diff["action"]["value"], sorted(k for k in expected if expected[k]!=actual.get(k))
+            try:
+                diff = json.loads(f.read_text())
+                action = diff["action"]
+                expected, actual = action["expect"], diff["observed"]
+                if not isinstance(expected, dict) or not isinstance(actual, dict):
+                    return None
+                fields = sorted(k for k in expected if expected[k] != actual.get(k))
+                return action["action"], action["value"], fields, diff.get("error")
+            except (OSError, ValueError, KeyError, TypeError):
+                return None
         wanted=signature(out)
+        # A startup or desktop failure has no editing step to shorten.
+        if wanted is None:
+            raise
         smallest=list(operations)
         chunk=max(1,len(smallest)//2)
         while chunk:
@@ -212,7 +232,7 @@ def run_generated(binary, out, seed, count, replay=None):
                 with tempfile.TemporaryDirectory() as temp:
                     try: attempt(Path(temp),trial)
                     except AssertionError:
-                        if wanted is not None and signature(Path(temp)) == wanted:
+                        if signature(Path(temp)) == wanted:
                             smallest=trial; reduced=True; break
             if not reduced: chunk//=2
         write_json(out/"minimal-operations.json",smallest)
@@ -221,6 +241,13 @@ def run_generated(binary, out, seed, count, replay=None):
 
 def write_json(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+
+
+def checked_platform(directory, requested):
+    observed = (directory/"qt-platform.txt").read_text().strip()
+    if requested in ("wayland", "xcb") and observed != requested:
+        raise AssertionError(f"Expected Qt to use {requested}. The editor used {observed}.")
+    return observed
 
 
 def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-save=false\nreopen-last=false\n"):
@@ -284,6 +311,7 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
             if restarted.returncode or not (restart/"passed").exists():
                 diff=restart/"first-difference.json"
                 raise AssertionError(f"{case}: restart differs: {diff.read_text() if diff.exists() else restarted.returncode}")
+            checked_platform(restart, env.get("QT_QPA_PLATFORM"))
         if case=="inventory":
             with Path(__file__).with_name("command-coverage.tsv").open() as reference:
                 coverage={row["command_id"]: row for row in csv.DictReader(reference,delimiter="\t")}
@@ -295,7 +323,7 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
             raise AssertionError(f"{case}: reopened UTF-8 bytes differ")
         if companion.read_bytes()!=COMPANION or anchor.read_bytes()!=b"Anchor":
             raise AssertionError(f"{case}: companion or other manuscript changed")
-        qt_platform = (out/"qt-platform.txt").read_text().strip()
+        qt_platform = checked_platform(out, env.get("QT_QPA_PLATFORM"))
         print(f"{case}: {len(steps)} expected states passed on {qt_platform}",flush=True)
 
 

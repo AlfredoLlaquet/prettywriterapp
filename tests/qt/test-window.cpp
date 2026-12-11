@@ -1082,6 +1082,78 @@ void testGroupedLiveEdits(const QTemporaryDir &tmp)
     CHECK(window.close());
 }
 
+void testLiveSaveWhileEditingPrettyText(const QTemporaryDir &tmp)
+{
+    const auto path = tmp.filePath(QStringLiteral("Cèlia’s log.pretty.txt"));
+    const auto characters = ManuscriptPath::companion(path, ".characters");
+    const QByteArray names = "Cèlia\nMarina\n";
+    QString original;
+    for (int line = 1; line <= 200; ++line)
+        original += QStringLiteral("Voyage %1 — The ferry returns.\n").arg(line);
+    original += QStringLiteral("Last entry.  \n\n\n");
+    write(path, original.toUtf8());
+    write(characters, names);
+    const int insertion = original.indexOf(QStringLiteral("The ferry"), original.indexOf("Voyage 145"));
+    CHECK(insertion > 0);
+    const QString added = QStringLiteral("◂Cèlia▸ 日本 🐦 ");
+    const QString expected = original.left(insertion) + added + original.mid(insertion);
+    Preferences prefs(tmp.filePath("editable-pretty-text.ini"));
+    prefs.settings().setValue("editor/live-save", true);
+    prefs.settings().setValue("editor/save-delay", 1);
+    prefs.settings().setValue("editor/backup", false);
+    {
+        MainWindow window(prefs);
+        window.setAttribute(Qt::WA_DeleteOnClose, false);
+        CHECK(window.loadDocument(path));
+        window.activateManuscript(false);
+        auto *editor = window.editor();
+        CHECK(until([&] { return editor->hasFocus(); }));
+        auto *inspect = window.findChild<QAction *>("prettyTextView");
+        auto *edit = window.findChild<QAction *>("editPrettyText");
+        CHECK(inspect && edit && inspect->isEnabled());
+        inspect->trigger();
+        CHECK(editor->showManuscriptMarkup() && editor->isReadOnly() && edit->isVisible());
+        edit->trigger();
+        CHECK(!editor->isReadOnly() && editor->hasFocus());
+        auto caret = editor->textCursor();
+        caret.setPosition(insertion);
+        editor->setTextCursor(caret);
+        editor->centerCursor();
+        QInputMethodEvent input;
+        input.setCommitString(added);
+        QApplication::sendEvent(editor, &input);
+        CHECK(editor->manuscriptText() == expected);
+        // Select backward so swapping the anchor and caret is observable.
+        caret = editor->textCursor();
+        const int anchor = insertion + int(added.size());
+        CHECK(caret.position() == anchor);
+        caret.setPosition(insertion, QTextCursor::KeepAnchor);
+        editor->setTextCursor(caret);
+        QApplication::processEvents();
+        const int scroll = editor->verticalScrollBar()->value();
+        const auto location = editor->cursorRect();
+        CHECK(!published(editor) && scroll > 0 && editor->viewport()->rect().intersects(location));
+        CHECK(until([&] {
+            CHECK(editor->hasFocus() && editor->showManuscriptMarkup() && !editor->isReadOnly());
+            CHECK(editor->textCursor().position() == insertion && editor->textCursor().anchor() == anchor);
+            CHECK(editor->textCursor().selectedText() == added && editor->cursorRect() == location);
+            CHECK(editor->verticalScrollBar()->value() == scroll);
+            return published(editor) && readIfAvailable(path) == expected.toUtf8();
+        }));
+        CHECK(read(characters) == names && editor->document()->isUndoAvailable());
+        CHECK(window.close());
+    }
+    MainWindow reopened(prefs);
+    reopened.setAttribute(Qt::WA_DeleteOnClose, false);
+    CHECK(reopened.loadDocument(path));
+    auto *inspect = reopened.findChild<QAction *>("prettyTextView");
+    CHECK(inspect && inspect->isEnabled());
+    if (!reopened.editor()->showManuscriptMarkup()) inspect->trigger();
+    CHECK(reopened.editor()->showManuscriptMarkup() && reopened.editor()->manuscriptText() == expected);
+    CHECK(read(path) == expected.toUtf8() && read(characters) == names);
+    CHECK(reopened.close());
+}
+
 void testKeyboardLayouts(const QTemporaryDir &tmp)
 {
     Preferences prefs(tmp.filePath("key-layouts.ini"));
@@ -1342,6 +1414,7 @@ int main(int argc, char **argv)
     testManuscriptLinks(tmp);
     testWritingTools(tmp);
     testGroupedLiveEdits(tmp);
+    testLiveSaveWhileEditingPrettyText(tmp);
     testKeyboardLayouts(tmp);
     testGenericWindow(tmp);
     testDialogs(tmp);

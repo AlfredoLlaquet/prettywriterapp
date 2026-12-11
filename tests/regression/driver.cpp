@@ -71,11 +71,20 @@ QMessageBox *visibleConfirmation(QWidget *window)
     return nullptr;
 }
 
+QFileDialog *visibleSaveAs(QWidget *window)
+{
+    for (auto *dialog : window->findChildren<QFileDialog *>())
+        if (dialog->isVisible() && dialog->acceptMode() == QFileDialog::AcceptSave) return dialog;
+    return nullptr;
+}
+
 void captureWindow(QWidget *window, const QDir &directory, const QString &name)
 {
     window->grab().save(directory.filePath(name + ".png"));
     if (auto *box = visibleConfirmation(window))
         box->grab().save(directory.filePath(name + "-dialog.png"));
+    if (auto *dialog = visibleSaveAs(window))
+        dialog->grab().save(directory.filePath(name + "-save-as.png"));
 }
 
 QJsonObject snapshot(QWidget *w) {
@@ -89,6 +98,7 @@ QJsonObject snapshot(QWidget *w) {
     return {{"text",e->toPlainText()}, {"position",cursor.position()}, {"anchor",cursor.anchor()},
             {"focus",e->hasFocus()}, {"confirmationVisible",confirmation != nullptr},
             {"confirmationFocus",confirmation && focused && focused->window() == confirmation},
+            {"saveAsVisible",visibleSaveAs(w) != nullptr},
             {"dirty",title.startsWith(QStringLiteral("• "))},
             {"line",cursor.blockNumber()}, {"scroll",e->verticalScrollBar()->value()},
             {"readonly",e->isReadOnly()}, {"tab",title}, {"tabs",tabs->count()}};
@@ -196,8 +206,9 @@ QString perform(const QJsonObject &s, QWidget *w) {
     } else if (op == "window-close") {
         w->close();
     } else if (op == "confirm") {
-        auto *box = visibleConfirmation(w);
-        if (!box) return "The close confirmation did not open.";
+        QMessageBox *box = nullptr;
+        if (!waitFor([&] { return (box = visibleConfirmation(w)) != nullptr; }))
+            return "The close confirmation did not open.";
         for (const auto &name : s.value("names").toArray())
             if (!box->informativeText().contains(name.toString(),Qt::CaseInsensitive))
                 return "The confirmation does not name " + name.toString() + ": " + box->informativeText();
@@ -278,11 +289,12 @@ QString perform(const QJsonObject &s, QWidget *w) {
                QJsonDocument(rows).toJson());
         table->window()->close();
     } else if (op == "cancel-chooser") {
-        for (auto *widget : QApplication::topLevelWidgets())
-            if (auto *chooser = qobject_cast<QFileDialog *>(widget); chooser && chooser->isVisible()) {
-                chooser->reject(); return {};
-            }
-        return "No file chooser to cancel.";
+        // A named tab may still be saving when the writer confirms closing
+        // the group. The untitled tab's chooser opens after that write.
+        QFileDialog *chooser = nullptr;
+        if (!waitFor([&] { return (chooser = visibleSaveAs(w)) != nullptr; }, 9000))
+            return "Save Manuscript As did not open.";
+        chooser->reject();
     } else return "Unknown editing action: " + op;
     return {};
 }
