@@ -22,7 +22,7 @@ The initial [FreeBSD run](https://github.com/AlfredoLlaquet/prettywriterapp/acti
 
 **December 12 · Keyboard focus after the image dialog.** Resume from development `0811c0d`. In `src/qt/referencecommands.cpp`, have Pretty Writer™ return keyboard focus to the original editor after the dialog closes, provided the manuscript is still active. Apply the same rule when the writer cancels. Explain the result in `README.md` and offline Help. In `tests/regression/area-observations.h` and `area_sessions.py`, remove the test driver's window activation. Wait for the desktop to return focus as in the double-click check. Both tests still require editor focus and the exact selection before the next keystroke.
 
-The Python checks of the test instructions passed. Repeat the complete suite, four clean installed sessions and appearance checks. Verify the package contents, source, digest and both screenshot sets. Record the results here before starting Project 5. Only ordinary development pushes select the FreeBSD 15 package alone.
+The Python checks of the test instructions passed. Follow [source 7fc21f4](https://github.com/AlfredoLlaquet/prettywriterapp/commit/7fc21f482ff9f864a5bdcbe3b81dd959c0a952f6) in [FreeBSD run 48912048431](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48912048431) and [regression run 48912048421](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/48912048421). Check the complete suite, four clean installed sessions and appearance checks. Verify the package contents, source, digest and both screenshot sets. Record the results here before starting Project 5. Only ordinary development pushes select the FreeBSD 15 package alone.
 
 ## Project 3 complete · December 11, 2026
 
