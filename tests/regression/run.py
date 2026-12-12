@@ -552,12 +552,15 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary",type=Path)
     parser.add_argument("evidence",type=Path)
-    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","file-commands","settings","stale-confirmation","application-close","navigation","assigned-shortcut","appearance","literal","literal-appearance","area","area-appearance","commands","all"),default="all")
+    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","file-commands","settings","stale-confirmation","application-close","navigation","assigned-shortcut","appearance","literal","literal-appearance","area","area-appearance","displays","commands","all"),default="all")
     parser.add_argument("--seed",type=int,default=None)
     parser.add_argument("--operations",type=int,default=20)
     parser.add_argument("--replay",type=Path)
     args=parser.parse_args()
     binary=args.binary.resolve()
+    if args.case == "displays":
+        area_sessions.displays(sys.modules[__name__],binary,args.evidence)
+        return 0
     cases={"scripted":scripted,"closing":closing,"file-commands":file_commands,"settings":settings,"stale-confirmation":stale_confirmation,"inventory":lambda:([step("inventory","",{})],BEGIN)}
     errors=[]
     if args.case in ("appearance", "area-appearance"):

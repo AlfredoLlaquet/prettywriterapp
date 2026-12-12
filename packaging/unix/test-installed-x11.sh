@@ -17,15 +17,19 @@ cleanup() {
     wait || :
 }
 trap cleanup EXIT
-Xvfb -screen 0 2560x1600x24 -nolisten tcp -displayfd 1 > display &
-server=$!
-for attempt in $(jot 60); do
-    kill -0 "$server"
-    [ ! -s display ] || break
-    sleep 1
-done
-read -r number < display
-export DISPLAY=":$number"
+start_virtual_display() {
+    : > display
+    Xvfb "$@" -nolisten tcp -displayfd 1 > display &
+    server=$!
+    for attempt in $(jot 60); do
+        kill -0 "$server"
+        [ ! -s display ] || break
+        sleep 1
+    done
+    read -r number < display
+    export DISPLAY=":$number"
+}
+start_virtual_display -screen 0 2560x1600x24
 if [ "$PRETTYWRITER_WAYLAND_DESKTOP" = plasma ]; then
     export XDG_CURRENT_DESKTOP=KDE KDE_SESSION_VERSION=6
     dbus-update-activation-environment DISPLAY XDG_CURRENT_DESKTOP KDE_SESSION_VERSION QT_QPA_PLATFORM
@@ -42,5 +46,16 @@ fi
 /usr/local/bin/prettywriter --smoke-test
 /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/x11"
 /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/x11" --case appearance
-if [ -n "$manager" ]; then kill -0 "$manager" "$shell_pid"; fi
+if [ -n "$manager" ]; then
+    kill -0 "$manager" "$shell_pid"
+else
+    # Use separate X screens so Qt can assign each one its own scale.
+    # Xvfb's RandR outputs otherwise share the same name.
+    kill "$server"
+    wait "$server" || :
+    start_virtual_display -extension RANDR -screen 0 1920x1200x24 -screen 1 2160x1500x24
+    QT_SCREEN_SCALE_FACTORS='1;1.5' QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough \
+        /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter \
+        "$PRETTYWRITER_REGRESSION_EVIDENCE/x11" --case displays
+fi
 DESKTOP

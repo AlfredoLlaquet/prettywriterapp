@@ -70,7 +70,10 @@ QJsonObject inspectEditing(QWidget *window, QPlainTextEdit *view, const QJsonObj
     if (expected.contains("windowWidth")) {
         observation["windowWidth"] = window->width();
         observation["windowHeight"] = window->height();
+        observation["displayIndex"] = int(QGuiApplication::screens().indexOf(window->screen()));
+        observation["displayName"] = window->screen()->name();
         observation["displayScale"] = window->devicePixelRatioF();
+        observation["viewportScale"] = view->viewport()->devicePixelRatioF();
         observation["screenWidth"] = window->screen()->geometry().width();
         observation["screenHeight"] = window->screen()->geometry().height();
         observation["windowColor"] = window->palette().color(QPalette::Window).name();
@@ -216,6 +219,16 @@ QString editingAction(const QJsonObject &step, QWidget *window, QPlainTextEdit *
         // editor itself must still be the manuscript window’s focus widget.
         window->activateWindow();
         return error;
+    } else if (name == "move-to-display") {
+        const auto screens = QGuiApplication::screens();
+        const int index = step["value"].toInt();
+        if (index < 0 || index >= screens.size()) return "The requested display is unavailable.";
+        auto *screen = screens.at(index);
+        window->setScreen(screen);
+        window->setGeometry(QRect(screen->geometry().topLeft() + QPoint(30,30),
+                                  QSize(step["width"].toInt(), 820)));
+        window->show();
+        window->activateWindow();
     } else if (name == "resize") {
         const int width = step["value"].toInt();
         // Hold the requested tile until the end of this scenario. A free

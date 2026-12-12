@@ -264,6 +264,41 @@ def sidebar(driver, binary, out):
     return failures
 
 
+def displays(driver, binary, out):
+    """Move one open manuscript between virtual X screens and back."""
+    width = len(IMAGE)+2
+    lines = [PROSE, driver.literal_sessions.JS, "A line of literal writing. "*10, "", "End of block.",
+             driver.literal_sessions.CLOSE, "┌"+"─"*width+"┬──────┐", "│ "+IMAGE+" │ Port │",
+             "└"+"─"*width+"┴──────┘", "After the table."]
+    text = "\n".join(lines)
+    first = at(driver, text, 0)
+    step = driver.step
+    steps = [step("position", 0, first), step("key", "F9", first), step("key", "Shift+F9", first)]
+    selection = dict(at(driver, text, 14), anchor=4)
+    point = PROSE.index("End.")+1
+    body = text.index(lines[2])
+    for screen, scale, pixels, tag in [(0,1,1140,"first"), (1,1.5,750,"second"), (0,1,1140,"return")]:
+        steps.extend([
+            step("position", 14, selection, anchor=4),
+            step("move-to-display", screen, dict(selection, displayIndex=screen, windowWidth=pixels,
+                 displayScale=scale, viewportScale=scale), width=pixels, wait=True, capture=tag+"-selection"),
+            step("measure-area", 960, selection, capture=tag),
+            step("click-wrapped", point, at(driver, text, point)),
+            step("copy", "Ctrl+Q", dict(at(driver, text, point), clipboard=PROSE,
+                 **driver.copy_hint("Paragraph")), capture=tag+"-hint"),
+            step("inspect-block-rule", 2, dict(at(driver, text, body), blockStatus="Fixed-width block · JavaScript"),
+                 capture=tag+"-block"),
+            step("picture", "click", selected(driver, text), capture=tag+"-cell", outline=True),
+            step("position", 0, first),
+            step("measure-end", tag, first, capture=tag+"-end"),
+        ])
+    edited = text[:point]+"x"+text[point:]
+    steps.extend([step("click-wrapped", point, at(driver, text, point)),
+                  step("type", "x", at(driver, edited, point+1, True))])
+    steps.extend(save_and_reopen(driver, edited, point+1))
+    driver.drive(binary, out/"displays", "displays", text, steps, edited, CONFIG)
+
+
 def run(driver, binary, out, seed, count):
     failures = sidebar(driver, binary, out)
     tests = list(pictures(driver)) + [generated(driver, seed, count)]
