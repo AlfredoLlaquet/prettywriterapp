@@ -58,7 +58,7 @@ def witnesses(driver):
     # The image must still be an object when it was inserted through the dialog.
     yield "insert-picture", "A\n\nB", [
         step("position", 2, at(driver, "A\n\nB", 2)),
-        step("picture", "insert", selected(driver, source, True), capture="inserted-picture")], CONFIG, "anchor"
+        step("picture", "insert", selected(driver, source, True), capture="inserted-picture", wait=True)], CONFIG, "anchor"
     # Start both builds with the identical source range selected. This
     # isolates each keystroke even though the old click already failed.
     end = 2 + len(IMAGE)
@@ -92,7 +92,7 @@ def pictures(driver):
     empty = source[:below] + "\nB"
     after = source[:below] + "eeee\nB"
     steps = [step("position", 2, at(driver, initial, 2)),
-             step("picture", "insert", selected(driver, source, True), capture="inserted"),
+             step("picture", "insert", selected(driver, source, True), capture="inserted", wait=True),
              step("key", "Up", at(driver, source, 0, True)),
              step("key", "Left", at(driver, source, 0, True)),
              step("key", "Down", selected(driver, source, True), capture="after-arrows"),

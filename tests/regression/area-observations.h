@@ -162,7 +162,7 @@ QString interactWithPicture(QWidget *window, QPlainTextEdit *editor, const QJson
         click(QEvent::MouseButtonDblClick);
         click(QEvent::MouseButtonRelease);
     }
-    window->activateWindow();
+    // The editor must regain focus on its own when the dialog closes.
     return problem;
 }
 

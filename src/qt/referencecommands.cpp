@@ -14,6 +14,7 @@
 #include <QFileInfo>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPointer>
 
 using namespace InlineReferences;
 
@@ -210,7 +211,7 @@ void MainWindow::editHyperlink(LinkAction action, const QTextCursor &cursor)
 
 void MainWindow::editMediaImage(bool existing, const QTextCursor &cursor)
 {
-    auto* ed = editor();
+    QPointer<ManuscriptEditor> ed = editor();
     if (ed->showManuscriptMarkup() || ed->isReadOnly()) return;
     auto caret = cursor;
     if (!existing) caret.clearSelection();
@@ -220,6 +221,9 @@ void MainWindow::editMediaImage(bool existing, const QTextCursor &cursor)
     if (existing && !original) { showNotice(tr("Place the caret on an image.")); return; }
     const auto valid = validateEditingTarget();
     const auto result = ReferenceDialogs::image(this, path(), ed->imageCache(), original, ed->wrappedImageSpace());
+    // The desktop may still be transferring keyboard focus from the dialog.
+    // Return to the original manuscript only if it is still the active tab.
+    if (ed && active_ && editor() == ed.data()) restoreEditorFocus();
     if (!result || !valid()) return;
     QString error;
     const auto image = picture(result->address, result->image);
