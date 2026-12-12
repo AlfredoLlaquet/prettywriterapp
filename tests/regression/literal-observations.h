@@ -84,6 +84,12 @@ QString checkReader(QTextDocument *document, QPlainTextEdit *writer, QTextBrowse
         ++visible;
     }
     if(visible!=paragraphs.size())return "A displayed paragraph is missing.";
+    const bool nativeCopy = qEnvironmentVariableIsSet("PRETTYWRITER_TEST_X11_COPY");
+    if (nativeCopy && QGuiApplication::platformName() != "xcb")
+        return "The X11 copy test opened on another display system.";
+    const auto directory = QDir(qEnvironmentVariable("PRETTYWRITER_TEST_DIRECTORY"));
+    const auto report = directory.filePath(writing ? "writing-view-copies.json" : "help-copies.json");
+    QJsonArray copies;
     for(const auto &entry:oracle["examples"].toArray()) {
         const auto example=entry.toObject();
         const int first=example["openingLine"].toInt()+1,last=example["closingLine"].toInt()-1;
@@ -92,10 +98,33 @@ QString checkReader(QTextDocument *document, QPlainTextEdit *writer, QTextBrowse
         const auto end=document->findBlockByNumber(displayedLines[last]);
         QTextCursor selected(start);
         selected.setPosition(end.position()+end.length()-1,QTextCursor::KeepAnchor);
-        if(writing) {writer->setTextCursor(selected);writer->copy();}
-        else {help->setTextCursor(selected);help->copy();}
-        const auto actual=QApplication::clipboard()->text();
-        if(publicationHash(actual)!=example["bodySha256"].toString())
+        if (writing) writer->setTextCursor(selected);
+        else help->setTextCursor(selected);
+        auto *clipboard = QApplication::clipboard();
+        QString error;
+        if (nativeCopy) {
+            // On the isolated Plasma X11 desktop, give each copy a real
+            // keyboard event and let Qt process the clipboard handoff.
+            QWidget *target = writing ? static_cast<QWidget *>(writer) : help;
+            if (!writing) help->setFocus();
+            if (!waitFor([&] { return target->hasFocus(); }))
+                return "The reference reader did not receive keyboard focus for Copy.";
+            bool changed = false;
+            QProcess keys;
+            QObject::connect(clipboard, &QClipboard::dataChanged, &keys, [&] { changed = true; });
+            keys.start("xdotool", {"key", "--delay", "25", "ctrl+c"});
+            if (!waitFor([&] { return keys.state() == QProcess::NotRunning && changed; }, 3000)
+                || keys.exitStatus() != QProcess::NormalExit || keys.exitCode() != 0)
+                error = "X11 did not complete Copy for " + example["name"].toString() + ".";
+        } else if (writing) writer->copy();
+        else help->copy();
+        const auto actual = publicationHash(clipboard->text());
+        copies.append(QJsonObject{{"name", example["name"]}, {"nativeShortcut", nativeCopy},
+                                  {"expected", example["bodySha256"]}, {"observed", actual},
+                                  {"ownsClipboard", clipboard->ownsClipboard()}, {"error", error}});
+        output(report, QJsonDocument(copies).toJson());
+        if (!error.isEmpty()) return error;
+        if(actual!=example["bodySha256"].toString())
             return QString("%1 copied the wrong characters for %2.").arg(writing?"Writing View":"Help",example["name"].toString());
     }
     return {};

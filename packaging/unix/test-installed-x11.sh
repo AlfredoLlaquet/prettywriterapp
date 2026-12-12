@@ -42,10 +42,13 @@ if [ "$PRETTYWRITER_WAYLAND_DESKTOP" = plasma ]; then
     gdbus wait --session --timeout 90 org.kde.plasmashell
     gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
         --method org.freedesktop.DBus.Properties.Get org.kde.PlasmaShell shell | grep -F org.kde.plasma.desktop
+    export PRETTYWRITER_TEST_X11_COPY=1
 fi
 /usr/local/bin/prettywriter --smoke-test
-/usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/x11"
-/usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/x11" --case appearance
+# Keep independent appearance evidence even when an editing check fails.
+result=0
+/usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/x11" || result=1
+/usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/x11" --case appearance || result=1
 if [ -n "$manager" ]; then
     kill -0 "$manager" "$shell_pid"
 else
@@ -56,6 +59,7 @@ else
     start_virtual_display -extension RANDR -screen 0 1920x1200x24 -screen 1 2160x1500x24
     QT_SCREEN_SCALE_FACTORS='1;1.5' QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough \
         /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter \
-        "$PRETTYWRITER_REGRESSION_EVIDENCE/x11" --case displays
+        "$PRETTYWRITER_REGRESSION_EVIDENCE/x11" --case displays || result=1
 fi
+exit "$result"
 DESKTOP
