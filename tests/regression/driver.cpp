@@ -230,7 +230,11 @@ QString perform(const QJsonObject &s, QWidget *w) {
     }
     if (op == "inspect-publication") return inspectPublication(w,e,s);
     if (op == "type") {
-        for (const auto c : argument) key(e, c.toUpper().unicode(), {}, QString(c));
+        for (const auto c : argument) {
+            QWidget *target = s["atFocus"].toBool() ? QApplication::focusWidget() : e;
+            if (target != e) return "The next keystroke would miss the manuscript.";
+            key(target, c.toUpper().unicode(), {}, QString(c));
+        }
     } else if (op == "key") {
         const auto seq = QKeySequence::fromString(argument, QKeySequence::PortableText);
         if (seq.count() != 1) return "Expected one key combination.";
@@ -454,9 +458,18 @@ void run() {
         auto error = perform(step,w);
         if (i+1<steps.size() && steps.at(i+1).toObject().value("action")=="finish-quit" && error.isEmpty()) continue;
         const auto expected = step.value("expect").toObject();
-        QJsonObject actual;
+        QJsonObject actual, firstFocusDifference;
+        QElapsedTimer elapsed;
+        elapsed.start();
         const auto matches = [&] {
             actual = snapshot(w,expected);
+            if (expected["focus"].toBool() && !actual["focus"].toBool() && firstFocusDifference.isEmpty()) {
+                const auto *focused = QApplication::focusWidget();
+                firstFocusDifference = {{"manuscriptWindowActive", w->isActiveWindow()},
+                    {"editorIsWindowTarget", w->focusWidget() == editor(w)},
+                    {"focusedWidget", focused ? focused->objectName() : QString()},
+                    {"focusedClass", focused ? QString::fromLatin1(focused->metaObject()->className()) : QString()}};
+            }
             for (auto it=expected.begin(); it!=expected.end(); ++it)
                 if (actual.value(it.key()) != it.value()) return false;
             return true;
@@ -465,6 +478,10 @@ void run() {
         if (error.isEmpty()) match = waitFor(matches, step.value("wait").toBool() ? 9000 : 140);
         else actual = snapshot(w,expected);
         QJsonObject record{{"step",i+1}, {"action",step}, {"observed",actual}};
+        if (!firstFocusDifference.isEmpty()) {
+            record.insert("firstFocusDifference", firstFocusDifference);
+            record.insert("elapsedMilliseconds", elapsed.elapsed());
+        }
         if (!error.isEmpty()) record.insert("error",error);
         const auto encoded = QJsonDocument(record).toJson(QJsonDocument::Compact);
         trace.write(encoded + '\n');

@@ -52,6 +52,14 @@ QJsonObject inspectEditing(QWidget *window, QPlainTextEdit *view, const QJsonObj
                             {"undo",view->document()->isUndoAvailable()},
                             {"redo",view->document()->isRedoAvailable()}};
     if (expected.contains("clipboard")) observation["clipboard"] = QApplication::clipboard()->text();
+    if (expected.contains("navigationVisible")) {
+        const auto *panel = window->findChild<QWidget *>("sidebar");
+        if (panel) observation["navigationVisible"] = panel->isVisible();
+    }
+    if (expected.contains("synonymsVisible")) {
+        const auto *panel = window->findChild<QWidget *>("synonymPanel");
+        if (panel) observation["synonymsVisible"] = panel->isVisible();
+    }
     if (expected.contains("blockStatus")) {
         auto *footer=visibleLabel(window,"documentStatus");
         const auto text=footer ? footer->text() : QString();

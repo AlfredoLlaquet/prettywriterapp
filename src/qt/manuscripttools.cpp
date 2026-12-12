@@ -140,6 +140,8 @@ void MainWindow::showPanel(QWidget *panel, bool show, int &preferredWidth)
         editor()->setFocus();
         return;
     }
+    auto *manuscript = editor();
+    const bool keepWriting = manuscript && focusWidget() == manuscript;
     auto sizes = split_->sizes();
     const int index = split_->indexOf(panel);
     const int editorIndex = split_->indexOf(tabs_);
@@ -149,6 +151,10 @@ void MainWindow::showPanel(QWidget *panel, bool show, int &preferredWidth)
     sizes[editorIndex] = qMax(1, sizes[editorIndex] - width);
     panel->show();
     split_->setSizes(sizes);
+    // Showing a panel while writing must leave the next keystroke in the
+    // manuscript. Commands that search a panel focus its field afterward.
+    if (keepWriting && editor() == manuscript)
+        manuscript->setFocus(Qt::ShortcutFocusReason);
 }
 
 void MainWindow::showSidebar(bool show)

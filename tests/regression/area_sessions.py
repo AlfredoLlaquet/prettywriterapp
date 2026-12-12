@@ -216,6 +216,11 @@ def generated(driver, seed, count):
 
 
 
+def navigation(driver, expected, visible):
+    # Check the panel and keyboard focus together before sending another key.
+    return driver.step("key", "F9", dict(expected, navigationVisible=visible), wait=True)
+
+
 def sidebar(driver, binary, out):
     failures = []
     previous = os.environ.get("QT_SCALE_FACTOR")
@@ -230,9 +235,9 @@ def sidebar(driver, binary, out):
                 step = driver.step
                 text = source
                 steps = [step("position", 0, at(driver, text, 0)),
-                         step("key","F9",at(driver, text, 0)),
-                         step("key","Shift+F9",at(driver, text, 0)),
-                         step("resize",1140,dict(windowWidth=1140,displayScale=scale),wait=True),
+                         navigation(driver, at(driver, text, 0), False),
+                         step("key","Shift+F9",dict(at(driver, text, 0), synonymsVisible=False),wait=True),
+                         step("resize",1140,dict(at(driver, text, 0),windowWidth=1140,displayScale=scale),wait=True),
                          step("measure-area",960,at(driver, text, 0),capture="wide"),
                          step("resize",750,dict(at(driver, text, 0),windowWidth=750,displayScale=scale),
                               tiled=True,wait=True),
@@ -243,14 +248,21 @@ def sidebar(driver, binary, out):
                         steps.append(step("menu","Format|Edit Pretty Text",
                                           dict(at(driver, text, point, True, True),readonly=False)))
                     expected = dict(at(driver, text, point if raw else 0, raw, raw),readonly=False)
-                    steps.append(step("key","F9",expected))
+                    steps.append(navigation(driver, expected, True))
                     steps.append(step("measure-area",960,expected,capture=f"with-panel-{int(raw)}"))
                     steps.append(step("click-wrapped",point,dict(at(driver,text,point,raw,raw),readonly=False)))
                     text=text[:point]+"x"+text[point:]
                     point += 1
                     edited = dict(at(driver,text,point,True,raw),readonly=False)
-                    steps.extend([step("type","x",edited),
-                                  step("key","F9",edited),
+                    steps.extend([step("type","x",edited,atFocus=True),
+                                  navigation(driver, edited, False),
+                                  navigation(driver, edited, True)])
+                    # Without clicking again, type through the current focus widget.
+                    text=text[:point]+"y"+text[point:]
+                    point += 1
+                    edited = dict(at(driver,text,point,True,raw),readonly=False)
+                    steps.extend([step("type","y",edited,atFocus=True),
+                                  navigation(driver, edited, False),
                                   step("measure-end",f"panel-{int(raw)}",edited,capture=f"after-edit-{int(raw)}")])
                 steps.append(step("key","Ctrl+Shift+F9",at(driver,text,point,True)))
                 steps.extend(save_and_reopen(driver,text,point))
@@ -273,7 +285,8 @@ def displays(driver, binary, out):
     text = "\n".join(lines)
     first = at(driver, text, 0)
     step = driver.step
-    steps = [step("position", 0, first), step("key", "F9", first), step("key", "Shift+F9", first)]
+    steps = [step("position", 0, first), navigation(driver, first, False),
+             step("key", "Shift+F9", dict(first, synonymsVisible=False), wait=True)]
     selection = dict(at(driver, text, 14), anchor=4)
     point = PROSE.index("End.")+1
     body = text.index(lines[2])

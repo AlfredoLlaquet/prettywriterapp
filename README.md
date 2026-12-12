@@ -422,6 +422,8 @@ The status line names a file while Pretty Writer™ opens, imports, or exports i
 
 On a wide screen, Pretty Writer™ centers the manuscript and limits its width to 960 pixels. In a narrower window, the manuscript uses all the space between the side panels. If you open a panel or resize the window, the words wrap again. Your selection and your place in the text stay put.
 
+While writing, press <kbd data-command="show-or-hide-navigation">F9</kbd> to show or hide Navigation or <kbd data-command="show-or-hide-synonym-lists">Shift+F9</kbd> to show or hide the synonym lists. You can keep typing in the manuscript without clicking back in the text.
+
 To set your own limit, open **Settings → Writing → Maximum writing area width (pixels)**. Enter a whole number of pixels, or enter zero for **Full pane width**. You can see the result in each open manuscript. Choose **Apply** to keep the width, **OK** to keep it and close Settings, or **Cancel** to restore the previous width.
 
 The setting applies to Writing View and Pretty Text in both writing modes. You can scroll sideways in a wide table or on a long fixed-width line without moving the surrounding prose. Changing the width leaves your saved manuscript and exports unchanged.
