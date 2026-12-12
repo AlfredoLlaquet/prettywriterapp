@@ -162,7 +162,13 @@ def pictures(driver):
             new = marked+"\nCrumb 2: : "
             steps.append(step("key", "Ctrl+N", at(driver, new, len(new), True)))
             marked, end = new, len(new)-1
-        yield "existing-"+mode, mixed, steps+save_and_reopen(driver, marked, end+1), marked
+        steps.extend(save_and_reopen(driver, marked, end+1))
+        if mode != "crumb":
+            # Repeat the same close after reopening with the caret beside
+            # the picture. The second close has no pending save.
+            steps.extend([step("menu", "Window|Close tab", at(driver, "Anchor", 6), wait=True),
+                          step("menu", "Window|Reopen closed tab", at(driver, marked, end+1), wait=True)])
+        yield "existing-"+mode, mixed, steps, marked
 
     width = len(IMAGE)+2
     top, bottom = "┌"+"─"*width+"┬──────┐", "└"+"─"*width+"┴──────┘"
@@ -228,7 +234,8 @@ def sidebar(driver, binary, out):
                          step("key","Shift+F9",at(driver, text, 0)),
                          step("resize",1140,dict(windowWidth=1140,displayScale=scale),wait=True),
                          step("measure-area",960,at(driver, text, 0),capture="wide"),
-                         step("resize",750,dict(windowWidth=750),wait=True),
+                         step("resize",750,dict(at(driver, text, 0),windowWidth=750,displayScale=scale),
+                              tiled=True,wait=True),
                          step("measure-area",960,at(driver, text, 0),capture="tiled")]
                 for raw in (False,True):
                     if raw:

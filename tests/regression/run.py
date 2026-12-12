@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import platform
 import random
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -261,6 +262,26 @@ def checked_platform(directory, requested):
     return observed
 
 
+def record_interrupted_step(binary, home, out, steps, returncode):
+    # On a crash the editor cannot write its usual first-difference report.
+    trace = out/"actual.jsonl"
+    completed = len(trace.read_bytes().splitlines()) if trace.exists() else 0
+    action = steps[completed] if completed < len(steps) else "exit"
+    write_json(out/"first-difference.json", {"step": completed+1, "action": action,
+                                            "error": f"The editor stopped on signal {-returncode}."})
+    # Inspect only a core from this disposable test. Keep the stack trace,
+    # and let the temporary directory remove the memory dump.
+    core = home/(binary.name+".core")
+    debugger = shutil.which("lldb")
+    if core.is_file() and debugger:
+        with (out/"stack.txt").open("w") as log:
+            try:
+                subprocess.run([debugger, "--no-lldbinit", "-b", "-c", str(core), str(binary),
+                                "-o", "bt"], stdout=log, stderr=subprocess.STDOUT, timeout=25)
+            except (OSError, subprocess.TimeoutExpired) as error:
+                print(error, file=log)
+
+
 def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-save=false\nreopen-last=false\n"):
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="prettywriter-check-") as temp:
@@ -299,7 +320,11 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
             # Observe the native title sent to KWin, independent of Qt's widget title.
             env["WAYLAND_DEBUG"]="client"
         with (out/"process.log").open("w") as log:
-            result=subprocess.run(command,stdout=log,stderr=subprocess.STDOUT,env=env,timeout=max(40,len(steps)*.2+20))
+            result=subprocess.run(command,stdout=log,stderr=subprocess.STDOUT,env=env,
+                                  cwd=home if sys.platform.startswith("freebsd") else None,
+                                  timeout=max(40,len(steps)*.2+20))
+        if result.returncode < 0 and not (out/"first-difference.json").exists():
+            record_interrupted_step(binary,home,out,steps,result.returncode)
         if result.returncode or not (out/"passed").exists():
             location=out/"first-difference.json"
             if location.exists(): print(location.read_text(),file=sys.stderr)

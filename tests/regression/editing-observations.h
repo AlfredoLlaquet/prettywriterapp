@@ -217,7 +217,11 @@ QString editingAction(const QJsonObject &step, QWidget *window, QPlainTextEdit *
         window->activateWindow();
         return error;
     } else if (name == "resize") {
-        window->resize(step["value"].toInt(), 660);
+        const int width = step["value"].toInt();
+        // Hold the requested tile until the end of this scenario. A free
+        // resize on Plasma X11 can turn 1,125 physical pixels into 1,124.
+        if (step["tiled"].toBool()) window->setFixedWidth(width);
+        window->resize(width, 660);
     } else if (name == "position") {
         const int position = step["value"].toInt();
         QTextCursor cursor(view->document());

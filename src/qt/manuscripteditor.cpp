@@ -620,10 +620,16 @@ ManuscriptEditor::ManuscriptEditor(QWidget *parent)
 
 ManuscriptEditor::~ManuscriptEditor()
 {
-    // Removing a syntax highlighter can emit document and cursor signals.
+    // Removing the formats can prompt the desktop input method to ask for
+    // the font and caret rectangle again. Detach while the highlighter still
+    // owns its fonts and the document still uses the illustrated layout.
     disconnect(this, nullptr, this, nullptr);
-    static_cast<CrumbLayout *>(document()->documentLayout())->model = nullptr;
+    highlighter_->setDocument(nullptr);
+    auto *layout = static_cast<CrumbLayout *>(document()->documentLayout());
+    layout->editor = nullptr;
+    layout->model = nullptr;
     delete highlighter_;
+    highlighter_ = nullptr;
 }
 
 int ManuscriptEditor::clampPosition(int value) const

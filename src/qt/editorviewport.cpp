@@ -240,8 +240,7 @@ void ManuscriptEditor::paintEvent(QPaintEvent *event)
         markerTop = firstVirtualRowTop();
     const bool visible = markerTop < viewport()->height() && markerTop + rowPitch() > 0;
     if (visible) {
-        const int margin = qRound(document()->documentMargin());
-        endMarker_->setGeometry(margin, markerTop, qMax(0, viewport()->width() - 2 * margin), rowPitch());
+        positionEndMarker(markerTop, rowPitch());
         endMarker_->lower();
     }
     endMarker_->setVisible(visible);
@@ -249,6 +248,12 @@ void ManuscriptEditor::paintEvent(QPaintEvent *event)
         QPainter p(viewport());
         p.fillRect(virtualCaretRect(), palette().text());
     }
+}
+
+void ManuscriptEditor::positionEndMarker(int top, int height)
+{
+    const int margin = qRound(document()->documentMargin());
+    endMarker_->setGeometry(margin, top, qMax(0, viewport()->width() - 2 * margin), height);
 }
 
 int ManuscriptEditor::rowPitch() const
@@ -433,6 +438,9 @@ void ManuscriptEditor::resizeEvent(QResizeEvent *e)
     const int margin = viewport()->width() > 56 ? 8 : 0;
     if (document()->documentMargin() != margin)
         document()->setDocumentMargin(margin);
+    // The scrollbar can change the viewport between paints. Keep the label
+    // centered immediately. The next paint measures the last line after wrapping.
+    if (endMarker_) positionEndMarker(endMarker_->y(), endMarker_->height());
     // QAbstractScrollArea sends viewport resizes here. A scrollbar takes space
     // from table columns even when the editor's outer size stays the same.
     if (e->size().width() != e->oldSize().width() && !tableWidthRefreshQueued_) {

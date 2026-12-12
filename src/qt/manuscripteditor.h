@@ -318,6 +318,7 @@ private:
     void finishOpeningViewport();
     void clearAlignment();
     void fitWritingArea();
+    void positionEndMarker(int top, int height);
     bool fittingArea_ = false;
     QLabel* endMarker_ = nullptr;
     void setTopInset(int value);

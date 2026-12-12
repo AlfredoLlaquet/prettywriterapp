@@ -473,6 +473,27 @@ void pictureSpacing(const QTemporaryDir &directory)
     CHECK(editor.manuscriptText()==floating+"dock");
 }
 
+void markerBeforeRepaint()
+{
+    scenario="the viewport changes width before the next paint";
+    ManuscriptEditor editor;
+    editor.resize(750,520);
+    editor.show();
+    for (bool raw : {false,true}) {
+        editor.setShowManuscriptMarkup(raw);
+        settle();
+        auto *marker=editor.viewport()->findChild<QLabel *>("endOfManuscript");
+        CHECK(marker && marker->isVisible());
+        for (int delta : {-14,14}) {
+            const int before=editor.viewport()->width();
+            editor.resize(editor.width()+delta,editor.height());
+            CHECK(editor.viewport()->width()==before+delta);
+            CHECK(2*marker->x()+marker->width()==editor.viewport()->width());
+            settle();
+        }
+    }
+}
+
 void endMarker()
 {
     ManuscriptEditor editor;
@@ -556,6 +577,7 @@ int main(int argc, char **argv)
     QTemporaryDir directory;
     CHECK(directory.isValid());
     pictureSpacing(directory);
+    markerBeforeRepaint();
     endMarker();
     fontsAndSettings(directory);
     renderedTitles();
