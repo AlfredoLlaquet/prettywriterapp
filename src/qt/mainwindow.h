@@ -75,14 +75,14 @@ private:
     void buildMenu();
     void buildMediaMenus(QMenu* edit, QMenu* insert);
     void updateMediaActions();
-    enum class LinkAction { Create, Edit, Shortcut };
+    enum class LinkAction { Create, Edit, Shortcut, Remove };
     void editHyperlink(LinkAction action, const QTextCursor &cursor);
     void showManuscriptView(bool source);
     void toggleManuscriptView();
     std::function<bool()> validateEditingTarget();
     bool mediaAvailableAt(const QString &id, ManuscriptEditor *editor, const QTextCursor &cursor) const;
     QString currentLocation_, footerLocation_;
-    void copyAddress(bool title);
+    void copyAddress(bool title, const QTextCursor &cursor);
     void editMediaImage(bool existing, const QTextCursor &cursor);
     QAction *hyperlinkAction_ = nullptr, *editExistingHyperlink_ = nullptr, *imageEdit_ = nullptr, *imageInsert_ = nullptr;
     QAction *titleAddress_ = nullptr, *paragraphAddress_ = nullptr;

@@ -481,6 +481,9 @@ void ManuscriptEditor::resizeEvent(QResizeEvent *e)
 
 void ManuscriptEditor::mousePressEvent(QMouseEvent *e)
 {
+    // Do not let a right press clear a virtual caret or the viewport inset
+    // before Qt delivers the corresponding context menu event.
+    if (e->button() == Qt::RightButton) { e->accept(); return; }
     finishTyping();
     if (e->button() == Qt::LeftButton && !(e->modifiers() & ~Qt::ShiftModifier) && !virtualTop_) {
         bool trailing = false;
@@ -554,6 +557,7 @@ void ManuscriptEditor::mouseMoveEvent(QMouseEvent* e)
 
 void ManuscriptEditor::mouseReleaseEvent(QMouseEvent* e)
 {
+    if (e->button() == Qt::RightButton) { e->accept(); return; }
     if (draggingAcrossTable_ && e->button() == Qt::LeftButton) {
         draggingAcrossTable_ = false;
         e->accept();

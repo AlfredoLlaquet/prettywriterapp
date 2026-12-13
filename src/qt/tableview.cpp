@@ -214,6 +214,15 @@ QRectF Row::caret(int column, int offset, bool trailing) const
     return {line.text.cursorToX(v - line.paragraphStart), line.text.y(), 1, line.text.height()};
 }
 
+bool Row::onBorder(QPointF point) const
+{
+    const qreal radius = border_ == PrettyTable::Border::Double ? 2.25 : 1.25;
+    if (point.y() <= radius || point.y() >= height_ - radius) return true;
+    return std::any_of(edges_.cbegin(), edges_.cend(), [&](qreal edge) {
+        return qAbs(point.x() - edge) <= radius;
+    });
+}
+
 PrettyTable::Position Row::hit(QPointF point, bool onCharacter, bool* trailing) const
 {
     const auto it = std::upper_bound(edges_.cbegin(), edges_.cend(), point.x());

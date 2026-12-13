@@ -139,9 +139,9 @@ void ManuscriptEditor::deleteMonospacedBlock()
     replaceTableSource(start, end, {}, 0);
 }
 
-void ManuscriptEditor::copyMonospacedBlock() const
+void ManuscriptEditor::copyMonospacedBlock(const QTextCursor &cursor) const
 {
-    if (const auto range = Monoblock::at(textCursor().block()))
+    if (const auto range = Monoblock::at(cursor.block()))
         QApplication::clipboard()->setText(contents(*range));
 }
 

@@ -62,14 +62,7 @@ void CommandShortcuts::addLocalCommands()
         [this](QWidget *) { if (window_.lineStyle_->isEnabled()) { window_.lineStyle_->setFocus(); window_.lineStyle_->showPopup(); } });
     window_.editPrettyText_->setProperty("writerHintCommand", "editPrettyText");
     const auto editor = [this] { return window_.editor(); };
-    add("cut", QObject::tr("Cut"), QObject::tr("Manuscript"), Manuscript, "Ctrl+X / Shift+Delete",
-        [editor](QWidget *) { if (!editor()->isReadOnly()) editor()->cut(); });
-    add("copy", QObject::tr("Copy"), QObject::tr("Manuscript"), Manuscript, "Ctrl+C / Ctrl+Insert",
-        [editor](QWidget *) { editor()->copy(); });
-    add("paste", QObject::tr("Paste"), QObject::tr("Manuscript"), Manuscript, "Ctrl+V / Shift+Insert",
-        [editor](QWidget *) { if (!editor()->isReadOnly()) editor()->paste(); });
-    add("select-all", QObject::tr("Select All"), QObject::tr("Manuscript"), Manuscript, "Ctrl+A",
-        [editor](QWidget *) { editor()->selectAll(); });
+    addObjectCommands();
 #ifdef Q_OS_MACOS
     for (const auto &id : {"cut", "copy", "paste", "select-all"}) {
         const auto key = commands_[id].defaults.first()[0].key();

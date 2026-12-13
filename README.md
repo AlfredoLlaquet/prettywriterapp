@@ -14,6 +14,7 @@ Write a novel in Generic mode, or keep a collection of numbered pieces in Crumb 
 - [Writing prose](#from-a-page-of-notes-to-a-whole-book) · [Writing crumbs](#writing-crumbs-in-crumb-mode) · [Word counts](#how-words-are-counted) · [Statistics and daily count](#statistics-and-daily-count)
 - [Pretty Text and formatting](#read-the-underlying-pretty-text) · [Edit the source](#editing-pretty-text-directly) · [Titles](#titles-and-emphasis) · [Spacing and tabs](#paragraph-spacing-tabs-and-lists) · [Smart lists](#smart-lists) · [Dividers](#dividers)
 - [Tables](#tables) · [Links to files and passages](#hyperlinks) · [Images](#images) · [Fixed-width blocks](#fixed-width-blocks)
+- [Right-click menu](#right-click-menu) · [Command Palette](#command-palette) · [What’s new in 0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/blob/development/packaging/release/changes/0.7.0.md)
 - [Windows and tabs](#working-with-several-documents) · [Writing area width](#fit-the-writing-area-to-your-window) · [Writing and navigation](#writing-and-navigation) · [Keyboard shortcuts](#keyboard-shortcuts) · [Movement selections](#live-movement-selections) · [Panel layouts](#arrange-panels-and-columns) · [Unicode symbols](#insert-a-unicode-symbol)
 - [Find and replace](#find-and-replace) · [Characters, recurring terms, and spelling](#characters-recurring-and-spelling) · [Dictionaries](#links-word-selection-and-dictionaries) · [Bookmarks and backups](#bookmarks-and-saves)
 - [Nerd Section](#nerd-section) · [On-disk format](#plain-text-file-format) · [Source builds](#build-and-run-from-source) · [Verify a download](#verify-a-download) · [License](#license-and-warranty)
@@ -168,6 +169,8 @@ The third piece is both **Cranolo 3** and **Night Audit #2**. Its header number 
 On screen, the header is italic, the title is bold, and the body uses your chosen writing font. <kbd data-command="nextTitle">Alt+Down</kbd> and <kbd data-command="previousTitle">Alt+Up</kbd> move forward and back between titles and bodies. <kbd data-command="next-paragraph">Ctrl+Down</kbd> moves to the next nonblank crumb. The **Words** row in the navigation panel counts the current crumb’s header, title, and body. It leaves out the collection title. The digits turn bold red at 121 words for an ordinary crumb and at 35 for an Onslaught. You can keep writing at any length.
 
 Press <kbd data-command="copy-crumb">Ctrl+Q</kbd> to copy the current crumb. The copy leaves out the line break and, for the first crumb, the collection title. In Generic mode the same shortcut copies the current paragraph. In Crumb mode, <kbd data-command="copy-lowercase-header">Ctrl+1</kbd> copies just the lowercase header. For example, the header `Bóci 1` becomes `bóci 1`. Both commands leave your caret and selection in place. A message beside the caret tells you what you copied and disappears after about two seconds. If there is no crumb or header to copy, your clipboard stays as it was.
+
+When you use **Copy crumb** in Writing View, the clipboard holds two versions of an illustrated crumb. Paste into Writing View and the picture reference travels with the words. Paste into a plain text editor and a single `●` marks the picture’s place. To copy the full reference as text, switch to Pretty Text first.
 
 Each new piece appears immediately in **Visit history**. Its entry updates as you type the title. Two pieces with the same title still have separate entries.
 
@@ -491,6 +494,8 @@ On a Mac, **Ctrl** means the physical **Control** key and **Alt** means **Option
 | <kbd data-command="save">Ctrl+S</kbd> / <kbd data-command="save-as">Ctrl+Shift+S</kbd> | Save / Save As |
 | <kbd data-command="undo">Ctrl+Z</kbd> / <kbd data-command="redo">Ctrl+Shift+Z</kbd> | Undo / redo a run of typing, Backspaces, or forward Deletes |
 | <kbd data-command="new-window">Ctrl+Shift+N</kbd> / <kbd data-command="close-window">Alt+W</kbd> | Open a new window / close the current window from the writing area |
+| **Menu** or **Shift+F10** | Open the [right-click menu](#right-click-menu) at the caret or on the selected object |
+| <kbd data-command="commandPalette">Ctrl+Shift+P</kbd> | Open the [Command Palette](#command-palette). The Mac default is Command+Shift+P |
 | <kbd data-command="settings">Ctrl+,</kbd> / <kbd data-command="file-menu">F10</kbd> / <kbd data-command="keyboard-shortcuts">F1</kbd> | Settings / File menu / keyboard shortcut editor |
 | <kbd data-command="correct-word-at-caret">Ctrl+.</kbd> | Choose a spelling correction for the word at the caret |
 
@@ -509,6 +514,39 @@ Undo immediately after <kbd data-command="new-crumb">Ctrl+N</kbd> returns the cu
 Hover over **Characters**, **Recurring**, **Visit History**, **Genres**, or **Titles** to see the shortcuts for the list. The headings and their search fields show one action per line with its shortcut in bold. Selecting a title in **Titles** brings it to the first line of the editing area. For example, <kbd data-command="add-selection-as-recurring">Ctrl+Shift+R</kbd> adds selected text to Recurring and <kbd data-command="search-recurring">Ctrl+Shift+2</kbd> searches it.
 
 **Visit History** shows crumb titles or the opening words of paragraphs. An empty crumb title appears as *Untitled*. Choose an entry to return to the cursor position you last used there.
+
+### Right-click menu
+
+Suppose you’re halfway through a sentence and spot the wrong picture farther down the page. Right-click that picture and choose **Edit Image…**. You can leave the caret in your sentence. To open the same menu at the caret or on a selected picture, press **Menu** or **Shift+F10**. Press **Escape** to close the menu and return to the same place with your selection intact.
+
+Right-click inside selected text to work on the whole selection. Right-click a word outside it to **Cut** or **Copy** that word. **Paste** replaces the selection if you clicked inside it. Elsewhere, **Paste** inserts the clipboard contents where you clicked. **Undo** and **Redo** always apply to the active manuscript.
+
+| Where you click | What you can do |
+| --- | --- |
+| Word or selection | Apply bold or italics, create a hyperlink, look up a word in the offline thesaurus, or add a name to Characters or Recurring. For a misspelling, choose a suggested correction or add the word to the manuscript dictionary. |
+| Paragraph or title | Add a bookmark or copy the passage’s address. In Generic mode, change the paragraph style or renumber the list you clicked. |
+| Crumb | Copy that crumb or its lowercase header, even with the caret in another crumb. |
+| Link | Open the link, copy its address, or choose **Edit Hyperlink…**. On a named link, **Remove Hyperlink** keeps the displayed words and their emphasis. A web address typed directly has no separate link to remove. |
+| Picture or divider | Edit the picture, copy its stored address, or choose **Delete Image** to remove the picture from the manuscript. The picture file stays on disk. A divider has its own commands to change the line style or delete the divider. |
+| Table | Open **Table** to work on the row or column you clicked. On a shared border, the menu offers commands for the entire table. If you click a link or picture in a cell, its commands appear first. |
+| Fixed-width block | Change the language, copy the contents, convert the block to regular text, or delete it. Link and picture references inside the block are ordinary text. |
+| Blank line or space below the end marker | On a blank line you can insert content. Below the end marker you can search or select the manuscript. Opening or dismissing the menu adds no blank lines. |
+
+In Writing View, **Copy** puts both formatted text and plain text on the clipboard, whether you use **Edit → Copy**, <kbd data-command="copy">Ctrl+C</kbd>, the right-click menu, or the Command Palette. In Pretty Text, **Copy** includes the literal formatting marks. Read-only Pretty Text also lets you select all, find text, start editing, or return to Writing View. Choose **Edit Pretty Text** to cut or paste source text. Choose **Done Editing** to make the source read-only again.
+
+### Command Palette
+
+Choose **Tools → Command Palette…** or press <kbd data-command="commandPalette">Ctrl+Shift+P</kbd>. The Mac default is **Command+Shift+P**. You can change the shortcut in [Keyboard Shortcuts](#keyboard-shortcuts), which opens with <kbd data-command="keyboard-shortcuts">F1</kbd>.
+
+Start typing the part you remember. Try `picture` for **Image…** and **Edit Image…**, `hyperlink` to create or edit a link, `column width` for **Table → Change Column Width…**, or `monospace` for fixed-width blocks. You can type part of a menu name, leave off accents, and use any combination of capitals and lowercase letters.
+
+The palette shows the current view above the search field. Each result shows where the command works and any shortcuts you’ve assigned, including every step of a sequence. Commands you can use here come first. Select a dimmed command to see why it’s unavailable. For example, to change a column’s width, place the caret in a cell in that column before opening the palette.
+
+Use **Up** and **Down** to choose a result. Press **Enter**, double-click the result, or choose **Run**. For example, select the words *the ferry schedule* in the manuscript and run **Hyperlink…**. The dialog opens with *the ferry schedule* in **Linked words**. If the manuscript closes or the selection changes before the command can use it, Pretty Writer™ stops and explains what changed. **Escape** closes the palette without running a command.
+
+With the search field empty, up to ten recently used commands that work here appear in bold at the top. The rest are in alphabetical order, with unavailable commands last. Pretty Writer™ remembers your recent commands on this computer when you quit.
+
+**Switch Manuscript View** shows where the [Format menu shortcut](#editing-pretty-text-directly) will take you. **Show Writing View** and **Show Pretty Text** always go to the named view, even when you assign each a shortcut of its own.
 
 ### Keyboard shortcuts
 
@@ -654,6 +692,8 @@ The C core recognizes crumb records, counts words, and provides storage and plat
 The editor measures the writing area in logical pixels after the frame, visible panels, and scrollbar take their space. It splits any surplus between the left and right margins and keeps the normal text padding inside the limit. The editor uses the same picture rectangle for drawing, mouse selection, and caret movement. The space reserved around a wrapped image scales with the regular writing font, even beside a title.
 
 Writing View keeps a map between visible text and the manuscript positions that produced it. The caret, selection, mouse, input method, and accessibility service all use that map. Formatting marks take up no space. A picture occupies one selectable position. Fixed-width blocks keep their literal text. Pretty Text shows the underlying manuscript. Both views share one Undo history.
+
+The menu bar, keyboard shortcuts, right-click menu, and Command Palette share a command registry. A command keeps its identifier when its label changes from **Copy crumb** to **Copy paragraph**. The palette stores those identifiers under `commands/recent` in the account’s `settings.ini`. It filters that history for the current editing position. During a search, each availability group lists exact command names first, then matches at the start of words, then matches inside words. The full menu path breaks ties.
 
 For a name suggestion, the editor adds the ending to a temporary copy of the visible text. Qt’s `QTextLayout` shapes the typed letters and the proposed ending together and decides where the word wraps. The editor applies the dim color when it paints the suggested letters. Paragraphs, titles, and table cells all use this method, including when text wraps around pictures. Acceptance puts the ending in the manuscript without changing the shape or position of the letters.
 

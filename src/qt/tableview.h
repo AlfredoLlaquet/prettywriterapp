@@ -45,6 +45,7 @@ public:
     QRectF character(int column, int offset) const;
     QRectF caret(int column, int offset, bool trailing = false) const;
     PrettyTable::Position hit(QPointF point, bool onCharacter = false, bool* trailing = nullptr) const;
+    bool onBorder(QPointF point) const;
     int move(int column, int offset, int delta, qreal x, bool trailing, bool& newTrailing) const;
     int enter(int column, bool bottom, qreal x, bool& trailing) const;
     int edge(int column, int offset, bool end, bool trailing) const;

@@ -177,7 +177,7 @@ QRect ManuscriptEditor::cursorRect(const QTextCursor& cursor) const
     return box.toRect();
 }
 
-std::optional<QTextCursor> ManuscriptEditor::tableCursorAt(QPoint point, bool onCharacter, bool* trailing) const
+std::optional<QTextCursor> ManuscriptEditor::tableCursorAt(QPoint point, bool onCharacter, bool* trailing, bool* border) const
 {
     if (showManuscriptMarkup_ || !model_ || virtualTop_) return {};
     qreal y = contentOffset().y();
@@ -187,7 +187,9 @@ std::optional<QTextCursor> ManuscriptEditor::tableCursorAt(QPoint point, bool on
             const auto part = screenPart(block);
             if (!part.row || (onCharacter && part.rail)) return {};
             const qreal rowY = part.rail ? (block.blockNumber() < part.first ? 0 : part.row->height()) : point.y() - y + part.offset;
-            const auto pos = part.row->hit({point.x() - screenRowLeft(part), rowY}, onCharacter, trailing);
+            const QPointF local(point.x() - screenRowLeft(part), rowY);
+            if (border) *border = !part.paragraph && (part.rail || part.row->onBorder(local));
+            const auto pos = part.row->hit(local, onCharacter, trailing);
             if (!pos.valid()) return {};
             if (part.paragraph) return at(block.position() + pos.offset);
             return sourceCursor(document(), *tableAt(block), pos);

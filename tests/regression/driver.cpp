@@ -1,6 +1,9 @@
 // A standard Qt generic plugin drives the installed executable through its
 // widgets. It does not link to, import, or call Pretty Writer's editor code.
 #include <QAction>
+#include <QContextMenuEvent>
+#include <QListWidget>
+#include <QPointer>
 #include <QAbstractTextDocumentLayout>
 #include <QDesktopServices>
 #include <QHelpEvent>
@@ -61,9 +64,10 @@ QWidget *manuscriptWindow() {
 }
 void key(QWidget *w, int value, Qt::KeyboardModifiers modifiers = {}, const QString &text = {}) {
     QKeyEvent down(QEvent::KeyPress, value, modifiers, text);
+    QPointer<QWidget> receiver(w);
     QApplication::sendEvent(w, &down);
     QKeyEvent up(QEvent::KeyRelease, value, modifiers, text);
-    QApplication::sendEvent(w, &up);
+    if (receiver) QApplication::sendEvent(receiver, &up);
 }
 template <typename F> bool waitFor(F ready, int ms = 5000) {
     QElapsedTimer clock;
@@ -218,11 +222,13 @@ void returnToWriter(QWidget *window,QPlainTextEdit *editor)
 #include "area-observations.h"
 #include "rendering-observations.h"
 #include "control-observations.h"
+#include "menu-observations.h"
 
 QString perform(const QJsonObject &s, QWidget *w) {
     const auto op = s.value("action").toString(), argument = s.value("value").toString();
     auto *e = editor(w);
     if (!e) return "The active tab has no editor.";
+    if (op=="context" || op=="palette" || op=="remember-click") return Menus::run(s,w);
     if (op == "accessible") return Rendering::accessible(e,s);
     if (op == "footer") return Controls::footer(w,e,s);
     if (op == "logo") return Controls::inspectDialog(w,e,s);
@@ -306,6 +312,19 @@ QString perform(const QJsonObject &s, QWidget *w) {
         auto *nowPane=box->findChild<QWidget *>("currentManuscript")->findChild<QPlainTextEdit *>();
         if (!waitFor([&] { return oldPane->toPlainText()=="Moon" && nowPane->toPlainText()=="NowMoon"; }))
             return "The startup backup comparison did not show the old and edited first line.";
+        auto *changes=box->findChild<QListWidget *>("backupChanges");
+        if (!changes || !waitFor([&] { return changes->hasFocus() && changes->count()==2; }))
+            return "The comparison did not focus the two changed passages.";
+        key(changes,Qt::Key_F3);
+        if (changes->currentRow()!=1 || oldPane->toPlainText()!="Fin" || nowPane->toPlainText()!="LastFin")
+            return "Next Backup Difference did not select the changed last line.";
+        key(changes,Qt::Key_F3,Qt::ShiftModifier);
+        if (changes->currentRow()!=0 || nowPane->toPlainText()!="NowMoon")
+            return "Previous Backup Difference did not select the changed first line.";
+        QPersistentModelIndex beforeRefresh(changes->currentIndex());
+        key(changes,Qt::Key_F5);
+        if (beforeRefresh.isValid() || changes->count()!=2 || nowPane->toPlainText()!="NowMoon")
+            return "Refresh Backup Comparison did not rebuild the changed passages.";
         box->close();
         returnToWriter(w,e);
     } else if (op == "settings") {

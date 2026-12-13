@@ -150,11 +150,16 @@ void visitParagraphs(ManuscriptEditor* editor, const std::function<bool(const Pa
 
 std::optional<Anchor> copiedAnchor(ManuscriptEditor* editor, bool title)
 {
+    return copiedAnchor(editor, title, editor->textCursor());
+}
+
+std::optional<Anchor> copiedAnchor(ManuscriptEditor* editor, bool title, const QTextCursor &cursor)
+{
     // Cell text is interleaved in the physical grid. Match the actual cell
     // and paragraph start rather than a range spanning neighboring columns.
-    int paragraph = editor->textCursor().block().position();
-    if (const auto grid = editor->tableAtCaret() ? editor->tableAt(editor->textCursor().block()) : std::nullopt) {
-        const auto p = grid->parsed.layout.position(editor->textCursor().blockNumber() - grid->firstBlock, editor->textCursor().positionInBlock());
+    int paragraph = cursor.block().position();
+    if (const auto grid = editor->tableAt(cursor.block())) {
+        const auto p = grid->parsed.layout.position(cursor.blockNumber() - grid->firstBlock, cursor.positionInBlock());
         const auto& words = grid->parsed.table.rows[p.row][p.column];
         const int offset = p.offset ? words.lastIndexOf(u'\n', p.offset - 1) + 1 : 0;
         const auto origin = grid->parsed.layout.source({p.row,p.column,offset});

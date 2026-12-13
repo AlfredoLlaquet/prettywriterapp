@@ -97,12 +97,12 @@ def cleanup_scenarios(driver):
         yield name,source,steps,after,CONFIG
 
 
-def literal_session(driver):
+def literal_session(driver, opening=JS):
     step,state=driver.step,driver.state
-    starter="A\n"+JS+"\nFirst\n"+CLOSE+"\nZ"
+    starter="A\n"+opening+"\nFirst\n"+CLOSE+"\nZ"
     position=starter.index("First")
     payload=CPP+"\n"
-    first="@block-lines=2\n"+JS+"\n"+payload+"First\n"+CLOSE
+    first="@block-lines=2\n"+opening+"\n"+payload+"First\n"+CLOSE
     text="A\n"+first+"\nZ"
     nextpos=text.index("First")
     changed=text[:nextpos]+"!"+text[nextpos:]
@@ -118,7 +118,7 @@ def literal_session(driver):
            step("block-copy","",dict(state(changed,nextpos+1,dirty=False),clipboard=payload+"!First")),
            step("key","Ctrl+Shift+F9",dict(state(changed,nextpos+1,dirty=False,readonly=True),prettyText=True)),
            step("key","Ctrl+Shift+F9",state(changed,nextpos+1,dirty=False))]
-    return "counted-live-save",starter,steps,changed,config
+    return ("counted-live-save" if opening == JS else "counted-live-save-text"),starter,steps,changed,config
 
 
 def enter_cases(driver):
@@ -192,7 +192,7 @@ def generated(driver,seed,count):
 
 
 def run(driver,binary,out,seed,operations):
-    tests=list(enter_cases(driver))+list(cleanup_scenarios(driver))+[literal_session(driver),generated(driver,seed,operations)]
+    tests=list(enter_cases(driver))+list(cleanup_scenarios(driver))+[literal_session(driver),literal_session(driver,PLAIN),generated(driver,seed,operations)]
     for name,source,steps,conf,_ in (*witnesses(driver), *followup_witnesses(driver)):
         tests.append((name,source,steps,source,conf))
     files=Path(__file__).resolve().parent

@@ -4,6 +4,7 @@ import area_sessions
 import csv
 import json
 import literal_sessions
+import menu_sessions
 import rendering_sessions
 import os
 from pathlib import Path
@@ -95,9 +96,14 @@ def closing():
 
 
 def file_commands():
-    text="Now"+BEGIN
+    first="Now"+BEGIN
+    last=first.index("Fin")
+    text=first.replace("Fin","LastFin")
     return [step("key","Ctrl+PgUp",state(BEGIN,0,dirty=False)),
-            step("type","Now",state(text,3)),
+            step("type","Now",state(first,3)),
+            step("position",last,state(first,last)),
+            step("type","Last",state(text,last+4)),
+            step("position",3,state(text,3)),
             step("backup","",state(text,3),wait=True),
             step("menu","File|Save As…",{"text":text,"dirty":True,"saveAsVisible":True},wait=True),
             step("cancel-chooser","",dict(state(text,3),saveAsVisible=False),wait=True),
@@ -283,7 +289,7 @@ def record_interrupted_step(binary, home, out, steps, returncode):
                 print(error, file=log)
 
 
-def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-save=false\nreopen-last=false\n", characters=COMPANION):
+def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-save=false\nreopen-last=false\n", characters=COMPANION, second_manuscript="Anchor"):
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="prettywriter-check-") as temp:
         home=Path(temp)
@@ -297,7 +303,7 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
         companion=home/NAME.replace(".txt",".characters.txt")
         companion.write_bytes(characters)
         anchor=home/"Anchor.pretty.txt"
-        anchor.write_text("Anchor")
+        anchor.write_text(second_manuscript)
         write_json(out/"steps.json", steps)
         (out/"original.pretty.txt").write_bytes(initial.encode())
         runtime=home/"runtime"
@@ -331,13 +337,17 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
             if location.exists(): print(location.read_text(),file=sys.stderr)
             else: print((out/"process.log").read_text()[-2400:], file=sys.stderr)
             raise AssertionError(f"{case}: installed editing failed ({result.returncode})")
-        if case in ("settings","area-settings") or case.startswith("application-close"):
+        if case in ("settings","area-settings","palette-search") or case.startswith("application-close"):
             # Start a new installed process with the original profile. Supply
             # no filenames on restart so draft and tab restoration are real.
             restart=out/"restart"
             restart.mkdir(exist_ok=True)
             env["PRETTYWRITER_TEST_DIRECTORY"]=str(restart.resolve())
-            if case=="area-settings":
+            if case=="palette-search":
+                restart_steps=[step("position",2,state(initial,2,8,False),anchor=8),
+                               step("palette","",state(initial,2,8,False),first="copy",reportName="recent",wait=True)]
+                arguments=[str(binary),"--",str(document)]
+            elif case=="area-settings":
                 restart_steps=[step("area-preferences","restart",dict(focus=True),wait=True),
                                step("measure-area",540,dict(focus=True),capture="after-restart")]
                 arguments=[str(binary),"--",str(document)]
@@ -369,8 +379,16 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
                 raise AssertionError(f"Keyboard Shortcuts did not display both steps in the new binding. Observed {copy}")
         if case=="inventory":
             with Path(__file__).with_name("command-coverage.tsv").open() as reference:
-                coverage={row["command_id"]: row for row in csv.DictReader(reference,delimiter="\t")}
-            actual={row["id"]:row["name"] for row in json.loads((out/"commands.json").read_text())}
+                cases=list(csv.DictReader(reference,delimiter="\t"))
+            coverage={row["command_id"]: row for row in cases}
+            catalog=json.loads((out/"commands.json").read_text())
+            actual={row["id"]:row["name"] for row in catalog}
+            if len(coverage)!=len(cases) or len(actual)!=len(catalog):
+                raise AssertionError("A command identifier occurs more than once in the application or its test inventory.")
+            for row in cases:
+                test=row["verification"]
+                if not test or "checks identity" in test or "Independent UI case due" in test:
+                    raise AssertionError(f"{row['command']} has no assigned test of its effect.")
             if actual!={ident:row["command"] for ident,row in coverage.items()}:
                 raise AssertionError(f"Unmapped, missing, or renamed commands: {sorted(ident for ident in actual.keys()|coverage.keys() if actual.get(ident) != coverage.get(ident,{}).get('command'))}")
         if case in ("save-preview","live-save-preview"):
@@ -385,7 +403,7 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
             raise AssertionError(f"{case}: reopened UTF-8 bytes differ")
         if picture.read_bytes()!=area_sessions.JPEG:
             raise AssertionError(f"{case}: the referenced JPEG changed")
-        if companion.read_bytes()!=characters or anchor.read_bytes()!=b"Anchor":
+        if companion.read_bytes()!=characters or anchor.read_bytes()!=second_manuscript.encode():
             raise AssertionError(f"{case}: companion or other manuscript changed")
         qt_platform = checked_platform(out, env.get("QT_QPA_PLATFORM"))
         print(f"{case}: {len(steps)} expected states passed on {qt_platform}",flush=True)
@@ -560,7 +578,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary",type=Path)
     parser.add_argument("evidence",type=Path)
-    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","file-commands","settings","stale-confirmation","application-close","navigation","assigned-shortcut","appearance","literal","literal-appearance","area","area-appearance","rendering","rendering-appearance","displays","commands","all"),default="all")
+    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","file-commands","settings","stale-confirmation","application-close","navigation","assigned-shortcut","appearance","literal","literal-appearance","area","area-appearance","rendering","rendering-appearance","displays","commands","menus","menu-sequences","menu-appearance","all"),default="all")
     parser.add_argument("--seed",type=int,default=None)
     parser.add_argument("--operations",type=int,default=20)
     parser.add_argument("--replay",type=Path)
@@ -571,6 +589,18 @@ def main():
         return 0
     cases={"scripted":scripted,"closing":closing,"file-commands":file_commands,"settings":settings,"stale-confirmation":stale_confirmation,"inventory":lambda:([step("inventory","",{})],BEGIN)}
     errors=[]
+    if args.case=="menu-sequences" or (args.case in ("all","generated") and not args.replay):
+        seed = args.seed if args.seed is not None else random.SystemRandom().getrandbits(63)
+        try:
+            menu_sessions.generated(sys.modules[__name__],binary,args.evidence/"menu-sequences",
+                                    seed,args.operations,args.replay)
+        except (OSError,ValueError,AssertionError,subprocess.SubprocessError) as error:
+            print(error,file=sys.stderr)
+            errors.append("menu-sequences")
+    if args.case in ("all","menus"):
+        errors.extend(menu_sessions.run(sys.modules[__name__],binary,args.evidence/"menus"))
+    if args.case in ("appearance","menu-appearance"):
+        errors.extend(menu_sessions.appearance(sys.modules[__name__],binary,args.evidence/"menu-appearance"))
     if args.case in ("all", "rendering") or (args.case=="generated" and not args.replay):
         render_seed = args.seed if args.seed is not None else random.SystemRandom().getrandbits(63)
         errors.extend(rendering_sessions.run(sys.modules[__name__],binary,args.evidence/"rendering",

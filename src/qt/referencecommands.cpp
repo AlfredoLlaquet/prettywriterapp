@@ -48,8 +48,8 @@ void MainWindow::buildMediaMenus(QMenu* edit, QMenu* insert)
     imageInsert_ = command(insert, tr("Image…"), "insertImage", {}, [this] { editMediaImage(false, editor()->textCursor()); });
     imageEdit_ = command(insert, tr("Edit Image…"), "editImage", {}, [this] { editMediaImage(true, editor()->textCursor()); });
     edit->addSeparator();
-    titleAddress_ = command(edit, tr("Copy Title Address"), "copyTitleAddress", "Ctrl+Alt+J", [this] { copyAddress(true); });
-    paragraphAddress_ = command(edit, tr("Copy Paragraph Address"), "copyParagraphAddress", "Ctrl+Alt+P", [this] { copyAddress(false); });
+    titleAddress_ = command(edit, tr("Copy Title Address"), "copyTitleAddress", "Ctrl+Alt+J", [this] { copyAddress(true, editor()->textCursor()); });
+    paragraphAddress_ = command(edit, tr("Copy Paragraph Address"), "copyParagraphAddress", "Ctrl+Alt+P", [this] { copyAddress(false, editor()->textCursor()); });
     for (auto* menu : {edit, insert}) connect(menu, &QMenu::aboutToShow, this, &MainWindow::updateMediaActions);
 }
 
@@ -57,12 +57,12 @@ namespace {
 // Analyze the logical paragraph once for all four menu commands, the two
 // address commands and the footer. A wrapped cell can occupy several lines.
 struct MediaTarget {
-    bool writable = false, image = false, hyperlink = false, title = false, paragraph = false;
+    bool writable = false, image = false, hyperlink = false, named = false, title = false, paragraph = false;
     QString location;
 
     MediaTarget(ManuscriptEditor *editor, const QTextCursor &cursor)
     {
-        if (editor->showManuscriptMarkup() || editor->virtualRows()) return;
+        if (editor->showManuscriptMarkup() || (editor->virtualRows() && cursor == editor->textCursor())) return;
         if (const auto block = Monoblock::at(cursor.block())) {
             location = QObject::tr("Fixed-width block · %1").arg(block->language.isEmpty() ? QObject::tr("Text") : block->language);
             return;
@@ -83,6 +83,7 @@ struct MediaTarget {
             location = QObject::tr("Image · %1").arg(QFileInfo(picture->address).fileName());
         } else if (const auto link = linkAt(at, line)) {
             hyperlink = true;
+            named = !link->bare;
             location = QObject::tr("Link · %1").arg(link->ref.address);
         } else if (at.cell.valid()) {
             location = QObject::tr("Row %1 · Column %2").arg(at.cell.row + 1).arg(at.cell.column + 1);
@@ -92,7 +93,9 @@ struct MediaTarget {
     bool supports(const QString &id) const
     {
         if (!writable) return false;
-        if (id == "editImage") return image;
+        if (id == "editImage" || id == "copyImageAddress" || id == "deleteImage") return image;
+        if (id == "openLink" || id == "copyLinkAddress") return hyperlink;
+        if (id == "removeHyperlink") return named;
         if (id == "editExistingHyperlink") return hyperlink;
         if (id == "copyTitleAddress") return title;
         if (id == "copyParagraphAddress") return paragraph;
@@ -118,10 +121,10 @@ void MainWindow::updateMediaActions()
     }
 }
 
-void MainWindow::copyAddress(bool title)
+void MainWindow::copyAddress(bool title, const QTextCursor &cursor)
 {
     if (editor()->showManuscriptMarkup()) return;
-    const auto target = ManuscriptReferences::copiedAnchor(editor(), title);
+    const auto target = ManuscriptReferences::copiedAnchor(editor(), title, cursor);
     if (!target) { showNotice(title ? tr("Place the caret on a title.") : tr("Place the caret in a paragraph.")); return; }
     ReferenceDialogs::copyAddress(path(), target->fragment());
     showNotice(tr("Copied %1").arg(QFileInfo(path()).fileName() + target->fragment()));
@@ -129,14 +132,15 @@ void MainWindow::copyAddress(bool title)
 
 void MainWindow::editHyperlink(LinkAction action, const QTextCursor &cursor)
 {
-    auto* ed = editor();
+    QPointer<ManuscriptEditor> ed = editor();
     if (ed->showManuscriptMarkup() || ed->isReadOnly()) return;
     const auto at = ManuscriptReferences::selection(ed, cursor);
     if (!at.valid()) { showNotice(tr("Choose words within one paragraph or table cell.")); return; }
     auto line = PrettyText::analyze(at.text, !at.cell.valid() && ed->model().isGeneric());
     int first = line.visibleOffset(at.first), last = line.visibleOffset(at.last);
     const auto target = linkAt(at, line);
-    const bool existing = target && (action == LinkAction::Edit ||
+    if (action == LinkAction::Remove && (!target || target->bare)) return;
+    const bool existing = target && (action == LinkAction::Edit || action == LinkAction::Remove ||
         (action == LinkAction::Shortcut && (at.first == at.last ||
             (first == target->first && last == target->last))));
     if (!existing && action == LinkAction::Edit) return;
@@ -154,7 +158,10 @@ void MainWindow::editHyperlink(LinkAction action, const QTextCursor &cursor)
     }
     const auto label = line.words.mid(first, last-first);
     const auto valid = validateEditingTarget();
-    const auto result = ReferenceDialogs::hyperlink(this, path(), label, current, existing, existing && !target->bare);
+    const auto result = action == LinkAction::Remove
+        ? std::optional<ReferenceDialogs::LinkEdit>({current, label, true})
+        : ReferenceDialogs::hyperlink(this, path(), label, current, existing, existing && !target->bare);
+    if (ed && editor() == ed.data()) restoreEditorFocus();
     if (!result || !valid()) return;
     const bool bare = existing && target->bare && (result->label == label || result->label == result->address);
     QString words = result->remove ? label : result->label;

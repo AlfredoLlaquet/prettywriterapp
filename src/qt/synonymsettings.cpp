@@ -90,6 +90,7 @@ QWidget *Preferences::synonymPage(QWidget *parent)
     color->setToolTip("Enter a color such as #6688B0. Clear the field to follow the theme.");
     if (options.underlineColor.isValid()) color->setText(options.underlineColor.name());
     auto *choose = new QPushButton("&Choose color…", page);
+    choose->setObjectName("underline-color");
     row->addWidget(color);
     row->addWidget(choose);
     form->addRow("Underline color", row);

@@ -98,7 +98,18 @@ QString checkReader(QTextDocument *document, QPlainTextEdit *writer, QTextBrowse
     const auto directory = QDir(qEnvironmentVariable("PRETTYWRITER_TEST_DIRECTORY"));
     const auto report = directory.filePath(writing ? "writing-view-copies.json" : "help-copies.json");
     QJsonArray copies;
-    for(const auto &entry:oracle["examples"].toArray()) {
+    auto examples = oracle["examples"].toArray();
+    // Independently specify the two single lines a writer can copy and paste
+    // to start a block. The published examples also include sample programs.
+    for (const int line : {123, 131}) {
+        const auto opening = line == 123 ? QStringLiteral(" ━[JavaScript]") + QStringLiteral(" ━").repeated(43)
+                                         : QStringLiteral(" ━[C++] ") + QStringLiteral(" ━").repeated(46);
+        if (opening.toUcs4().size() != 100) return "Invalid expected opening in the publication test.";
+        examples.append(QJsonObject{{"name", line == 123 ? "JavaScript opening" : "C++ opening"},
+                                    {"openingLine", line - 1}, {"closingLine", line + 1},
+                                    {"opening", opening}, {"bodySha256", publicationHash(opening)}});
+    }
+    for(const auto &entry:examples) {
         const auto example=entry.toObject();
         const int first=example["openingLine"].toInt()+1,last=example["closingLine"].toInt()-1;
         if(!displayedLines.contains(first)||!displayedLines.contains(last))return "The example has no displayed body.";
@@ -126,7 +137,11 @@ QString checkReader(QTextDocument *document, QPlainTextEdit *writer, QTextBrowse
                 error = "X11 did not complete Copy for " + example["name"].toString() + ".";
         } else if (writing) writer->copy();
         else help->copy();
-        const auto actual = publicationHash(clipboard->text());
+        const auto text = clipboard->text();
+        const auto actual = publicationHash(text);
+        if (example.contains("opening") && (text != example["opening"].toString() || text.toUcs4().size() != 100))
+            error = QString("Expected [%1], copied [%2] (%3 code points).")
+                .arg(example["opening"].toString(),text).arg(text.toUcs4().size());
         copies.append(QJsonObject{{"name", example["name"]}, {"nativeShortcut", nativeCopy},
                                   {"expected", example["bodySha256"]}, {"observed", actual},
                                   {"ownsClipboard", clipboard->ownsClipboard()}, {"error", error}});
@@ -201,6 +216,8 @@ QString applyAllReplacements(QWidget *window, const QJsonObject &step)
     return {};
 }
 
+namespace Menus { QString palette(QWidget *, const QJsonObject &); }
+
 QString cleanupReport(const QJsonObject &step,QWidget *window,QPlainTextEdit *view)
 {
     const auto title=step["value"].toString();
@@ -237,7 +254,10 @@ QString cleanupReport(const QJsonObject &step,QWidget *window,QPlainTextEdit *vi
         }
     });
     inspect.start();
-    if(step["shortcut"].toBool()) {
+    if (step["palette"].toBool()) {
+        const auto failure = Menus::palette(window,{{"value", title=="Expand Tabs to Spaces" ? "expandTabs" : "removeExtraSpaces"}});
+        if (!failure.isEmpty()) return failure;
+    } else if(step["shortcut"].toBool()) {
         key(view,Qt::Key_M,Qt::ControlModifier|Qt::ShiftModifier);
         const bool tabs=title=="Expand Tabs to Spaces";
         key(view,tabs?Qt::Key_T:Qt::Key_S,{},tabs?"t":"s");

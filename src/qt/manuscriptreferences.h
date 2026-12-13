@@ -22,5 +22,6 @@ bool replace(ManuscriptEditor* editor, const Selection& at, int first, int last,
              QString* error, int caretInSource = -1);
 QString addressAt(ManuscriptEditor* editor, int position, bool includeEnd);
 std::optional<InlineReferences::Anchor> copiedAnchor(ManuscriptEditor* editor, bool title);
+std::optional<InlineReferences::Anchor> copiedAnchor(ManuscriptEditor* editor, bool title, const QTextCursor &cursor);
 int findAnchor(ManuscriptEditor* editor, const InlineReferences::Anchor& target);
 }

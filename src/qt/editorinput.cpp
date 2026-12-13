@@ -727,6 +727,12 @@ bool ManuscriptEditor::event(QEvent *e)
     if (e->type() == QEvent::KeyPress) {
         auto *key = static_cast<QKeyEvent*>(e);
         const auto mods = key->modifiers() & ~Qt::KeypadModifier;
+        if (onContextMenu && ((key->key() == Qt::Key_Menu && !mods) ||
+                              (key->key() == Qt::Key_F10 && mods == Qt::ShiftModifier))) {
+            e->accept();
+            if (!key->isAutoRepeat()) onContextMenu({}, true);
+            return true;
+        }
         if ((key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab) &&
             (mods == Qt::NoModifier || mods == Qt::ShiftModifier)) {
             if (showManuscriptMarkup_) {
@@ -1061,47 +1067,13 @@ void ManuscriptEditor::mouseDoubleClickEvent(QMouseEvent *event)
 
 void ManuscriptEditor::contextMenuEvent(QContextMenuEvent *event)
 {
-    if (showManuscriptMarkup_) {
+    if (!onContextMenu) {
         QPlainTextEdit::contextMenuEvent(event);
         return;
     }
-    QMenu menu(this);
     const bool keyboard = event->reason() == QContextMenuEvent::Keyboard;
-    const int pos = keyboard ? (virtualRows() ? -1 : textCursor().position())
-                             : characterUnderPointer(event->pos());
-    if (pos >= 0) {
-        QTextCursor target(document());
-        target.setPosition(pos);
-        if (!isReadOnly() && onEditImage && ManuscriptReferences::selection(this, target)
-                .reference(InlineReferences::Kind::Image, keyboard)) {
-            const auto revision = textRevision();
-            menu.addAction(editImageLabel ? editImageLabel() : tr("Edit Image…"), this, [this, target, revision] {
-                if (revision == textRevision()) onEditImage(target);
-                else if (onPasteRefused) onPasteRefused(tr("The image changed. Choose Edit Image again."));
-            });
-        }
-        const auto link = ManuscriptReferences::addressAt(this, pos, keyboard);
-        if (!link.isEmpty())
-            menu.addAction(tr("&Open Link"), this, [this, link] { if (onOpenLink) onOpenLink(link); else ManuscriptLinks::open(QUrl(link), this); });
-    }
-    if (spellingMenu && pos >= 0)
-        spellingMenu(&menu, pos);
-    if (!menu.isEmpty())
-        menu.addSeparator();
-    auto *undoAction = menu.addAction(tr("Undo"), this, &ManuscriptEditor::undo);
-    undoAction->setEnabled(document()->isUndoAvailable());
-    auto *redoAction = menu.addAction(tr("Redo"), this, &ManuscriptEditor::redo);
-    redoAction->setEnabled(document()->isRedoAvailable());
-    menu.addSeparator();
-    auto *cutAction = menu.addAction(tr("Cut"), this, &ManuscriptEditor::cut);
-    cutAction->setEnabled(textCursor().hasSelection() && !isReadOnly());
-    auto *copyAction = menu.addAction(tr("Copy"), this, &QPlainTextEdit::copy);
-    copyAction->setEnabled(textCursor().hasSelection());
-    auto *pasteAction = menu.addAction(tr("Paste"), this, &QPlainTextEdit::paste);
-    pasteAction->setEnabled(canPaste() && !isReadOnly());
-    menu.addSeparator();
-    menu.addAction(tr("Select All"), this, &QPlainTextEdit::selectAll);
-    menu.exec(event->globalPos());
+    event->accept();
+    onContextMenu(event->pos(), keyboard);
 }
 
 void ManuscriptEditor::rememberListContext()

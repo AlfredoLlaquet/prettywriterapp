@@ -4,6 +4,7 @@
 #include <QKeySequence>
 #include <QMap>
 #include <QPointer>
+#include <QTextCursor>
 #include <QObject>
 #include <QStringList>
 #include <functional>
@@ -15,7 +16,7 @@ class MainWindow;
 class ManuscriptSession;
 class QMenu;
 class QSettings;
-class QTextCursor;
+class QPoint;
 class ManuscriptEditor;
 class QWidget;
 
@@ -70,6 +71,24 @@ public:
     explicit CommandShortcuts(MainWindow &window, QSettings &settings);
     ~CommandShortcuts();
     void showEditor();
+    void showPalette();
+    void showContextMenu(const QPoint &point, bool keyboard);
+    // Qt moves a QTextCursor as the document changes. Compare the original
+    // endpoints and manuscript revision before letting a menu use the cursor.
+    struct Target {
+        QPointer<ManuscriptEditor> editor;
+        QPointer<QWidget> focus;
+        QTextCursor cursor;
+        QString path;
+        quint64 revision = 0;
+        int anchor = 0, position = 0, vertical = 0, horizontal = 0, virtualRows = 0;
+        bool source = false, readOnly = false;
+        Mask scope = 0;
+    };
+    Target captureTarget() const;
+    void restoreTarget(const Target &target) const;
+    QString unavailableReason(const QString &id, const Target &target) const;
+    bool invokeAt(const QString &id, const Target &target);
     bool availableAt(const QString &id, const QTextCursor &target) const;
     bool invokeAt(const QString &id, const QTextCursor &target);
     bool filter(QWidget *widget, QEvent *event);
@@ -90,6 +109,10 @@ public:
     static Bindings effective(const Bindings &bindings);
     static bool startsWith(const QKeySequence &value, const QKeySequence &start);
 private:
+    void rememberCommand(const QString &id);
+    bool targetIsCurrent(const Target &target) const;
+    void addObjectCommands();
+    bool runObjectCommand(const QString &id, const QTextCursor &cursor);
     QString adjustKeys(const QString &text, Mask scope, bool keyLabel) const;
     void collectMenu(QMenu *menu, const QString &section, const QString &parent = {});
     ManuscriptSession *sessionAt(const QTextCursor &target) const;

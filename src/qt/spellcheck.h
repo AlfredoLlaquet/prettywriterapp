@@ -8,6 +8,7 @@
 
 class ManuscriptEditor;
 class QWidget;
+class QMenu;
 
 // One controller per manuscript. The US dictionary is shared; personal words,
 // aliases, and ignored occurrences belong to this manuscript window.
@@ -17,6 +18,8 @@ public:
     ~SpellCheck() override;
     void setEnabled(bool enabled);
     void setAliases(const QStringList &aliases);
+    bool hasIssueAt(int position) const;
+    QMenu *suggestions(QMenu *menu, int position, const std::function<bool()> &stillCurrent);
     void correctAtCaret();
     void addAtCaret();
     void next(bool backward = false);

@@ -127,6 +127,9 @@ void MainWindow::runTableCommand(TableCommand command, const QTextCursor &cursor
     if (cursor.document() != target->document()) return;
     const bool hasDialog = command == TableCommand::Insert || command == TableCommand::Style || command == TableCommand::Width || command == TableCommand::ColumnWidth;
     const auto stillCurrent = validateEditingTarget();
+    const auto restoreFocus = qScopeGuard([&] {
+        if (hasDialog && target && target == editor()) restoreEditorFocus();
+    });
     auto located = target->tableAt(cursor.block());
     QString error;
     if (command == TableCommand::Insert) {

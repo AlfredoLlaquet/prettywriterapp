@@ -1,75 +1,79 @@
 command_id	command	project	verification
-about-link	Open Focused Repository Link	5	Independent UI case due in project 5
+about-link	Open Focused Repository Link	6	palette-controls.h / paletteControls
 about-pretty-writer	About Pretty Writer™…	5	control-observations.h / inspectDialog
 accept-options	Accept Dialog Settings	2	test-manuscriptoptions.cpp
-activate-find-field	Find Next Match	2	test-editingcommands.cpp / registry checks identity and scope only
+activate-find-field	Find Next Match	6	test-commandmenus.cpp / searching
 add-bookmark	Add bookmark…	2	test-editingcommands.cpp / navigation
 add-selection-as-character	Add selection as character	2	test-editingcommands.cpp / vocabulary
 add-selection-as-recurring	Add selection as recurring	2	test-editingcommands.cpp / vocabulary
-add-word-at-caret-to-dictionary	Add word at caret to dictionary…	5	Independent UI case due in project 5
-align-paragraph	Align Current Paragraph at Top	2	test-editingcommands.cpp / registry checks identity and scope only
-append-genre	Insert Next Crumb in Genre	2	test-editingcommands.cpp / registry checks identity and scope only
+add-word-at-caret-to-dictionary	Add word at caret to dictionary…	6	test-commandmenus.cpp / spelling
+align-paragraph	Align Current Paragraph at Top	6	test-commandmenus.cpp / inputCommands
+append-genre	Insert Next Crumb in Genre	6	test-navigation.cpp
 arrange-panels-and-columns	Arrange Panels and Columns…	2	test-layout.cpp
-backup-next	Next Backup Difference	2	test-editingcommands.cpp / registry checks identity and scope only
-backup-previous	Previous Backup Difference	2	test-editingcommands.cpp / registry checks identity and scope only
-backup-reload	Refresh Backup Comparison	2	test-editingcommands.cpp / registry checks identity and scope only
+backup-next	Next Backup Difference	6	run.py / file-commands
+backup-previous	Previous Backup Difference	6	run.py / file-commands
+backup-reload	Refresh Backup Comparison	6	run.py / file-commands
 bold	Bold	2	test-manuscriptoptions.cpp
-bookmark-delete	Delete Bookmark or Category	2	test-editingcommands.cpp / registry checks identity and scope only
+bookmark-delete	Delete Bookmark or Category	6	test-commandmenus.cpp / bookmarks
 bookmark-go	Go to Selected Bookmark	2	test-editingcommands.cpp / navigation
-bookmark-reload	Reload Bookmarks	2	test-editingcommands.cpp / registry checks identity and scope only
+bookmark-reload	Reload Bookmarks	6	test-commandmenus.cpp / bookmarks
 bookmark-rename	Rename Bookmark or Category	2	test-bookmarks.cpp / dialogs
-bookmark-retry	Retry Saving Bookmarks	2	test-editingcommands.cpp / registry checks identity and scope only
+bookmark-retry	Retry Saving Bookmarks	6	test-commandmenus.cpp / bookmarks
 bookmark-store	Save Bookmark	2	test-editingcommands.cpp / navigation
-bookmarkFilter	Focus Bookmark Filter	2	test-editingcommands.cpp / registry checks identity and scope only
+bookmarkFilter	Focus Bookmark Filter	6	test-commandmenus.cpp / bookmarks
 bookmarks	Bookmarks…	2	test-editingcommands.cpp / navigation
-bsdFirstBadge	Open BSD First	5	Independent UI case due in project 5
+bsdFirstBadge	Open BSD First	6	palette-controls.h / paletteControls
 cancel-writing	Dismiss Suggestion or Selection	5	rendering_sessions.py / dismiss
-center-line	Center Current Line	2	test-editingcommands.cpp / registry checks identity and scope only
+center-line	Center Current Line	6	test-commandmenus.cpp / inputCommands
 change-divider-style	Change Divider Style…	2	test-editingcommands.cpp / menus
 change-genre-order	Change genre order	2	test-writingcommands.cpp / shuffledGenres
-character-left	Move Left	2	test-editingcommands.cpp / registry checks identity and scope only
+character-left	Move Left	6	test-commandmenus.cpp / inputCommands
 character-right	Move Right	2	run.py / generated
-characters	Characters	2	test-editingcommands.cpp / registry checks identity and scope only
-chooseImageFile	Choose Image File	4	Independent UI case due in project 4
-chooseLinkFile	Choose Link Destination File	2	test-editingcommands.cpp / registry checks identity and scope only
+characters	Characters	6	test-commandmenus.cpp / panels
+chooseImageFile	Choose Image File	6	palette-controls.h / paletteControls
+chooseLinkFile	Choose Link Destination File	6	palette-controls.h / paletteControls
 close-tab	Close tab	1	run.py / closing
 close-window	Close window	1	test-window.cpp / testWritingTools (Alt+W) and run.py / application-close
+commandPalette	Command Palette…	6	menu_sessions.py / palette-search
 compare-with-startup-backup	Compare with startup backup…	1	run.py / file-commands
 complete-name	Complete Name	5	rendering_sessions.py / accept, personal-shortcut
 completion-accept	Insert Name Completion	5	test-synonymwriting.cpp / choose a matching name
 completion-dismiss	Dismiss Name Completions	5	test-synonymwriting.cpp / dismiss the choice list
 continue-list	Continue list	2	test-writingcommands.cpp / writingCommands (applicability in Writing View and Pretty Text)
-copy	Copy	2	test-editingcommands.cpp / registry checks identity and scope only
+copy	Copy	6	test-commandmenus.cpp / targeting
 copy-crumb	Copy crumb	2	test-editingcommands.cpp / clipboard
 copy-lowercase-header	Copy lowercase header	2	test-editingcommands.cpp / clipboard
+copyImageAddress	Copy Image Address	6	menu_sessions.py / picture-commands
+copyLinkAddress	Copy Link Address	6	menu_sessions.py / link-dialogs
 copyParagraphAddress	Copy Paragraph Address	2	run.py / navigation
 copyTitleAddress	Copy Title Address	2	run.py / navigation
-correct-word-at-caret	Correct Word at Caret	5	Independent UI case due in project 5
-cut	Cut	2	test-editingcommands.cpp / registry checks identity and scope only
-cw-cancel-preview	Cancel Replacement Preview	2	test-editingcommands.cpp / registry checks identity and scope only
+correct-word-at-caret	Correct Word at Caret	6	test-commandmenus.cpp / spelling
+cut	Cut	6	test-commandmenus.cpp / targeting
+cw-cancel-preview	Cancel Replacement Preview	6	test-commandmenus.cpp / searching
 cw-replace-all	Preview or Apply All Replacements	2	test-search.cpp / controlsAndReplace
-cw-replace-one	Replace Current Match	2	test-editingcommands.cpp / registry checks identity and scope only
-cw-search-case	Match Case	2	test-editingcommands.cpp / registry checks identity and scope only
+cw-replace-one	Replace Current Match	6	test-commandmenus.cpp / searching
+cw-search-case	Match Case	6	test-commandmenus.cpp / searching
 cw-search-close	Close Find	2	test-search.cpp / anchoredNavigation
-cw-search-next	Next Find Result	2	test-editingcommands.cpp / registry checks identity and scope only
-cw-search-previous	Previous Find Result	2	test-editingcommands.cpp / registry checks identity and scope only
+cw-search-next	Next Find Result	6	test-commandmenus.cpp / searching
+cw-search-previous	Previous Find Result	6	test-commandmenus.cpp / searching
 cw-search-recent	Recent Searches	2	test-search.cpp / controlsAndReplace
 cw-search-word	Match Whole Words	2	test-window.cpp / testWritingTools
 cw-search-wrap	Wrap Search	2	test-window.cpp / testWritingTools
 delete-current-crumb	Delete current crumb	2	test-editor.cpp / deletionClipboard
 delete-divider	Delete Divider	2	test-editingcommands.cpp / menus
 delete-next	Delete Next Character	2	run.py / generated
-delete-next-word	Delete to End of Word	2	test-editingcommands.cpp / registry checks identity and scope only
+delete-next-word	Delete to End of Word	6	test-commandmenus.cpp / inputCommands
 delete-previous	Delete Previous Character	2	run.py / generated
-delete-previous-word	Delete to Start of Word	2	test-editingcommands.cpp / registry checks identity and scope only
+delete-previous-word	Delete to Start of Word	6	test-commandmenus.cpp / inputCommands
 delete-word-or-space	Delete word or space	2	test-editor.cpp / wholeWordDeletion
+deleteImage	Delete Image	6	menu_sessions.py / picture-commands
 dialog-close	Close Dialog	2	test-window.cpp / testDialogs
-dictionary	Dictionary	5	Independent UI case due in project 5
-dictionary-add	Add Dictionary Word	5	Independent UI case due in project 5
-dictionary-reload	Reload Dictionary	5	Independent UI case due in project 5
-dictionary-remove	Remove Dictionary Word	5	Independent UI case due in project 5
-dictionary-synonyms	Dictionary synonyms	5	Independent UI case due in project 5
-dismiss-recent	Close Recent Searches	2	test-editingcommands.cpp / registry checks identity and scope only
+dictionary	Dictionary	6	test-window.cpp / testWordCommandsAndStatus
+dictionary-add	Add Dictionary Word	6	test-commandmenus.cpp / spelling
+dictionary-reload	Reload Dictionary	6	test-commandmenus.cpp / spelling
+dictionary-remove	Remove Dictionary Word	6	test-commandmenus.cpp / spelling
+dictionary-synonyms	Dictionary synonyms	6	test-window.cpp / testWordCommandsAndStatus
+dismiss-recent	Close Recent Searches	6	test-commandmenus.cpp / searching
 edit-menu	Open Edit Menu	2	run.py / scripted
 editExistingHyperlink	Edit Hyperlink…	2	test-editingcommands.cpp / hyperlinks
 editHyperlink	Hyperlink…	2	test-editingcommands.cpp / hyperlinks
@@ -90,26 +94,26 @@ genre-mentions	Find All Genre Occurrences	2	test-window.cpp / testMentionCommand
 go-back	Go Back	2	test-window.cpp / testMentionCommands
 go-forward	Go Forward	2	test-window.cpp / testMentionCommands
 go-to-crumb-number	Go to crumb number…	2	test-window.cpp / testGenericWindow
-help-menu	Open Help Menu	5	Independent UI case due in project 5
+help-menu	Open Help Menu	6	palette-controls.h / paletteControls
 import	Import…	1	test-interchange.cpp / importCrumbWriter; formats.py / import
 insert-divider	Insert Divider…	2	test-editingcommands.cpp / menus
 insert-menu	Open Insert Menu	2	test-editingcommands.cpp / menus
-insert-symbol	Insert Symbol…	5	Independent UI case due in project 5
-insert-tab	Insert Tab	2	test-editingcommands.cpp / registry checks identity and scope only
+insert-symbol	Insert Symbol…	6	palette-controls.h / paletteControls
+insert-tab	Insert Tab	6	test-commandmenus.cpp / inputCommands
 insertImage	Image…	2	test-editingcommands.cpp / images
 italics	Italics	2	test-manuscriptoptions.cpp
 keyboard-shortcuts	Keyboard Shortcuts…	2	run.py / inventory
-layoutEarlier	Move Layout Item Earlier	4	Independent UI case due in project 4
-layoutLater	Move Layout Item Later	4	Independent UI case due in project 4
-licenses	Licenses…	5	Independent UI case due in project 5
+layoutEarlier	Move Layout Item Earlier	6	palette-controls.h / paletteControls
+layoutLater	Move Layout Item Later	6	palette-controls.h / paletteControls
+licenses	Licenses…	6	palette-controls.h / paletteControls
 line-down	Move Down One Line	2	run.py / scripted
 line-end	End of Line	2	run.py / scripted
 line-start	Start of Line	2	run.py / scripted
-line-up	Move Up One Line	2	test-editingcommands.cpp / registry checks identity and scope only
-lineStyle	Choose Paragraph Style	2	test-editingcommands.cpp / registry checks identity and scope only
+line-up	Move Up One Line	6	test-commandmenus.cpp / inputCommands
+lineStyle	Choose Paragraph Style	6	palette-controls.h / paletteControls
 main-title	Main Title	2	test-titleworkflow.cpp / styleAndSpacingMatrix
-manuscript-dictionary	Manuscript dictionary…	5	Independent UI case due in project 5
-manuscript-end	End of Manuscript	2	test-editingcommands.cpp / registry checks identity and scope only
+manuscript-dictionary	Manuscript dictionary…	6	test-commandmenus.cpp / spelling
+manuscript-end	End of Manuscript	6	test-commandmenus.cpp / inputCommands
 manuscript-start	Start of Manuscript	2	run.py / scripted
 manuscript-statistics	Manuscript statistics…	2	test-window.cpp / testWritingTools
 mono.convert	Convert Block to Regular Text	2	test-editingcommands.cpp / menus
@@ -130,7 +134,7 @@ movement-character-right	Select Right by Character	2	test-vi.cpp / commands
 movement-end	Select to Last or Numbered Paragraph	2	test-vi.cpp / commands
 movement-find-next	Select Through Next Character Match	2	test-vi.cpp / commands
 movement-find-previous	Select Through Previous Character Match	2	test-vi.cpp / commands
-movement-first-text	Select to First Nonblank Character	2	test-editingcommands.cpp / registry checks identity and scope only
+movement-first-text	Select to First Nonblank Character	6	test-commandmenus.cpp / inputCommands
 movement-line-down	Select Down a Paragraph	2	test-vi.cpp / wrappedRows
 movement-line-end	Select to Paragraph End	2	test-vi.cpp / commands
 movement-line-start	Select to Paragraph Start	2	test-vi.cpp / commands
@@ -153,57 +157,59 @@ new-crumb	New crumb	2	test-window.cpp / testWritingTools
 new-tab	New File	1	test-window.cpp / testManuscriptTabs
 new-window	New window	1	test-window.cpp / testManuscriptTabs
 next-mention	Next Mention	2	test-window.cpp / testMentionCommands
-next-numbering-warning	Next numbering warning	2	test-editingcommands.cpp / registry checks identity and scope only
-next-paragraph	Next Nonblank Paragraph	2	test-editingcommands.cpp / registry checks identity and scope only
+next-numbering-warning	Next numbering warning	6	test-window.cpp / testDuplicateHistory
+next-paragraph	Next Nonblank Paragraph	6	test-commandmenus.cpp / inputCommands
 next-search-match	Repeat Search	2	test-search.cpp / anchoredNavigation
 next-spelling-issue	Next spelling issue…	2	test-editingcommands.cpp / vocabulary
 next-tab	Next tab	1	test-window.cpp / testManuscriptTabs
-nextTitle	Next Title	2	test-editingcommands.cpp / registry checks identity and scope only
+nextTitle	Next Title	6	test-editor.cpp / fieldsAndClipboard
 occurrence-open	Go to Selected Occurrence	2	test-editingcommands.cpp / vocabulary
 offline-thesaurus	Offline Thesaurus…	2	test-editingcommands.cpp / navigation
 open	Open…	1	test-interchange.cpp / openDialog
 open-as-pretty-text	Open as Pretty Text…	1	run.py / file-commands
-open-thecrumbs-org	Open TheCrumbs.org	2	test-editingcommands.cpp / registry checks identity and scope only
+open-thecrumbs-org	Open TheCrumbs.org	6	palette-controls.h / paletteControls
 open-title	Go to Selected Title	2	test-navigation.cpp
 open-visit	Go to Selected Visit	2	test-window.cpp / testDuplicateHistory
-page-down	Next Page	2	test-editingcommands.cpp / registry checks identity and scope only
-page-up	Previous Page	2	test-editingcommands.cpp / registry checks identity and scope only
+openLink	Open Link	6	test-commandmenus.cpp / links
+page-down	Next Page	6	test-commandmenus.cpp / inputCommands
+page-up	Previous Page	6	test-commandmenus.cpp / inputCommands
 panel-actions	Open Panel Actions	2	test-window.cpp / testMenuAccess
 panel-down	Next Panel Match	2	test-synonyms.cpp / pane
-panel-return	Return to Manuscript	2	test-editingcommands.cpp / registry checks identity and scope only
+panel-return	Return to Manuscript	6	test-navigation.cpp
 panel-up	Previous Panel Match	2	test-synonyms.cpp / pane
-paragraph-break	New Paragraph	3	Independent UI case due in project 3
-paragraph-end	End of Paragraph	2	test-editingcommands.cpp / registry checks identity and scope only
+paragraph-break	New Paragraph	6	test-commandmenus.cpp / inputCommands
+paragraph-end	End of Paragraph	6	test-commandmenus.cpp / inputCommands
 paragraph-start	Start of Paragraph	2	run.py / generated
 paste	Paste	2	run.py / scripted
 pretty-text-format-specification	Pretty Text Format Specification	3	run.py / published-reference
 pretty-writer-help	Pretty Writer™ Help	5	control-observations.h / inspectDialog
 prettyTextView	Show Pretty Text	2	test-editingcommands.cpp / views
 previous-mention	Previous Mention	2	test-window.cpp / testMentionCommands
-previous-numbering-warning	Previous numbering warning	2	test-editingcommands.cpp / registry checks identity and scope only
-previous-paragraph	Previous Nonblank Paragraph	2	test-editingcommands.cpp / registry checks identity and scope only
+previous-numbering-warning	Previous numbering warning	6	test-window.cpp / testDuplicateHistory
+previous-paragraph	Previous Nonblank Paragraph	6	test-commandmenus.cpp / inputCommands
 previous-search-match	Repeat Search in Opposite Direction	2	test-search.cpp / anchoredNavigation
-previous-spelling-issue	Previous spelling issue…	5	Independent UI case due in project 5
+previous-spelling-issue	Previous spelling issue…	6	test-commandmenus.cpp / spelling
 previous-tab	Previous tab	1	test-window.cpp / testManuscriptTabs
-previousTitle	Previous Title	2	test-editingcommands.cpp / registry checks identity and scope only
+previousTitle	Previous Title	6	test-editor.cpp / fieldsAndClipboard
 quit-pretty-writer	Quit Pretty Writer™	1	run.py / application-close
-read-full-title	Read Full Crumb Title	2	test-editingcommands.cpp / registry checks identity and scope only
+read-full-title	Read Full Crumb Title	6	test-navigation.cpp
 recalculate-whole-document	Recalculate whole document	2	test-writingcommands.cpp / writingCommands (applicability in Writing View and Pretty Text)
-recall-search	Recall Selected Search	2	test-editingcommands.cpp / registry checks identity and scope only
+recall-search	Recall Selected Search	6	test-commandmenus.cpp / searching
 redo	Redo	2	run.py / scripted
-reference-find	Find in Format Specification	2	test-editingcommands.cpp / registry checks identity and scope only
-reference-next	Next Specification Match	2	test-editingcommands.cpp / registry checks identity and scope only
-reference-previous	Previous Specification Match	2	test-editingcommands.cpp / registry checks identity and scope only
+reference-find	Find in Format Specification	6	test-commandmenus.cpp / searching
+reference-next	Next Specification Match	6	test-commandmenus.cpp / searching
+reference-previous	Previous Specification Match	6	test-commandmenus.cpp / searching
 regular-text	Regular Text	2	test-titleworkflow.cpp / styleAndSpacingMatrix
 removeExtraSpaces	Remove Extra and Trailing Spaces	3	run.py / cleanup-spaces, cleanup-one-place and cleanup-one-trailing
+removeHyperlink	Remove Hyperlink	6	test-commandmenus.cpp / links
 removeLink	Remove Link	2	test-references.cpp
 renumber-current-list	Renumber Current List	2	test-editingcommands.cpp / navigation
 reopen-closed-tab	Reopen closed tab	1	run.py / scripted
 resetTodayCount	Reset Today’s Count to Zero	2	test-navigation.cpp
-restore-default-layouts	Restore Default Layouts	4	Independent UI case due in project 4
-restoreCrumbSpacing	Restore Crumb Mode Defaults	2	test-editingcommands.cpp / registry checks identity and scope only
-restoreGenericSpacing	Restore Generic Mode Defaults	2	test-editingcommands.cpp / registry checks identity and scope only
-reverse-find-field	Find in Opposite Direction	2	test-editingcommands.cpp / registry checks identity and scope only
+restore-default-layouts	Restore Default Layouts	6	test-commandmenus.cpp / panels
+restoreCrumbSpacing	Restore Crumb Mode Defaults	6	palette-controls.h / paletteControls
+restoreGenericSpacing	Restore Generic Mode Defaults	6	palette-controls.h / paletteControls
+reverse-find-field	Find in Opposite Direction	6	test-commandmenus.cpp / searching
 save	Save	1	run.py / scripted
 save-as	Save As…	1	test-window.cpp / testTabsSurviveFailedSave
 search-characters	Search Characters	2	test-editingcommands.cpp / vocabulary
@@ -214,45 +220,45 @@ select-all	Select All	2	run.py / generated
 select-by-movement	Select by movement	2	test-vi.cpp / commands
 select-character-left	Select One Character Left	2	test-editor.cpp / shiftNavigation
 select-character-right	Select One Character Right	2	run.py / generated
-select-line-down	Select One Line Down	2	test-editingcommands.cpp / registry checks identity and scope only
-select-line-end	Select to End of Line	2	test-editingcommands.cpp / registry checks identity and scope only
+select-line-down	Select One Line Down	6	test-commandmenus.cpp / inputCommands
+select-line-end	Select to End of Line	6	test-commandmenus.cpp / inputCommands
 select-line-start	Select to Start of Line	2	run.py / closing
-select-line-up	Select One Line Up	2	test-editingcommands.cpp / registry checks identity and scope only
+select-line-up	Select One Line Up	6	test-commandmenus.cpp / inputCommands
 select-manuscript-end	Select to End of Manuscript	2	test-editor.cpp / shiftNavigation
 select-manuscript-start	Select to Start of Manuscript	2	test-editor.cpp / shiftNavigation
 select-next-paragraph	Select to Next Nonblank Paragraph	2	test-editor.cpp / shiftNavigation
-select-page-down	Select One Page Down	2	test-editingcommands.cpp / registry checks identity and scope only
-select-page-up	Select One Page Up	2	test-editingcommands.cpp / registry checks identity and scope only
+select-page-down	Select One Page Down	6	test-commandmenus.cpp / inputCommands
+select-page-up	Select One Page Up	6	test-commandmenus.cpp / inputCommands
 select-paragraph-end	Select to End of Paragraph	2	test-editor.cpp / shiftNavigation
 select-paragraph-start	Select to Start of Paragraph	2	test-editor.cpp / shiftNavigation
 select-previous-paragraph	Select to Previous Nonblank Paragraph	2	test-editor.cpp / shiftNavigation
-select-word-at-caret	Select word at caret	2	test-editingcommands.cpp / registry checks identity and scope only
-select-word-left	Select One Word Left	2	test-editingcommands.cpp / registry checks identity and scope only
-select-word-right	Select One Word Right	2	test-editingcommands.cpp / registry checks identity and scope only
+select-word-at-caret	Select word at caret	6	test-commandmenus.cpp / targeting
+select-word-left	Select One Word Left	6	test-commandmenus.cpp / inputCommands
+select-word-right	Select One Word Right	6	test-commandmenus.cpp / inputCommands
 set-count	Set Today’s Count	2	test-navigation.cpp
 set-today-s-count	Set Today’s Count…	2	test-navigation.cpp
 settings	Settings…	1	run.py / settings
 settings-menu	Open Settings Menu	2	run.py / settings
-show-or-hide-navigation	Show or Hide Navigation	2	test-editingcommands.cpp / registry checks identity and scope only
-show-or-hide-synonym-lists	Show or Hide Synonym Lists	5	Independent UI case due in project 5
+show-or-hide-navigation	Show or Hide Navigation	6	area_sessions.py / sidebar
+show-or-hide-synonym-lists	Show or Hide Synonym Lists	6	test-commandmenus.cpp / panels
 shuffle-genres	Shuffle genres	2	test-writingcommands.cpp / shuffledGenres
-spellingAdd	Add Word to Dictionary	5	Independent UI case due in project 5
-spellingDictionary	Open Dictionary Words	5	Independent UI case due in project 5
-spellingIgnore	Ignore Once	5	Independent UI case due in project 5
-spellingIgnoreAll	Ignore All	5	Independent UI case due in project 5
-spellingNext	Review Next Issue	5	Independent UI case due in project 5
-spellingPrevious	Review Previous Issue	5	Independent UI case due in project 5
-spellingReplace	Replace Misspelling	5	Independent UI case due in project 5
+spellingAdd	Add Word to Dictionary	6	test-spelling.cpp / reviewAndPersistence
+spellingDictionary	Open Dictionary Words	6	test-commandmenus.cpp / spelling
+spellingIgnore	Ignore Once	6	test-spelling.cpp / reviewAndPersistence
+spellingIgnoreAll	Ignore All	6	test-spelling.cpp / reviewAndPersistence
+spellingNext	Review Next Issue	6	test-commandmenus.cpp / spelling
+spellingPrevious	Review Previous Issue	6	test-commandmenus.cpp / spelling
+spellingReplace	Replace Misspelling	6	test-spelling.cpp / reviewAndPersistence
 spellingReplaceAll	Replace All Misspellings	2	test-editingcommands.cpp / vocabulary
 statistics-copy	Copy Manuscript Statistics	2	test-window.cpp / testDialogs
 switchManuscriptView	Switch Manuscript View	2	test-editingcommands.cpp / views
-symbol-edit-search	Edit Symbol Search	5	Independent UI case due in project 5
-symbol-grid-focus	Focus Matching Symbols	5	Independent UI case due in project 5
-symbol-keep-open	Insert Symbol and Keep Browsing	5	Independent UI case due in project 5
-symbolFavorite	Toggle Favorite Symbol	5	Independent UI case due in project 5
-symbolInsert	Insert Symbol and Close	5	Independent UI case due in project 5
-symbolSearch	Search Symbols	5	Independent UI case due in project 5
-symbolTheme	Choose Symbol Theme	5	Independent UI case due in project 5
+symbol-edit-search	Edit Symbol Search	6	palette-controls.h / paletteControls
+symbol-grid-focus	Focus Matching Symbols	6	palette-controls.h / paletteControls
+symbol-keep-open	Insert Symbol and Keep Browsing	6	test-symbols.cpp / picker
+symbolFavorite	Toggle Favorite Symbol	6	test-symbols.cpp / picker
+symbolInsert	Insert Symbol and Close	6	test-symbols.cpp / picker
+symbolSearch	Search Symbols	6	test-symbols.cpp / picker
+symbolTheme	Choose Symbol Theme	6	test-symbols.cpp / picker
 table-menu	Open Table Menu	2	test-editingcommands.cpp / table
 table-next-cell	Next Cell	2	test-tableediting.cpp
 table-previous-cell	Previous Cell	2	test-tableediting.cpp
@@ -272,10 +278,10 @@ terms-find	Find All Occurrences	2	test-synonyms.cpp / pane
 terms-insert	Insert Selected Name at Caret	2	test-synonyms.cpp / pane
 terms-reload	Reload Term List	2	test-synonyms.cpp / pane
 terms-remove	Remove Selected Entry	2	test-synonyms.cpp / pane
-thesaurus	Thesaurus	5	Independent UI case due in project 5
-thesaurus-copy	Copy Selected Alternative	5	Independent UI case due in project 5
+thesaurus	Thesaurus	6	test-window.cpp / testWordCommandsAndStatus
+thesaurus-copy	Copy Selected Alternative	6	test-wordtools.cpp / testDialog
 thesaurus-results	Focus Thesaurus Results	2	test-editingcommands.cpp / navigation
-thesaurusQuery	Focus Thesaurus Lookup	5	Independent UI case due in project 5
+thesaurusQuery	Focus Thesaurus Lookup	6	palette-controls.h / paletteControls
 thesaurusReplace	Replace with Selected Alternative	2	test-editingcommands.cpp / navigation
 title-1	Title 1	2	test-titleworkflow.cpp / styleAndSpacingMatrix
 title-2	Title 2	2	test-titleworkflow.cpp / styleAndSpacingMatrix
@@ -283,13 +289,13 @@ title-3	Title 3	2	test-titleworkflow.cpp / styleAndSpacingMatrix
 title-4	Title 4	2	test-titleworkflow.cpp / styleAndSpacingMatrix
 title-5	Title 5	2	test-titleworkflow.cpp / styleAndSpacingMatrix
 tools-menu	Open Tools Menu	2	run.py / file-commands
-underline-color	Choose Term Underline Color	5	Independent UI case due in project 5
+underline-color	Choose Term Underline Color	6	palette-controls.h / paletteControls
 undo	Undo	2	run.py / scripted
-view-menu	Open View Menu	2	test-editingcommands.cpp / registry checks identity and scope only
-viewLicense	View License	5	Independent UI case due in project 5
+view-menu	Open View Menu	6	palette-controls.h / paletteControls
+viewLicense	View License	6	palette-controls.h / paletteControls
 window-menu	Open Window Menu	2	run.py / scripted
-word-left	Move One Word Left	2	test-editingcommands.cpp / registry checks identity and scope only
-word-right	Move One Word Right	2	test-editingcommands.cpp / registry checks identity and scope only
-writingFont	Choose Writing Font	4	Independent UI case due in project 4
-writingFontSize	Change Writing Font Size	4	Independent UI case due in project 4
+word-left	Move One Word Left	6	test-commandmenus.cpp / inputCommands
+word-right	Move One Word Right	6	test-commandmenus.cpp / inputCommands
+writingFont	Choose Writing Font	6	palette-controls.h / paletteControls
+writingFontSize	Change Writing Font Size	6	palette-controls.h / paletteControls
 writingView	Show Writing View	2	test-editingcommands.cpp / views

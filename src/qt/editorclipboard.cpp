@@ -219,12 +219,23 @@ QString ManuscriptEditor::clipboardFragment(const QTextCursor& cursor, QString* 
 
 QMimeData* ManuscriptEditor::createMimeDataFromSelection() const
 {
+    return selectionMimeData(textCursor());
+}
+
+void ManuscriptEditor::copySelection(const QTextCursor &selection) const
+{
+    if (selection.document() == document() && selection.hasSelection())
+        QGuiApplication::clipboard()->setMimeData(selectionMimeData(selection), QClipboard::Clipboard);
+}
+
+QMimeData* ManuscriptEditor::selectionMimeData(const QTextCursor &selection) const
+{
     auto* mime = new QMimeData;
     if (showManuscriptMarkup_) {
-        mime->setText(ManuscriptText::selectedText(textCursor()));
+        mime->setText(ManuscriptText::selectedText(selection));
     } else {
         QString plain;
-        const auto native = clipboardFragment(textCursor(), &plain);
+        const auto native = clipboardFragment(selection, &plain);
         mime->setText(plain);
         mime->setData(nativeType, native.toUtf8());
         mime->setHtml(htmlForFragment(native, this));

@@ -32,7 +32,7 @@ public:
     ManuscriptImages::Cache& imageCache() const { return *imageCache_; }
     std::function<void(const QString&)> onOpenLink;
     std::function<void(const QTextCursor &)> onEditImage;
-    std::function<QString()> editImageLabel;
+    std::function<void(const QPoint &, bool)> onContextMenu;
     CrumbModel &model() const { return *model_; }
     QString manuscriptText() const;
     bool isLoadingText() const { return loadingText_; }
@@ -60,7 +60,8 @@ public:
     void changeMonospacedLanguage(const QString& language);
     void convertMonospacedBlock();
     void deleteMonospacedBlock();
-    void copyMonospacedBlock() const;
+    void copyMonospacedBlock(const QTextCursor &cursor) const;
+    void copyMonospacedBlock() const { copyMonospacedBlock(textCursor()); }
     void chooseMonospacedLanguage(bool create, const std::function<bool()> &validate = {});
 
     void toggleGuillemets();
@@ -179,6 +180,7 @@ public:
     void undo();
     void redo();
     void cut();
+    void copySelection(const QTextCursor &selection) const;
     QVariant inputMethodQuery(Qt::InputMethodQuery query) const override;
 
 protected:
@@ -202,6 +204,8 @@ protected:
     void showEvent(QShowEvent *event) override;
 
 private:
+    friend class CommandShortcuts;
+    QMimeData *selectionMimeData(const QTextCursor &selection) const;
     friend class ViSelection;
     friend class CrumbLayout;
     friend class CrumbHighlighter;
@@ -217,7 +221,7 @@ private:
     ScreenPart screenPart(const QTextBlock& block) const;
     qreal screenRowLeft(const ScreenPart& part) const;
     qreal screenRowTop(const QTextBlock& block, const ScreenPart& part) const;
-    std::optional<QTextCursor> tableCursorAt(QPoint point, bool onCharacter = false, bool* trailing = nullptr) const;
+    std::optional<QTextCursor> tableCursorAt(QPoint point, bool onCharacter = false, bool* trailing = nullptr, bool* border = nullptr) const;
     void paintTables(QPainter& painter, const QRect& clip, QRegion& prose);
     void updateTableCaret();
     void queueTableScrollUpdate() const;

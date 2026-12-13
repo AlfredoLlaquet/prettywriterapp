@@ -486,16 +486,16 @@ struct SpellCheck::State {
         if (continueReview && review && review->isVisible()) startNavigation(reverse);
     }
 
-    void contextMenu(QMenu *menu, int position) {
-        if (!enabled || !editor || SpellWords::loading() || !SpellWords::available()) return;
+    QMenu *contextMenu(QMenu *menu, int position, const std::function<bool()> &stillCurrent = {}) {
+        if (!enabled || !editor || SpellWords::loading() || !SpellWords::available()) return nullptr;
         const auto hit = issueAt(position);
-        if (!hit) return;
+        if (!hit) return nullptr;
         const Mark word = mark(*hit);
         auto *section = menu->addMenu(QObject::tr("Spelling"));
         section->setAccessibleName(QObject::tr("Spelling suggestions"));
         auto item = [&](const QString &label, SpellAction command, const QString &value = QString()) {
-            QObject::connect(section->addAction(label), &QAction::triggered, &controller, [this, word, command, value] {
-                if (!word.valid()) return;
+            QObject::connect(section->addAction(label), &QAction::triggered, &controller, [this, word, command, value, stillCurrent] {
+                if ((stillCurrent && !stillCurrent()) || !word.valid()) return;
                 current = word;
                 act(command, value);
             });
@@ -505,12 +505,13 @@ struct SpellCheck::State {
         if (!suggestions.isEmpty()) section->addSeparator();
         item(QObject::tr("&Ignore Once"), SpellAction::Ignore);
         item(QObject::tr("Ignore A&ll"), SpellAction::IgnoreAll);
-        item(QObject::tr("Add to &Dictionary"), SpellAction::Add);
-        QObject::connect(section->addAction(QObject::tr("&Review…")), &QAction::triggered, &controller, [this, word] {
-            if (!word.valid()) return;
+        if (!stillCurrent) item(QObject::tr("Add to &Dictionary"), SpellAction::Add);
+        QObject::connect(section->addAction(QObject::tr("&Review…")), &QAction::triggered, &controller, [this, word, stillCurrent] {
+            if ((stillCurrent && !stillCurrent()) || !word.valid()) return;
             showReview();
             present({word.cursor.selectionStart(), word.cursor.selectionEnd()});
         });
+        return section;
     }
 };
 
@@ -561,6 +562,16 @@ void SpellCheck::setAliases(const QStringList &aliases)
     if (d->aliases == aliases) return;
     d->aliases = aliases;
     d->exceptionsChanged();
+}
+
+QMenu *SpellCheck::suggestions(QMenu *menu, int position, const std::function<bool()> &stillCurrent)
+{
+    return d->contextMenu(menu, position, stillCurrent);
+}
+
+bool SpellCheck::hasIssueAt(int position) const
+{
+    return d->enabled && d->editor && SpellWords::available() && d->issueAt(position).has_value();
 }
 
 void SpellCheck::correctAtCaret()

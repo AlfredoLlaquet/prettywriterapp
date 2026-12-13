@@ -242,6 +242,9 @@ void MainWindow::chooseDivider(bool changeExisting)
     if (!target || target->isReadOnly() || target->showManuscriptMarkup() || !target->model().isGeneric()
         || target->inMonospacedBlock() || target->tableAtCaret() || (changeExisting && !target->onRule())) return;
     const auto valid = validateEditingTarget();
+    const auto restoreFocus = qScopeGuard([this, original = QPointer<ManuscriptEditor>(target)] {
+        if (original && original.data() == editor()) restoreEditorFocus();
+    });
     const auto current = PrettyText::dividerStyle(target->textCursor().block().text());
     const int last = qBound(0, prefs_.settings().value("editor/last-divider-style", 0).toInt(), 2);
     const int selected = changeExisting ? int(*current) : last;

@@ -106,7 +106,9 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
     editor_->setObjectName("manuscript");
     editor_->onOpenLink = [this](const QString& address) { followAddress(address); };
     editor_->onEditImage = [this](const QTextCursor &target) { host_->shortcuts_->invokeAt("editImage", target); };
-    editor_->editImageLabel = [this] { return host_->imageEdit_->text(); };
+    editor_->onContextMenu = [this](const QPoint &point, bool keyboard) {
+        if (host_->active_ == this) host_->shortcuts_->showContextMenu(point, keyboard);
+    };
     editor_->setAccessibleName(tr("Manuscript"));
     editor_->onEditDivider = [this] { host_->chooseDivider(true); };
     editor_->onPasteRefused = [this](const QString& message) { showNotice(message); };

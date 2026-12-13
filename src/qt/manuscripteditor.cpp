@@ -1161,7 +1161,8 @@ bool ManuscriptEditor::copyField(bool header, const QTextCursor &target)
     const auto label = record.text.mid(record.headerStart, record.headerEnd - record.headerStart);
     const auto message = header ? tr("Header “%1” copied to the clipboard.").arg(text)
         : generic ? tr("Paragraph copied to the clipboard.") : tr("%1 copied to the clipboard.").arg(label);
-    QGuiApplication::clipboard()->setText(text, QClipboard::Clipboard);
+    if (header || generic) QGuiApplication::clipboard()->setText(text, QClipboard::Clipboard);
+    else copySelection(range);
     showCopyHint(message);
     return true;
 }

@@ -55,7 +55,7 @@ void groupMainMenus(QMenuBar *bar)
         {"Navigate", {{"Back", "Forward", "Previous Title", "Next Title", "Go to"},
                       {"Find", "Select by movement"}, {"Follow", "Previous Mention", "Next Mention", "Next numbering", "Previous numbering"},
                       {"Add bookmark", "Bookmarks"}, {"Search", "Change genre"}}},
-        {"Tools", {{"Correct", "Next spelling", "Previous spelling", "Manuscript dictionary", "Add word"},
+        {"Tools", {{"Command Palette"}, {"Correct", "Next spelling", "Previous spelling", "Manuscript dictionary", "Add word"},
                    {"Offline Thesaurus", "Look Up"}, {"Add selection", "Shuffle"},
                    {"Compare", "Manuscript statistics", "Set Today"}}},
         {"Window", {{"New tab", "Next tab", "Previous tab"}, {"Move tab", "Close tab", "Reopen"}, {"New window", "Close window"}}},
@@ -153,8 +153,29 @@ void MainWindow::buildMenu()
     appendAction_ = add(fileMenu_, "New crumb", "Ctrl+N", [this] { active_->appendCrumb(); });
     add(fileMenu_, "Save", "Ctrl+S", [this] { active_->save(false); });
     add(fileMenu_, "Save As…", "Ctrl+Shift+S", [this] { active_->save(true); });
-    add(edit, "Undo", "Ctrl+Z", [this] { active_->editor_->undo(); });
-    add(edit, "Redo", "Ctrl+Shift+Z", [this] { active_->editor_->redo(); });
+#ifdef Q_OS_MACOS
+    const auto paletteKeys = QStringLiteral("Meta+Shift+P");
+#else
+    const auto paletteKeys = QStringLiteral("Ctrl+Shift+P");
+#endif
+    add(tools, tr("Command Palette…"), paletteKeys, [this] { shortcuts_->showPalette(); })
+        ->setObjectName("commandPalette");
+    const auto undo = add(edit, "Undo", "Ctrl+Z", [this] { active_->editor_->undo(); });
+    const auto redo = add(edit, "Redo", "Ctrl+Shift+Z", [this] { active_->editor_->redo(); });
+    const auto cut = add(edit, tr("Cut"), "Ctrl+X / Shift+Delete", [this] { editor()->cut(); });
+    const auto copy = add(edit, tr("Copy"), "Ctrl+C / Ctrl+Insert", [this] { editor()->copySelection(editor()->textCursor()); });
+    const auto paste = add(edit, tr("Paste"), "Ctrl+V / Shift+Insert", [this] { editor()->paste(); });
+    const QList<QAction *> editing{undo, redo, cut, copy, paste};
+    connect(edit, &QMenu::aboutToShow, this, [this, editing] {
+        if (!shortcuts_ || !editor()) return;
+        for (auto *action : editing)
+            action->setEnabled(shortcuts_->availableAt(action->property("writerCommand").toString(), editor()->textCursor()));
+    });
+    // The following right-click can target a different word or manuscript.
+    connect(edit, &QMenu::aboutToHide, this, [editing] {
+        for (auto *action : editing) action->setEnabled(true);
+    });
+    add(edit, tr("Select All"), "Ctrl+A", [this] { editor()->selectAll(); });
     crumbOnlyActions_ << add(edit, "Copy lowercase header", "Ctrl+1", [this] { active_->editor_->copyHeader(); });
     copyAction_ = add(edit, "Copy crumb", "Ctrl+Q", [this] { active_->editor_->copyCrumb(); });
     deleteAction_ = add(edit, "Delete current crumb", "Ctrl+Y", [this] { active_->editor_->deleteCrumb(); active_->editor_->setFocus(); });
@@ -300,7 +321,7 @@ void MainWindow::buildMenu()
                 command(active);
                 if (!active || active != editor()) return;
                 syncFormattingTools();
-                active->setFocus();
+                restoreEditorFocus();
             }
         });
         monospacedActions_.append(action);

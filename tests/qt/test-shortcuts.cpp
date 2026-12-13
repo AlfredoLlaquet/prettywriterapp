@@ -84,6 +84,7 @@ void offlineShortcutLabels(MainWindow &window, CommandShortcuts &registry)
     const auto original = registry.active();
     auto edited = original;
     const auto bind = [&](const char *id, Qt::Key key) { edited[id] = {QKeySequence(key)}; };
+    bind("commandPalette", Qt::Key_F23);
     bind("nextTitle", Qt::Key_F24);
     bind("cw-search-recent", Qt::Key_F25);
     bind("insert-tab", Qt::Key_F26);
@@ -134,8 +135,10 @@ void offlineShortcutLabels(MainWindow &window, CommandShortcuts &registry)
     checkTopic("Spaces, tabs, and the end of the manuscript", {keyFor("insert-tab") + " outside a table"});
     checkTopic("Paragraph spacing, tabs, and lists", {"Tab width (columns)"});
     checkTopic("Hyperlinks", {"Enter a web address"});
+    checkTopic("Right-click menu", {"Shift+F10", "Edit Image", "Remove Hyperlink"});
+    checkTopic("Command Palette", {keyFor("commandPalette"), "column width", "monospace"}, {"Ctrl+Shift+P"});
     const auto saveCell = keyFor("save") + " / " + keyFor("save-as");
-    checkTopic("Writing and navigation", {saveCell, "Save / Save As"});
+    checkTopic("Writing and navigation", {saveCell, "Save / Save As", keyFor("commandPalette"), "Shift+F10"});
     auto description = reader->document()->find("Save / Save As");
     auto *table = description.currentTable();
     require(table && table->columns() == 2 && table->cellAt(description).column() == 1,

@@ -6,6 +6,9 @@
 #include "textkeys.h"
 #include "monoblock.h"
 #include "prettytext.h"
+#include "manuscriptreferences.h"
+#include "spellcheck.h"
+#include "wordselection.h"
 
 #include <QAbstractButton>
 #include <QAbstractItemView>
@@ -126,6 +129,9 @@ void CommandShortcuts::collectMenu(QMenu *menu, const QString &section, const QS
         if (name == "Back") { id = "go-back"; name = QObject::tr("Go Back"); }
         if (name == "Forward") { id = "go-forward"; name = QObject::tr("Go Forward"); }
         action->setProperty("writerCommand", id);
+        connect(action, &QAction::triggered, this, [this, id] {
+            rememberCommand(id == "writingView" || id == "prettyTextView" ? QStringLiteral("switchManuscriptView") : id);
+        });
         auto &command = commands_[id];
         if (!command.id.isEmpty()) {
             if (!command.actions.contains(action)) {
@@ -165,7 +171,8 @@ void CommandShortcuts::collectMenu(QMenu *menu, const QString &section, const QS
         if (section == "Table")
             scopeTo((id == "tableInsert" ? Prose : Cell) | Source,
                     id == "tableInsert" ? QObject::tr("Outside tables") : QObject::tr("Table"));
-        if (section == "Look Up in Merriam-Webster" || id == "go-back" || id == "go-forward" ||
+        if (id == "copy" || id == "cut" || id == "paste" || id == "select-all" ||
+            section == "Look Up in Merriam-Webster" || id == "go-back" || id == "go-forward" ||
             id == "previousTitle" || id == "nextTitle" || id == "undo" || id == "redo" ||
             id == "copy-lowercase-header" || id == "copy-crumb" || id == "delete-current-crumb" ||
             id == "delete-word-or-space" || id == "select-word-at-caret" || id == "select-by-movement" ||
@@ -224,11 +231,21 @@ bool CommandShortcuts::availableAt(const QString &id, const QTextCursor &target)
 {
     const auto *session = sessionAt(target);
     const auto command = commands_.constFind(id);
-    if (!session || command == commands_.cend()) return false;
+    if (!session || command == commands_.cend() || !command->invoke) return false;
     auto *ed = session->editor_;
     const bool source = ed->showManuscriptMarkup();
-    const bool cell = !ed->virtualRows() && ed->isTableBlock(target.block());
+    const bool virtualCaret = ed->virtualRows() && target == ed->textCursor();
+    const bool cell = !virtualCaret && ed->isTableBlock(target.block());
     if (!(command->contexts & (source ? Source : cell ? Cell : Prose))) return false;
+    if (ed->isReadOnly() && (id.startsWith("delete-") || id == "paragraph-break" || id == "insert-tab" ||
+        id == "new-crumb" || id == "insert-symbol" || id == "complete-name" || id == "correct-word-at-caret" ||
+        id == "add-word-at-caret-to-dictionary" || id == "find-and-replace")) return false;
+    if (id == "writingFont" || id == "writingFontSize") return !source;
+    if (id == "correct-word-at-caret" || id == "add-word-at-caret-to-dictionary")
+        return !source && !virtualCaret && session->spelling_->hasIssueAt(target.position());
+    if (id == "add-selection-as-character" || id == "add-selection-as-recurring")
+        return target.hasSelection() && target.document()->findBlock(target.selectionStart()) ==
+            target.document()->findBlock(target.selectionEnd()) && !ed->selectionText(target).trimmed().isEmpty();
     if (id == "copy-crumb" || id == "copy-lowercase-header")
         return ed->canCopyField(id == "copy-lowercase-header", target);
     if (id == "writingView" || id == "prettyTextView" || id == "switchManuscriptView") return true;
@@ -238,15 +255,33 @@ bool CommandShortcuts::availableAt(const QString &id, const QTextCursor &target)
     if (id == "undo" || id == "redo")
         return !ed->isReadOnly() && (id == "undo" ? ed->document()->isUndoAvailable() : ed->document()->isRedoAvailable());
     if (id == "table-menu" || tableSuffixes.contains(id)) {
-        if (!ed->model().isGeneric() || ed->isReadOnly() || ed->virtualRows() || Monoblock::at(target.block())) return false;
+        if (!ed->model().isGeneric() || ed->isReadOnly() || virtualCaret || Monoblock::at(target.block())) return false;
+        if (cell && (id == "tableDeleteRow" || id == "tableDeleteColumn" || id == "tableAddRow")) {
+            const auto grid = ed->tableAt(target.block());
+            const auto &table = grid->parsed.table;
+            if (id == "tableDeleteColumn") return table.widths.size() > 1;
+            return id == "tableDeleteRow" ? table.rows.size() > 1 : table.rows.size() < PrettyTable::Table::maxRows;
+        }
         return id == "table-menu" || (id == "tableInsert" ? !cell : cell);
     }
     if (id == "editHyperlink" || id == "editExistingHyperlink" || id == "insertImage" || id == "editImage" ||
-        id == "copyTitleAddress" || id == "copyParagraphAddress")
+        id == "copyTitleAddress" || id == "copyParagraphAddress" || id == "copyImageAddress" ||
+        id == "deleteImage" || id == "openLink" || id == "copyLinkAddress" || id == "removeHyperlink")
         return window_.mediaAvailableAt(id, ed, target);
-    const bool writable = !ed->isReadOnly() && !ed->virtualRows();
+    const bool writable = !ed->isReadOnly() && !virtualCaret;
+    if (id == "lineStyle" || command->menuPath == "Format → Style")
+        return writable && ed->model().isGeneric() && !cell && !Monoblock::at(target.block()) && !PrettyText::isRule(target.block().text());
+    if (id == "renumber-current-list") {
+        if (!writable || !ed->model().isGeneric() || Monoblock::at(target.block())) return false;
+        if (!cell) return GenericList::prefixLength(target.block()) > 0;
+        const auto grid = ed->tableAt(target.block());
+        const auto pos = grid->parsed.layout.position(target.blockNumber() - grid->firstBlock, target.positionInBlock());
+        QTextDocument words;
+        words.setPlainText(grid->parsed.table.rows[pos.row][pos.column]);
+        return GenericList::prefixLength(words.findBlock(pos.offset)) > 0;
+    }
     if (id == "mono.create") return ed->canCreateMonospacedBlock(target);
-    if (id.startsWith("mono.")) return !ed->virtualRows() && Monoblock::at(target.block())
+    if (id.startsWith("mono.")) return !virtualCaret && Monoblock::at(target.block())
         && (writable || id == "mono.copy");
     if (id == "bold" || id == "italics")
         return writable && !Monoblock::at(target.block()) && (target.hasSelection() || !PrettyText::isRule(target.block().text()));
@@ -260,15 +295,30 @@ bool CommandShortcuts::availableAt(const QString &id, const QTextCursor &target)
 bool CommandShortcuts::invokeAt(const QString &id, const QTextCursor &target)
 {
     if (!availableAt(id, target)) return false;
-    const auto &command = commands_.constFind(id).value();
+    const auto command = commands_.constFind(id);
     auto *session = sessionAt(target);
     auto *ed = session->editor_;
+    rememberCommand(id);
+    if (id == "copy") {
+        ed->copySelection(target);
+        return true;
+    }
     if (id == "copy-crumb" || id == "copy-lowercase-header")
         return ed->copyField(id == "copy-lowercase-header", target);
     if (session != window_.active_) window_.selectSession(session);
+    if (id == "copyImageAddress" || id == "deleteImage" || id == "openLink" ||
+        id == "copyLinkAddress" || id == "removeHyperlink") return runObjectCommand(id, target);
     if (tableSuffixes.contains(id)) {
-        const auto kind = command.actions.first()->property("tableCommand").toInt();
+        const auto kind = command->actions.first()->property("tableCommand").toInt();
         window_.runTableCommand(MainWindow::TableCommand(kind), target);
+        return true;
+    }
+    if (id == "copyTitleAddress" || id == "copyParagraphAddress") {
+        window_.copyAddress(id == "copyTitleAddress", target);
+        return true;
+    }
+    if (id == "mono.copy") {
+        ed->copyMonospacedBlock(target);
         return true;
     }
     if (id == "editImage" || id == "insertImage") {
@@ -282,8 +332,8 @@ bool CommandShortcuts::invokeAt(const QString &id, const QTextCursor &target)
     }
     if (target.position() != ed->textCursor().position() || target.anchor() != ed->textCursor().anchor())
         ed->setTextCursor(target);
-    if (!command.enabled() || !command.invoke) return false;
-    command.invoke(ed);
+    if (!command->enabled()) return false;
+    command->invoke(ed);
     return true;
 }
 
@@ -454,7 +504,7 @@ CommandShortcuts::Mask CommandShortcuts::context(QWidget *widget) const
 {
     const auto *owning = widget;
     while (owning && owning != &window_) owning = owning->parentWidget();
-    if (!owning || inWidget(widget, "shortcutHelp") || inWidget(widget, "shortcutRecorder")) return 0;
+    if (!owning || inWidget(widget, "commandPalette") || inWidget(widget, "shortcutHelp") || inWidget(widget, "shortcutRecorder")) return 0;
     for (auto *w = widget; w && w != &window_; w = w->parentWidget()) {
         const auto id = w->objectName();
         if (id == "cw-recent-list") return Recent;
@@ -533,7 +583,8 @@ bool CommandShortcuts::dispatch(QWidget *widget, QKeyCombination step, bool prev
         if (steps.size() == 1 && (command.handledByWidget || command.contexts & Manuscript))
             for (const auto &key : command.defaults)
                 if (key == pressed && !keys.contains(key)) displaced = true;
-        const bool available = command.enabled();
+        const bool available = (scope & Manuscript) && !command.nativeDefault
+            ? availableAt(command.id, window_.editor()->textCursor()) : command.enabled();
         for (const auto &key : keys) {
             if (!startsWith(key, pressed)) continue;
             if (key == pressed) {
@@ -551,6 +602,8 @@ bool CommandShortcuts::dispatch(QWidget *widget, QKeyCombination step, bool prev
         if (!preview) {
             if (match) {
                 cancelPrefix();
+                if (match->actions.isEmpty() || match->id == "writingView" || match->id == "prettyTextView" || match->id == "editHyperlink")
+                    rememberCommand(match->id);
                 if (match->id == "editHyperlink")
                     window_.editHyperlink(MainWindow::LinkAction::Shortcut, window_.editor()->textCursor());
                 else match->invoke(widget);

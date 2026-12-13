@@ -2,7 +2,32 @@ In this file, the agents must maintain the change history, record the decisions 
 
 # Pretty Writer™
 
-Version 0.7.0 in development, Project 5 of 6 complete. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+Version 0.7.0 in development, Project 6 of 6 in verification. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+
+## Project 6 · Right-click menu, Command Palette and FreeBSD delivery · December 13, 2026
+
+### Release status
+
+The development branch contains the application, regression tests, user guide and release notes for Project 6. **Verification is in progress.** The previous package belongs to Project 5. Keep the release open until both workflows pass for the same source and the actual installed package has been checked.
+
+The next development push starts [Build and test](.github/workflows/check.yml) and [Manuscript regression tests](.github/workflows/regression.yml). Record both run numbers here immediately. If work stops, inspect each job and its artifacts before repeating a test. Check the first differing state, screenshot or file, fix any failure and repeat the complete runs after a source change. Confirm the installed program, About dialog, package version, architecture and checksum agree on both clean installations. Deliver only the verified FreeBSD 15 amd64 package. Leave main and the release tags alone.
+
+### Decisions and changes
+
+Three agents worked from the [tested Project 5 source](https://github.com/AlfredoLlaquet/prettywriterapp/commit/9627773289eff0cbf589a0ab974f811500eec775). The following commit through `da691ed` changed this guide alone. The coordinator and palette author agreed before implementation to look up existing command identifiers, check availability at the requested location and invoke the same command with that location. The third agent specified expected results independently and tested the installed program.
+
+- A right-click records the manuscript, view, text revision, selection direction, keyboard focus and scroll position. Text commands use a selection under the pointer or a word. Paste uses the insertion point outside a selection. Objects have their own targets. Only whole-table actions appear on a shared border. Menu and Shift+F10 use the caret or selected object. Opening or dismissing the menu never needs a temporary edit.
+- The palette searches current names, paths and familiar alternatives. Local preferences keep distinct recent commands. The palette filters them by availability at the captured location. Commands check that location again when invoked. A changed manuscript, view or selection cancels a stale action. Highlighting alone leaves the text revision unchanged.
+- Writing View copies the same plain text, HTML and native formatting by all four routes. A copied address or fixed-width block leaves the original selection alone. Removing a named link keeps its words and emphasis. Deleting a picture removes only the reference. The README supplies the installed Help and the shortcut chart. The editor keeps the software license, the reference license and the existing trademark and warranty notices.
+- The bundled [Pretty Text reference](docs/Pretty-Text-Format.txt) matches the [accepted publication](https://github.com/AlfredoLlaquet/prettytext/commit/309e39819d24d41d4a52e4fd23062dc2b19d2a61) and both branches of that repository. Its SHA-256 is `d4e287fad2bcf89d892847962cbafb3140994170f96a137a5f321cfd7b19d9cd`. The installed tests compare Writing View and offline Help with independent paragraph and clipboard expectations. Separate copies of the C++ and JavaScript openings must preserve every space and all 100 code points.
+
+### Checks and failure evidence
+
+The incoming program lacked the first Tools command, the palette shortcut and the picture address command. With a personal Ctrl+Alt+9 shortcut, the Settings test reached the term color field on Project 5 without opening the picker. Giving the button the name used by the command made the same test open the picker. During integration the hyperlink edit produced the right text at position 24 but left keyboard focus outside the manuscript. The fixed-width copy moved the caret from 106 to 105, and the block dialog lost focus at step 17 of the combined session. The tests now check focus and the exact editing position after those actions. The local installed session passed all 49 states. A separate local run checked 20,886 states in 2,048 repeatable sequences.
+
+Run `make check` with a graphical desktop. Run `python3 tests/test-release-assets.py` to check version and packaging inputs. Build the independent driver with `sh tests/installed-editing.sh build /tmp/driver`. Run `python3 /tmp/driver/run.py /usr/local/bin/prettywriter /tmp/evidence --seed 5659` against the installation. Use `--case menus` for the targeted sessions, `--case menu-appearance` for the two menus and `--case menu-sequences --operations 2048` for the larger generated set. A failure records the initial manuscript, seed and first differing state for replay. The development workflow runs eight batches of 256 sequences alongside the earlier generated tests while the separate nightly schedule is inactive. The independent regression workflow also runs the earlier failure examples and external file readers even if one session fails.
+
+The FreeBSD workflow builds one package, checks a clean installation with KDE Plasma and a separate installation with stock packages, and runs Wayland before X11. Inspect the reported platform, scale and screenshots for Light, Dark and Follow desktop, normal and tiled widths, and 100%, 125%, 150% and 200% including 14-point Noto Serif at 150%. The separate platform checks on other systems remain due before a future cross-platform release.
 
 ## Project 5 complete · Text rendering and appearance · December 13, 2026
 
@@ -313,6 +338,7 @@ The paths below belong to the current checkout. The [Crumb Writer source map at 
 
 Each entry gives the file’s role. Paired headers and implementations share a row. When adding or moving files, compare these paths with the output of `git ls-files` from the repository root.
 
+- [Project 6 command and verification files](#project-6-command-and-verification-files)
 - [Project 5 rendering and appearance files](#project-5-rendering-and-appearance-files)
 - [Project 4 writing area and picture files](#project-4-writing-area-and-picture-files)
 - [Project 3 format, editing, and verification files](#project-3-format-editing-and-verification-files)
@@ -330,6 +356,20 @@ Each entry gives the file’s role. Paired headers and implementations share a r
 - [Navigation, search and writing tools](#navigation-search-and-writing-tools)
 - [Tests and desktop fixtures](#tests-and-desktop-fixtures)
 - [Vendored MyThes engine](#vendored-mythes-engine)
+
+### Project 6 command and verification files
+
+| Files | Purpose |
+| --- | --- |
+| [Command definitions](src/qt/commandshortcuts.h), [registration and dispatch](src/qt/commandshortcuts.cpp), [local commands](src/qt/shortcutcommands.cpp), [targets](src/qt/commandtargets.cpp) | Share identifiers, shortcuts, availability, reasons and invocation across menus and keyboard commands. Capture and validate the manuscript and editing position. |
+| [Right-click menu](src/qt/manuscriptmenu.cpp), [Command Palette](src/qt/commandpalette.cpp) | Resolve the word, selection, insertion point or object. Search, rank, remember and run commands. |
+| [Window](src/qt/mainwindow.h), [window commands](src/qt/windowcommands.cpp), [session](src/qt/manuscriptsession.cpp), [editor](src/qt/manuscripteditor.h), [editing](src/qt/manuscripteditor.cpp), [input](src/qt/editorinput.cpp), [viewport](src/qt/editorviewport.cpp) | Connect the menu bar, session, keyboard and pointer to the command definitions. Preserve editing state when a menu closes. |
+| [Clipboard](src/qt/editorclipboard.cpp), [fixed-width blocks](src/qt/editormonoblock.cpp), [formatting](src/qt/formattingtoolbar.cpp), [table edits](src/qt/tablecommands.cpp), [table projection](src/qt/editortableview.cpp), [table geometry](src/qt/tableview.h) and [drawing](src/qt/tableview.cpp) | Copy the requested range, return focus from dialogs and distinguish a cell from a shared border using the painted table. |
+| [Reference declarations](src/qt/manuscriptreferences.h), [anchor lookup](src/qt/manuscriptreferences.cpp), [reference commands](src/qt/referencecommands.cpp), [spelling controller](src/qt/spellcheck.h) and [implementation](src/qt/spellcheck.cpp), [term settings](src/qt/synonymsettings.cpp) | Use the clicked word or object for spelling, links, addresses and pictures. Connect the personalized color shortcut to the picker. |
+| [Reader guide and Help](README.md), [release notes](packaging/release/changes/0.7.0.md) | Explain the menus, keyboard shortcuts, clipboard formats and FreeBSD installation. |
+| [Make](Makefile), [CMake](CMakeLists.txt), [editing fixtures](tests/qt/commandwindow.h), [editing tests](tests/qt/test-editingcommands.cpp), [menu tests](tests/qt/test-commandmenus.cpp), [control tests](tests/qt/palette-controls.h), [shortcut tests](tests/qt/test-shortcuts.cpp) | Build and exercise both menus, their destinations, the controls they open and the shortcuts shown in Help. |
+| [FreeBSD workflow](.github/workflows/check.yml), [driver build](tests/installed-editing.sh), [installed driver](tests/regression/driver.cpp), [session runner](tests/regression/run.py), [inventory](tests/regression/command-coverage.tsv), [observations](tests/regression/menu-observations.h), [menu sessions](tests/regression/menu_sessions.py) | Package the test driver separately, observe the installed editor and compare it with independent scripted and generated expectations. |
+| [Literal editing](tests/regression/literal_sessions.py), [reference observations](tests/regression/literal-observations.h), [expected publication](tests/regression/pretty-text-reference.json), [earlier failures](tests/regression/literal-witnesses.py) | Verify live saving of literal openings, individual clipboard copies in both readers and earlier defects against known results. |
 
 ### Project 5 rendering and appearance files
 
