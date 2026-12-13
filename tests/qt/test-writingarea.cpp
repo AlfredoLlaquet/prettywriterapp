@@ -309,6 +309,7 @@ void renderedTitles()
     const auto suggestionFamily=[&] {
         const auto *layout=editor.writingLayout(editor.textCursor().block());
         CHECK(layout && layout->lineCount()>1);
+        CHECK(layout->text().endsWith("His Feathered Excellency,"));
         CHECK(editor.completionPreview()=="thered Excellency");
         const auto offset=layout->text().indexOf(editor.completionPreview());
         CHECK(offset>0);
@@ -316,13 +317,30 @@ void renderedTitles()
         CHECK(!runs.isEmpty());
         return runs.first().rawFont().familyName();
     };
-    CHECK(editor.document()->firstBlock().layout()->lineCount()>1);
     CHECK(suggestionFamily()==title);
     options.titleFontFamily=body;
     editor.setWritingSpacing(options);
     settle();
     CHECK(suggestionFamily()==body);
     CHECK(editor.viewport()->rect().intersects(editor.cursorRect()));
+
+    // Input methods need widget coordinates in both views. A fitted viewport
+    // can start hundreds of pixels to the right of the editor's frame.
+    scenario="source and writing carets in a centered manuscript";
+    editor.loadText("É◂tíé▸ au port");
+    editor.jumpTo(4, false);
+    options.maximumWritingWidth=352;
+    editor.setWritingSpacing(options);
+    editor.resize(1060, 620);
+    for (bool raw : {false,true,false}) {
+        editor.setShowManuscriptMarkup(raw);
+        settle();
+        const auto origin=editor.viewport()->mapTo(&editor,QPoint());
+        CHECK(origin.x()>100);
+        const auto caret=editor.inputMethodQuery(Qt::ImCursorRectangle).toRect().translated(-origin);
+        CHECK(caret==editor.cursorRect());
+        CHECK(editor.viewport()->rect().contains(caret));
+    }
 }
 
 

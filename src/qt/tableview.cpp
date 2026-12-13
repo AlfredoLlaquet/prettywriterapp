@@ -173,6 +173,34 @@ QRectF Row::picture(int column, int offset) const
     return {};
 }
 
+QRectF Row::character(int column, int offset) const
+{
+    const auto& cell = cells_[column];
+    const auto image = picture(column, offset);
+    if (image.isValid()) return image;
+    int position = cell.visible(offset);
+    if (position == cell.draftAt) position += cell.draftSize;
+    const auto& line = cell.lines[cell.lineAt(position)];
+    if (line.picture >= 0) return {};
+    const int index = position - line.paragraphStart;
+    const auto text = line.text;
+    if (index >= text.textStart() + text.textLength()) return {};
+    // The caret between two directions has two possible locations. The
+    // character itself belongs to one run, so use that run's bounds.
+    QRectF box;
+    for (const auto& glyphs : text.glyphRuns(index, 1)) {
+        if (glyphs.flags().testFlag(QGlyphRun::SplitLigature)) {
+            const auto first = text.cursorToX(index);
+            const auto last = text.cursorToX(index + 1);
+            if (first != last)
+                return {qMin(first, last), text.y(), qAbs(last - first), text.height()};
+        }
+        box = box.united(glyphs.boundingRect());
+    }
+    if (box.isEmpty()) return {};
+    return {box.left(), text.y(), box.width(), text.height()};
+}
+
 QRectF Row::caret(int column, int offset, bool trailing) const
 {
     const auto& cell = cells_[column];

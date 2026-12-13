@@ -42,6 +42,7 @@ public:
     qreal height() const { return height_; }
     int steps() const { return steps_; }
     QRectF picture(int column, int offset) const;
+    QRectF character(int column, int offset) const;
     QRectF caret(int column, int offset, bool trailing = false) const;
     PrettyTable::Position hit(QPointF point, bool onCharacter = false, bool* trailing = nullptr) const;
     int move(int column, int offset, int delta, qreal x, bool trailing, bool& newTrailing) const;

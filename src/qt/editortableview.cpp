@@ -136,6 +136,17 @@ qreal ManuscriptEditor::screenRowTop(const QTextBlock& block, const ScreenPart& 
     return blockBoundingGeometry(block).top() + contentOffset().y() - part.offset;
 }
 
+QRect ManuscriptEditor::characterRect(const QTextCursor& cursor) const
+{
+    const auto part = screenPart(cursor.block());
+    if (!part.row) return {};
+    const auto position = part.paragraph ? Position{0, 0, cursor.positionInBlock()}
+                                         : positionIn(*tableAt(cursor.block()), cursor);
+    const auto box = part.row->character(position.column, position.offset);
+    if (box.isEmpty()) return {};
+    return box.translated(screenRowLeft(part), screenRowTop(cursor.block(), part)).toRect();
+}
+
 QRect ManuscriptEditor::cursorRect(const QTextCursor& cursor) const
 {
     const auto part = screenPart(cursor.block());
@@ -190,6 +201,32 @@ QTextCursor ManuscriptEditor::cursorForPosition(const QPoint& point) const
 {
     if (const auto cursor = tableCursorAt(point)) return *cursor;
     return QPlainTextEdit::cursorForPosition(point);
+}
+
+void ManuscriptEditor::moveWritingPage(bool up, bool extend)
+{
+    // Page through the displayed lines, keeping the same horizontal goal
+    // even when a short line or the end of a link interrupts a selection.
+    clearVirtual();
+    const auto box = cursorRect();
+    const int goal = pageGoalX_ < 0 ? box.left() : pageGoalX_;
+    const int y = qBound(0, box.center().y(), qMax(0, viewport()->height() - 1));
+    auto* bar = verticalScrollBar();
+    const int previous = bar->value();
+    bar->setValue(previous + (up ? -1 : 1) * qMax(1, bar->pageStep()));
+    bool trailing = false;
+    QTextCursor target;
+    if (bar->value() == previous) target = up ? QTextCursor(document()) : visibleEnd();
+    else if (const auto hit = tableCursorAt({goal, y}, false, &trailing)) target = *hit;
+    else target = QPlainTextEdit::cursorForPosition({goal, y});
+    if (extend || trailing || !selectPictureAt(target)) {
+        auto cursor = textCursor();
+        cursor.setPosition(target.position(), extend ? QTextCursor::KeepAnchor : QTextCursor::MoveAnchor);
+        setTextCursor(cursor);
+        tableTrailing_ = trailing;
+    }
+    pageGoalX_ = goal;
+    ensureCursorVisible();
 }
 
 void ManuscriptEditor::setTextCursor(const QTextCursor& cursor)

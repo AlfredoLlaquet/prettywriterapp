@@ -92,6 +92,7 @@ public:
                     const QString& before = {}, const QString& after = {}, PrettyTable::Position anchor = {});
     QRect cursorRect(const QTextCursor& cursor) const;
     QRect cursorRect() const { return cursorRect(textCursor()); }
+    QRect characterRect(const QTextCursor& cursor) const;
     QTextCursor cursorForPosition(const QPoint& point) const;
     QPair<QTextBlock, QTextBlock> visibleBlocks() const;
     void setTextCursor(const QTextCursor& cursor);
@@ -235,6 +236,7 @@ private:
     int draftRowStart_ = -1;
     qreal tableGoalX_ = -1;
     bool fromIllustration_ = false;
+    int pageGoalX_ = -1;
     bool draggingAcrossTable_ = false, tableCaretOn_ = true;
     QTimer tableBlink_;
     enum class Alignment { Visible, Center, Top };
@@ -285,6 +287,7 @@ private:
     void eraseSelection(QTextCursor cursor, EditRun run = EditRun::None, bool wholeWord = false);
     bool writeBesidePicture(const QString& input, Input kind);
     bool moveThroughParagraph(int key, Qt::KeyboardModifiers modifiers);
+    void moveWritingPage(bool up, bool extend);
     void insertSelection(const QString &text, Input kind, QString *pasteReason = nullptr);
     bool allowsProseEdit(const QTextCursor& cursor, QStringView inserted) const;
     bool editTableSelection(const QTextCursor& cursor, const QString& text, Input kind, QString* pasteReason = nullptr,

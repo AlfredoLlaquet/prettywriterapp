@@ -872,6 +872,10 @@ void ManuscriptEditor::keyPressEvent(QKeyEvent *e)
         navigateTitle(key == Qt::Key_Up);
         return;
     }
+    if ((key == Qt::Key_PageUp || key == Qt::Key_PageDown) && !(mods & ~Qt::ShiftModifier)) {
+        moveWritingPage(key == Qt::Key_PageUp, mods.testFlag(Qt::ShiftModifier));
+        return;
+    }
     if (moveThroughParagraph(key, mods) || moveTableCaret(key, mods)) return;
     if (isComposedTextKey(*e)) { typeText(e->text()); return; }
 #ifdef Q_OS_MACOS

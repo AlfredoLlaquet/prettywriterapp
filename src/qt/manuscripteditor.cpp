@@ -914,6 +914,7 @@ void ManuscriptEditor::onCursorMoved()
     }
     tableGoalX_ = -1;
     fromIllustration_ = false;
+    pageGoalX_ = -1;
     tableTrailing_ = false;
     updateTableCaret();
     if (!editing_ && !replaying_) {
@@ -1411,11 +1412,14 @@ QVariant ManuscriptEditor::inputMethodQuery(Qt::InputMethodQuery query) const
     };
     if (query == Qt::ImCursorRectangle && !showManuscriptMarkup_ && textCursor().block() == proposalBlock_ && !proposal_.isEmpty())
         return inWidget(proposalCaretRect());
-    if (model_ && !showManuscriptMarkup_ && !rows_) {
+    if (model_ && !rows_) {
         const auto cursor = textCursor();
         if (query == Qt::ImCursorRectangle && cursor.block().layout()->preeditAreaText().isEmpty())
             return inWidget(cursorRect());
         if (query == Qt::ImAnchorRectangle) return inWidget(cursorRect(at(cursor.anchor())));
+    }
+    if (model_ && !showManuscriptMarkup_ && !rows_) {
+        const auto cursor = textCursor();
         if (const auto grid = tableAt(cursor.block())) {
             const auto& layout = grid->parsed.layout;
             const auto pos = layout.position(cursor.blockNumber() - grid->firstBlock, cursor.positionInBlock());
@@ -1425,7 +1429,6 @@ QVariant ManuscriptEditor::inputMethodQuery(Qt::InputMethodQuery query) const
             const auto anchor = at(cursor.anchor());
             switch (query) {
             case Qt::ImCursorRectangle: return inWidget(cursorRect());
-            case Qt::ImAnchorRectangle: return inWidget(cursorRect(anchor));
             case Qt::ImSurroundingText: return cell.words;
             case Qt::ImTextBeforeCursor: return cell.words.left(v);
             case Qt::ImTextAfterCursor: return cell.words.mid(v);

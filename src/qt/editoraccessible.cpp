@@ -81,8 +81,10 @@ public:
     {
         if (offset < 0 || offset > characterCount()) return {};
         auto cursor = cursorAt(source(offset, true));
-        auto box = editor_->cursorRect(cursor);
-        if (offset < words_.size()) {
+        auto box = editor_->characterRect(cursor);
+        const bool measured = box.isValid();
+        if (!measured) box = editor_->cursorRect(cursor);
+        if (!measured && offset < words_.size()) {
             const int next = source(offset + 1);
             if (words_[offset] == QChar::ObjectReplacementCharacter) {
                 cursor.setPosition(next, QTextCursor::KeepAnchor);
@@ -101,7 +103,16 @@ public:
         const auto local = editor_->viewport()->mapFromGlobal(point);
         if (!editor_->viewport()->rect().contains(local)) return -1;
         const int hit = editor_->characterUnderPointer(local);
-        return visible(hit < 0 ? editor_->cursorForPosition(local).position() : hit);
+        if (hit < 0) return visible(editor_->cursorForPosition(local).position());
+        const int offset = visible(hit);
+        // Qt can report the first letter of a ligature for its entire
+        // width. Test the separate caret intervals within that glyph.
+        if (!characterRect(offset).contains(point)) {
+            const int caret = visible(editor_->cursorForPosition(local).position());
+            for (int i : {caret, caret - 1})
+                if (i > offset && i < words_.size() && characterRect(i).contains(point)) return i;
+        }
+        return offset;
     }
 
     void scrollToSubstring(int start, int end) override

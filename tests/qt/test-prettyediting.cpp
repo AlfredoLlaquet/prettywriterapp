@@ -4,6 +4,7 @@
 #include "wordselection.h"
 #include "manuscripttext.h"
 
+#include <QAccessible>
 #include <QApplication>
 #include <QClipboard>
 #include <QInputMethodEvent>
@@ -412,6 +413,45 @@ void rules(ManuscriptEditor& editor)
     key(editor, Qt::Key_A, "a");
     source(editor, rule + "\na", "writing on a rule starts a new paragraph without damaging the rule");
 }
+
+void projectedNavigation()
+{
+    ManuscriptEditor editor;
+    // A paragraph that wraps on screen, with a much longer address
+    // stored after each label. Paging must preserve the visible column.
+    editor.resize(490, 300);
+    editor.show();
+    editor.setFocus();
+    const auto row = QStringLiteral("Ferry ◂harbor▸ ◃port▹ ◖boat◗ (") + QString(116, u'x') +
+                     ".org) steam lighthouse, ferry ticket and shipping. \n";
+    const auto manuscript = row.repeated(60);
+    editor.loadText(manuscript);
+    QApplication::processEvents();
+    editor.jumpTo(5);
+    QApplication::processEvents();
+    const auto x = editor.cursorRect().left();
+    key(editor, Qt::Key_PageDown, {}, Qt::ShiftModifier);
+    check(editor.textCursor().anchor() == 5 && editor.textCursor().blockNumber() > 0 &&
+          qAbs(editor.cursorRect().left() - x) <= editor.fontMetrics().averageCharWidth(),
+          "Shift+Page Down keeps the visible column across a hidden link and preserves the anchor");
+    key(editor, Qt::Key_PageUp, {}, Qt::ShiftModifier);
+    check(editor.textCursor().position() == 5 && !editor.textCursor().hasSelection(),
+          "Shift+Page Up returns to the same letter");
+    source(editor, manuscript, "page movement preserves all the source text");
+
+    auto* reader = QAccessible::queryAccessibleInterface(&editor)->textInterface();
+    for (const auto& text : {QStringLiteral("A ◂البيت▸ Élan."), QStringLiteral("سلام ◂عليكم▸ في تركيا")}) {
+        editor.loadText(text);
+        QApplication::processEvents();
+        const auto visible = PrettyText::analyze(text).words;
+        check(reader->text(0, -1) == visible, "accessible text uses logical reading order");
+        for (int i = 0; i < visible.size(); ++i) {
+            const auto box = reader->characterRect(i);
+            check(box.isValid() && reader->offsetAtPoint(box.center()) == i,
+                  "the accessible bounds identify the same character across a change in text direction");
+        }
+    }
+}
 }
 int main(int argc, char** argv)
 {
@@ -433,6 +473,7 @@ int main(int argc, char** argv)
     rawForwardDelete(editor);
     deferredSpaces(editor);
     rules(editor);
+    projectedNavigation();
     std::cout << failures << " Pretty Text editing failures\n";
     return failures ? 1 : 0;
 }
