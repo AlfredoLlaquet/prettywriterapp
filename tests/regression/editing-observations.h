@@ -1,5 +1,34 @@
 // The installed driver observes public Qt widgets in the running editor.
 // No editor headers or private application data are available here.
+// Plasma may still be confirming the old size when the next resize
+// arrives. Wait for an exposed window that has held its size across frames.
+// If the old size came back, repeat the resize once. The caller still
+// checks the requested width and the actual content of the window.
+bool waitForWindowSize(QWidget *window, int width = 0)
+{
+    QElapsedTimer stable;
+    stable.start();
+    auto size = window->size();
+    bool repeated = false;
+    return waitFor([&] {
+        auto *surface = window->windowHandle();
+        if (!surface || !surface->isExposed() || window->size() != size) {
+            size = window->size();
+            stable.restart();
+            return false;
+        }
+        if (width > 0 && size.width() != width) {
+            if (!repeated && stable.elapsed() >= 120) {
+                repeated = true;
+                window->resize(width, size.height());
+                stable.restart();
+            }
+            return false;
+        }
+        return stable.elapsed() >= 80;
+    });
+}
+
 QJsonArray rectangle(const QWidget *child, const QWidget *window, const QRect &area)
 {
     const auto topLeft = window->mapFromGlobal(child->mapToGlobal(area.topLeft()));
@@ -246,6 +275,8 @@ QString editingAction(const QJsonObject &step, QWidget *window, QPlainTextEdit *
         // resize on Plasma X11 can turn 1,125 physical pixels into 1,124.
         if (step["tiled"].toBool()) window->setFixedWidth(width);
         window->resize(width, 660);
+        if (step["settle"].toBool() && !waitForWindowSize(window, width))
+            return QString("Requested a width of %1. The window measured %2.").arg(width).arg(window->width());
     } else if (name == "position") {
         const int position = step["value"].toInt();
         QTextCursor cursor(view->document());

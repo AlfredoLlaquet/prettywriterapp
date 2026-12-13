@@ -396,6 +396,20 @@ int main(int argc, char **argv)
     auto *aboutButtons = dialog->findChild<QDialogButtonBox *>();
     check(aboutButtons && aboutButtons->button(QDialogButtonBox::Close)->icon().isNull(),
           "a newly opened dialog also uses text-only standard buttons");
+    auto *header = dialog->findChild<QWidget *>("aboutHeader");
+    auto *title = dialog->findChild<QLabel *>("aboutTitle");
+    check(header && title, "the About header includes the title");
+    const auto normalSize = dialog->size();
+    dialog->resize(1, 1);
+    until([&] { return header->width() < header->sizeHint().width(); },
+          "the header switches to a second row in the narrow dialog");
+    const int stackedHeight = title->height() + 8 + 150;
+    check(header->minimumHeight() >= stackedHeight && header->height() >= stackedHeight,
+          "the narrow header reserves space for the whole logo while the dialog changes height");
+    dialog->resize(normalSize);
+    until([&] { return header->width() >= header->sizeHint().width() &&
+                       header->minimumHeight() == header->sizeHint().height(); },
+          "the wide header releases the extra row when the title fits beside the logo");
     dialog->resize(1, 1);
     QApplication::processEvents();
     for (auto *label : dialog->findChildren<QLabel *>(QString(), Qt::FindDirectChildrenOnly)) {

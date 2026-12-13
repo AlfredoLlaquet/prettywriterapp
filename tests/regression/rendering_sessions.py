@@ -193,7 +193,8 @@ def controls(driver, scale, theme, incoming=False):
     state = at(driver, source, len(source), False)
     step = driver.step
     def resize(width):
-        return step("resize",width,dict(state,windowWidth=width,displayScale=scale),wait=True,tiled=True)
+        return step("resize",width,dict(state,windowWidth=width,displayScale=scale),
+                    wait=True,tiled=True,settle=True)
     def footer(value):
         return step("footer",value,state,wait=True,incoming=incoming)
     def lettering(prefix=""):

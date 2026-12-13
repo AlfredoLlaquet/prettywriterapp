@@ -86,6 +86,10 @@ public:
 protected:
     void resizeEvent(QResizeEvent *) override
     {
+        // The window manager can confirm the narrower width before the
+        // new dialog height. Protect the whole logo during that interval.
+        const int required = heightForWidth(width());
+        if (minimumHeight() != required) setMinimumHeight(required);
         const auto titleSize = title_->sizeHint();
         title_->setGeometry(QRect(QPoint(), titleSize));
         badge_->move(0, titleSize.height() + gap);

@@ -216,11 +216,17 @@ QString inspectDialog(QWidget *window,QPlainTextEdit *editor,const QJsonObject &
     QDialog *dialog=nullptr;
     if (!waitFor([&]{dialog=window->findChild<QDialog *>(id);return dialog && dialog->isVisible();}))
         return "The requested Help dialog did not open.";
+    if (!waitForWindowSize(dialog)) return "The dialog did not finish opening.";
     QString error;
     for (bool narrow:{false,true}) {
         if (narrow) {
-            dialog->resize(dialog->minimumWidth(),dialog->height());
-            QApplication::processEvents();
+            const int wide = dialog->width();
+            const int minimum = qMax(dialog->minimumWidth(), dialog->minimumSizeHint().width());
+            // Keep the dialog at its own minimum width even on a desktop
+            // that automatically tiles new windows. Let the height adapt.
+            dialog->setFixedWidth(minimum);
+            if (minimum <= 0 || minimum >= wide || !waitForWindowSize(dialog, minimum))
+                return "The dialog did not reach a stable narrow size.";
         }
         const auto sample=name+(narrow?"-narrow":"-normal");
         dialog->grab().save(evidenceDirectory().filePath(sample+".png"));
@@ -229,6 +235,7 @@ QString inspectDialog(QWidget *window,QPlainTextEdit *editor,const QJsonObject &
     }
     dialog->close();
     returnToWriter(window,editor);
+    if (!waitForWindowSize(window)) return "The manuscript window did not settle after closing the dialog.";
     if (step["incoming"].toBool()) {
         output(evidenceDirectory().filePath(name+"-comparison.json"),QJsonDocument(QJsonObject{{"difference",error}}).toJson());
         return error.isEmpty() ? QStringLiteral("Project 4 unexpectedly displayed the new logo.") : QString();
