@@ -135,6 +135,11 @@ def examples(driver):
                  step("context","editExistingHyperlink",state(after,end),dialog="link",point="remembered",
                       beforeWords=address if mode=="bare" else "red",beforeAddress=address,
                       words="sun",address="west",wait=True)]
+        # Type through the actual focus widget before saving. Undo only the
+        # new character and verify both links again after reopening.
+        typed = after[:end]+"X"+after[end:]
+        steps += [step("type","X",state(typed,end+1),atFocus=True),
+                  step("key","Ctrl+Z",state(after,end))]
         yield "two-links-"+mode, source, steps+area_sessions.save_and_reopen(driver,after,end), after, SETTINGS
 
     source = "The ◂day▸ ends."

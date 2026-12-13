@@ -193,12 +193,29 @@ QString run(const QJsonObject &step, QWidget *window)
     QTimer answer;
     const auto kind=step["dialog"].toString();
     bool responded=false;
+    QElapsedTimer opening;
     if (!kind.isEmpty()) {
         QObject::connect(&answer,&QTimer::timeout,[&] {
             auto *dialog=qobject_cast<QDialog *>(QApplication::activeModalWidget());
             if (!dialog || !dialog->isVisible() || dialog->objectName()=="commandPalette") return;
+            // The context menu and dialog use separate native windows. The
+            // compositor can expose the dialog after Qt reports it visible.
+            if (!opening.isValid()) opening.start();
+            const auto *surface = dialog->windowHandle();
+            const auto *focus = QApplication::focusWidget();
+            const bool ready = surface && surface->isExposed() && dialog->isActiveWindow()
+                            && focus && focus->window() == dialog
+                            && (kind != "link" || focus->objectName() == "linkAddress");
+            if (!ready && opening.elapsed() < 5000) return;
             answer.stop();
             responded=true;
+            if (!ready) {
+                error = QString("The %1 dialog did not receive keyboard focus. Exposed %2, active %3, field %4.")
+                        .arg(kind).arg(surface && surface->isExposed()).arg(dialog->isActiveWindow())
+                        .arg(focus ? focus->objectName() : QStringLiteral("none"));
+                dialog->reject();
+                return;
+            }
             if (kind=="link") {
                 auto *words=dialog->findChild<QLineEdit *>("linkWords");
                 auto *address=dialog->findChild<QLineEdit *>("linkAddress");

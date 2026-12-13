@@ -246,6 +246,15 @@ void MainWindow::restoreEditorFocus(QWidget *finishedDialog)
     if (foreground && foreground != this && foreground != finishedDialog && foreground->isVisible()) return;
     activateWindow();
     editor()->setFocus();
+    // Closing a popup and a nested dialog can deliver a final focus-out
+    // after they return. Repair an empty focus only in the same active
+    // manuscript, leaving another window, dialog, panel or tab alone.
+    QTimer::singleShot(0, this, [this, target = QPointer<ManuscriptEditor>(editor())] {
+        if (!target || !active_ || target != editor() || !isActiveWindow()
+            || focusWidget() != target || QApplication::focusWidget()
+            || QApplication::activeModalWidget() || QApplication::activePopupWidget()) return;
+        target->setFocus(Qt::OtherFocusReason);
+    });
 }
 
 void MainWindow::activateManuscript(bool goToEnd)
