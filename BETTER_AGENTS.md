@@ -8,6 +8,8 @@ Version 0.7.0 in development, Project 5 of 6 under test. Created and directed by
 
 **Verification in progress.** The three agents started from the tested [Project 4 source](https://github.com/AlfredoLlaquet/prettywriterapp/commit/8ae7257f31a93f3431b7514a752027be86025982). The intervening changes through `18bc7a8` affected only this guide. The reference still matches both branches of Pretty Text. Keep the 0.7.0 version and build only the FreeBSD 15 amd64 test package. Project 6 handles delivery.
 
+[Development source 9627773](https://github.com/AlfredoLlaquet/prettywriterapp/commit/9627773289eff0cbf589a0ab974f811500eec775) started [FreeBSD run 49122159464](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49122159464) and [manuscript regression run 49122159462](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49122159462).
+
 **Next checks.** Verify the latest resize correction on clean FreeBSD 15.1 amd64. Check both new runs, the package and its SHA-256, the smoke test and the installed editor on Plasma Wayland and X11. Inspect the narrow About and Help captures and the footer after Help closes. Compare the incoming and revised 14-point Noto Serif captures at 150%. If a check fails, keep the first differing step and repeat the integrated tests after correcting it. Project 5 remains open until the required checks pass.
 
 ### Project 5 verification history
