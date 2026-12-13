@@ -66,11 +66,19 @@ class ReleaseAssets(unittest.TestCase):
         self.assertEqual(artwork.get("href"), "data/prettywriter-mascot.png")
         image = artwork.find("img")
         self.assertEqual(image.get("align"), "right")
-        self.assertEqual(image.get("alt"), "Project mascot")
-        self.assertTrue((ROOT / artwork.get("href")).is_file())
-        badge = ElementTree.parse(ROOT / image.get("src"))
-        caption = badge.find("{http://www.w3.org/2000/svg}text")
-        self.assertEqual(caption.text, image.get("alt"))
+        self.assertEqual(image.get("src"), artwork.get("href"))
+        self.assertEqual(artwork.get("aria-label"), "Open the full-size image")
+        self.assertEqual(image.get("alt"), "")
+        self.assertEqual(image.get("width"), "150")
+        self.assertEqual(image.get("height", "150"), "150")
+        for element in (image, artwork):
+            self.assertIsNone(element.get("title"))
+        self.assertNotIn("Project mascot", readme)
+        self.assertNotIn("-caption.svg", readme)
+        # Compare the approved artwork byte for byte, including its trademark.
+        logo = (ROOT / image.get("src")).read_bytes()
+        self.assertEqual(hashlib.sha256(logo).hexdigest(),
+                         "b63787c55c74a0f0a6ddf56148250f6e1b6363c64c7b38109710c91fd97bdd7b")
 
         anchors = set()
         for heading in re.findall(r"^#{1,6} (.+)$", readme, re.MULTILINE):
@@ -79,6 +87,11 @@ class ReleaseAssets(unittest.TestCase):
             anchors.add(anchor)
         for target in re.findall(r"\]\(#([^)]+)\)", readme):
             self.assertIn(target, anchors, "Internal link must work on GitHub and in offline Help")
+
+    def test_writing_resources(self):
+        for file in ("data/prettywriter.qrc", "Makefile", "CMakeLists.txt"):
+            self.assertNotIn("hidden-syntax.ttf", (ROOT / file).read_text(encoding="utf-8"))
+        self.assertFalse((ROOT / "data/hidden-syntax.ttf").exists())
 
     def test_download_links(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")

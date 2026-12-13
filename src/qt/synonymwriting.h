@@ -8,7 +8,6 @@
 #include <functional>
 #include <optional>
 
-class QLabel;
 class ManuscriptEditor;
 class SynonymChoices;
 
@@ -44,7 +43,7 @@ protected:
 
 private:
     void afterTyping();
-    void placeHint();
+    QList<SynonymSuggestion> matches(bool characters, bool recurring, int minimum = 1, int limit = 0) const;
     void setStatusHint(const QString &text);
     void accept(const SynonymSuggestion &suggestion);
     void visit(const SynonymMention &source, int group, bool backward);
@@ -55,7 +54,6 @@ private:
 
     ManuscriptEditor *editor_;
     QPointer<SynonymMatcher> matcher_;
-    QPointer<QLabel> ghost_;
     QPointer<SynonymChoices> choices_;
     SynonymWritingSettings settings_;
     std::optional<SynonymSuggestion> suggestion_;
@@ -67,7 +65,6 @@ private:
     QColor paintedColor_;
     bool highlightsDirty_ = true;
     bool preediting_ = false;
-    bool inlinePreview_ = false;
     int visibleFirst_ = -1, visibleLast_ = -1;
     int pinnedGroup_ = -1, pinnedPosition_ = -1;
 };

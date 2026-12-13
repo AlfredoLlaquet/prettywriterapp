@@ -895,7 +895,7 @@ bool ManuscriptEditor::moveTableCaret(int key, Qt::KeyboardModifiers modifiers)
         if (vertical) {
             const auto other = screenPart(neighbor);
             const qreal x = screenRowLeft(current) + goal;
-            if (other.picture) {
+            if (other.paragraph) {
                 destination = other.row->enter(0, up, x - screenRowLeft(other), trailing);
             } else if (!other.row) {
                 blockBoundingRect(neighbor);

@@ -76,12 +76,17 @@ void checkPalette(const QPalette &colors)
         check(contrast(colors.text().color(), surface) >= 4.5, "manuscript text is readable on all three backgrounds");
         check(contrast(EditorColors::warning(base), surface) >= 4.5, "warning ink is readable on the manuscript");
         check(contrast(EditorColors::synonymUnderline(colors), surface) >= 3.0, "synonym marks are visible");
-        const auto ghost = EditorColors::completionHint(surface, colors.text().color());
-        const auto channel = [](int base, int ink) { return qRound(0.70 * base + 0.30 * ink); };
-        check(qAbs(ghost.red() - channel(surface.red(), colors.text().color().red())) <= 1 &&
-              qAbs(ghost.green() - channel(surface.green(), colors.text().color().green())) <= 1 &&
-              qAbs(ghost.blue() - channel(surface.blue(), colors.text().color().blue())) <= 1,
-              "the writing preview blends 30 percent ink with the actual paper");
+        const auto ink = colors.text().color();
+        const auto normal = contrast(ink, surface);
+        const auto fallback = EditorColors::completionHint(surface, ink, ink);
+        const auto actual = contrast(fallback, surface);
+        const double target = qMax(normal >= 6 ? 4.5 : 1., 1 + (normal - 1) * 2 / 3);
+        check(actual < normal && qAbs(actual - target) < .22 && (normal < 6 || actual >= 4.5),
+              "a theme that duplicates the ink must yield the nearest readable, dimmer suggestion");
+        const auto preferred = colors.placeholderText().color();
+        if (contrast(preferred, surface) >= 4.5 && contrast(preferred, surface) < normal * .8)
+            check(EditorColors::completionHint(surface, ink, preferred) == preferred,
+                  "readable and visibly dimmer theme ink takes priority");
     }
     check(contrast(colors.highlightedText().color(), colors.highlight().color()) >= 4.5, "selection colors");
     check(contrast(colors.toolTipText().color(), colors.toolTipBase().color()) >= 4.5, "tooltips");
@@ -247,6 +252,10 @@ int main(int argc, char **argv)
     const auto dark = EditorColors::explicitTheme(original, true);
     const auto light = EditorColors::explicitTheme(dark, false);
     checkPalette(dark);
+    const QColor threshold("#636363");
+    const auto thresholdHint = EditorColors::completionHint(Qt::white, threshold, threshold);
+    check(contrast(thresholdHint, Qt::white) >= 4.5 && contrast(thresholdHint, Qt::white) < 4.65,
+          "rounding the suggestion at the contrast floor keeps at least 4.5 to 1");
     checkPalette(light);
     auto desktop = dark;
     const QColor rose("#d85a78");

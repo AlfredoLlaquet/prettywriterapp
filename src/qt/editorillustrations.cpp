@@ -3,6 +3,7 @@
 #include "monoblock.h"
 #include "manuscriptreferences.h"
 #include "manuscriptspacing.h"
+#include "editorcolors.h"
 #include <QScopedValueRollback>
 #include <algorithm>
 
@@ -15,42 +16,120 @@ void ManuscriptEditor::setManuscriptFile(const QString& path)
     viewport()->update();
 }
 
-ManuscriptEditor::ScreenPart ManuscriptEditor::illustrationPart(const QTextBlock& block) const
+ManuscriptEditor::ScreenPart ManuscriptEditor::paragraphPart(const QTextBlock& block) const
 {
-    if (!block.text().contains(u'●')) return {};
-    const auto text = ManuscriptText::blockText(block);
+    // Blank rows retain the native spacing metrics. Fixed-width blocks
+    // use their literal text, including every escape and formatting sign.
+    if (ManuscriptSpacing::blankBlock(block) || Monoblock::at(block)) return {};
     const int first = block.blockNumber();
     auto screen = screenRows_.value(first);
     if (!screen) {
-        const auto references = InlineReferences::parse(text);
-        if (std::none_of(references.begin(),references.end(),[](const auto& r) { return r.kind == InlineReferences::Kind::Image; }) || Monoblock::at(block)) return {};
-        const auto width = qMax(1., viewport()->width() - 2*document()->documentMargin() - 4);
+        const auto text = ManuscriptText::blockText(block);
+        bool illustrated = false;
+        if (text.contains(u'●')) {
+            for (const auto& reference : InlineReferences::parse(text))
+                if (reference.kind == InlineReferences::Kind::Image) { illustrated = true; break; }
+        }
+        const auto width = qMax(1., viewport()->width() - 2*document()->documentMargin() - (illustrated ? 4 : 1));
         PrettyTable::Table paragraph;
         paragraph.widths = {100};
         paragraph.rows = {{text}};
-        TableView::Media media{imageCache_.get(), manuscriptFile_, true, model_->isGeneric(), {}, wrappedImageSpace()};
+        TableView::Media media{imageCache_.get(), manuscriptFile_, true, model_->isGeneric(), {},
+                               wrappedImageSpace(), tabStopDistance()};
         if (!media.generic) {
-            const auto& rec = model_->record(first);
-            if (rec.valid) {
-                const auto parsed = PrettyText::analyze(text, false);
-                auto range = [&](int start,int end,bool bold) {
-                    QTextCharFormat format;
-                    if (bold) format.setFontWeight(QFont::Bold);
-                    else format.setFontItalic(true);
-                    const int a = parsed.visibleOffset(start), b = parsed.visibleOffset(end);
-                    if (b > a) media.fields.append({a,b-a,format});
-                };
-                range(rec.headerStart,rec.headerEnd,false);
-                range(rec.titleStart,rec.titleEnd,true);
+            const auto& record = model_->record(first);
+            if (record.valid) {
+                QTextCharFormat header, title;
+                header.setFontItalic(true);
+                title.setFontWeight(QFont::Bold);
+                media.fields.append({record.headerStart, record.headerEnd - record.headerStart, header});
+                media.fields.append({record.titleStart, record.titleEnd - record.titleStart, title});
+            }
+            for (const auto& warning : record.warnings) {
+                QTextCharFormat mark;
+                mark.setFontWeight(QFont::Bold);
+                mark.setForeground(EditorColors::warning(palette().base().color()));
+                media.fields.append({warning.start, warning.end - warning.start, mark});
             }
         }
-        screen = std::make_shared<TableView::Row>(paragraph,0,width,paragraphFont(block),viewport(),100,
-                 PrettyTable::Position{}, TableView::Draft{}, 0, media);
-        screenRows_.insert(first,screen);
+        screen = std::make_shared<TableView::Row>(paragraph, 0, width, paragraphFont(block), viewport(), 100,
+            PrettyTable::Position{}, draftRowStart_ == first ? draft_ : TableView::Draft{}, 0, media);
+        screenRows_.insert(first, screen);
     }
     const int gap = model_->isGeneric() ? spacing_.genericGap : block.next().isValid() ? spacing_.crumbGap : 0;
     const qreal height = screen->height() + qRound(fontMetrics().height() * gap / 100.);
     return {screen, first, first+1, screen->steps(), 0, height, false, true};
+}
+
+const QTextLayout* ManuscriptEditor::writingLayout(const QTextBlock& block) const
+{
+    if (!block.isValid()) return nullptr;
+    blockBoundingRect(block);
+    const auto part = screenPart(block);
+    return part.row ? part.row->paragraphLayout() : block.layout();
+}
+
+// Visual movements follow the same lines as the mouse. Keep a single
+// horizontal goal across different type sizes and around floating images.
+std::optional<int> ManuscriptEditor::writingRowPosition(const QTextCursor& cursor, int distance) const
+{
+    auto block = cursor.block();
+    const qreal goal = cursorRect(cursor).left();
+    int offset = cursor.positionInBlock();
+    const int step = distance < 0 ? -1 : 1;
+    bool entering = false, trailing = false;
+    while (distance) {
+        const auto part = screenPart(block);
+        int target = -1;
+        if (part.row) {
+            const qreal x = goal - screenRowLeft(part);
+            int column = 0;
+            PrettyTable::Position cell;
+            const auto grid = part.paragraph ? std::nullopt : tableAt(block);
+            if (grid) {
+                cell = entering ? part.row->hit({x, step < 0 ? part.row->height() : 0})
+                                : grid->parsed.layout.position(block.blockNumber() - grid->firstBlock, offset);
+                if (!cell.valid()) return {};
+                column = cell.column;
+                offset = cell.offset;
+            }
+            if (entering) target = part.row->enter(column, step < 0, x, trailing);
+            else target = part.row->move(column, offset, step, x, trailing, trailing);
+            if (grid) {
+                if (target >= 0) {
+                    cell.offset = target;
+                    const auto point = grid->parsed.layout.source(cell);
+                    block = document()->findBlockByNumber(grid->firstBlock + point.line);
+                    target = point.offset;
+                } else {
+                    block = document()->findBlockByNumber(step < 0 ? part.first : part.end - 1);
+                }
+            }
+        } else {
+            const auto* layout = writingLayout(block);
+            if (!layout || !layout->lineCount()) return {};
+            const int row = entering ? (step < 0 ? layout->lineCount() - 1 : 0)
+                                     : layout->lineForTextPosition(offset).lineNumber() + step;
+            if (row >= 0 && row < layout->lineCount()) {
+                const auto line = layout->lineAt(row);
+                target = line.xToCursor(goal - contentOffset().x());
+                if (row + 1 < layout->lineCount() && target == line.textStart() + line.textLength())
+                    target = layout->previousCursorPosition(target);
+            }
+        }
+        if (target >= 0) {
+            offset = target;
+            entering = false;
+            distance -= step;
+        } else {
+            do {
+                block = ManuscriptText::adjacentVisibleBlock(block, step < 0);
+            } while (block.isValid() && screenPart(block).rail);
+            if (!block.isValid() || (block == document()->lastBlock() && block.length() == 1)) return {};
+            entering = true;
+        }
+    }
+    return block.position() + offset;
 }
 
 bool ManuscriptEditor::selectPictureAt(const QTextCursor& cursor, bool after)
@@ -146,7 +225,7 @@ bool ManuscriptEditor::writeBesidePicture(const QString& input, Input kind)
     return true;
 }
 
-bool ManuscriptEditor::moveThroughIllustration(int key, Qt::KeyboardModifiers modifiers)
+bool ManuscriptEditor::moveThroughParagraph(int key, Qt::KeyboardModifiers modifiers)
 {
     if (rows_ || modifiers & ~Qt::ShiftModifier) return false;
     const bool extending = modifiers.testFlag(Qt::ShiftModifier);
@@ -170,21 +249,22 @@ bool ManuscriptEditor::moveThroughIllustration(int key, Qt::KeyboardModifiers mo
             c.setPosition(c.selectionStart());
         }
     }
-    if (horizontal || (part.row && !part.picture)) return false;
+    if (horizontal || (part.row && !part.paragraph)) return false;
     auto next = up ? c.block().previous() : c.block().next();
     while (next.isValid() && !next.isVisible()) next = up ? next.previous() : next.next();
     const auto other = screenPart(next);
-    if (!part.picture && !other.picture) {
+    if (!part.paragraph && !other.paragraph) {
         // Stop at the end of a vertical traversal that came from an image.
-        if (!edge && !next.isValid() && tableGoalX_ >= 0 && !extending && !up && onLastVisualRow())
+        if (!edge && !next.isValid() && fromIllustration_ && !extending && !up && onLastVisualRow())
             return true;
         return false;
     }
-    const qreal origin = document()->documentMargin() + 2;
+    const bool illustrated = part.paragraph && !part.row->paragraphLayout();
+    const qreal origin = screenRowLeft(part.row ? part : other);
     bool trailing = false;
     int destination = -1;
     qreal x = tableGoalX_;
-    if (part.picture) {
+    if (part.paragraph) {
         const int offset = c.positionInBlock();
         if (x < 0) x = part.row->caret(0, offset, tableTrailing_).left();
         if (edge) {
@@ -200,8 +280,19 @@ bool ManuscriptEditor::moveThroughIllustration(int key, Qt::KeyboardModifiers mo
         if (x < 0) x = cursorRect(c).left() - origin;
     }
     if (destination >= 0) next = c.block();
-    else if (!next.isValid()) return true;
-    else if (other.picture) destination = other.row->enter(0, up, x, trailing);
+    else if (!next.isValid()) {
+        // At the manuscript boundary a picture stays selected. A second
+        // Down after leaving a picture also stays on the last line of text.
+        if (illustrated || (fromIllustration_ && !up && !extending)) return true;
+        if (!up && !extending && !c.hasSelection() && c.block() == visibleEnd().block()) setVirtualRows(1);
+        else if (part.paragraph) {
+            const int offset = up ? 0 : c.block().length() - 1;
+            c.setPosition(c.block().position() + offset, mode);
+            setTextCursor(c);
+        }
+        return true;
+    }
+    else if (other.paragraph) destination = other.row->enter(0, up, x + origin - screenRowLeft(other), trailing);
     else if (other.row) {
         const auto grid = tableAt(next);
         auto cell = other.row->hit({x, up ? other.row->height() : 0});
@@ -222,7 +313,10 @@ bool ManuscriptEditor::moveThroughIllustration(int key, Qt::KeyboardModifiers mo
         setTextCursor(c);
         tableTrailing_ = trailing;
     }
-    if (vertical) tableGoalX_ = x;
+    if (vertical) {
+        tableGoalX_ = x;
+        fromIllustration_ = illustrated;
+    }
     ensureCursorVisible();
     return true;
 }

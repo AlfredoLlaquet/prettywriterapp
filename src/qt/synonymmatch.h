@@ -44,6 +44,10 @@ public:
     QList<SynonymSuggestion> completions(int position, bool characters, bool recurring,
                                          int minimumPrefix = 1, int limit = 0) const;
 
+    // The returned start offsets belong to the supplied visible text.
+    QList<SynonymSuggestion> visibleCompletions(QStringView text, int caret, bool characters,
+                                                bool recurring, int minimumPrefix, int limit) const;
+
 private:
     struct Data;
     std::unique_ptr<Data> d;

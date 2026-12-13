@@ -1,6 +1,6 @@
 command_id	command	project	verification
 about-link	Open Focused Repository Link	5	Independent UI case due in project 5
-about-pretty-writer	About Pretty Writer™…	5	Independent UI case due in project 5
+about-pretty-writer	About Pretty Writer™…	5	control-observations.h / inspectDialog
 accept-options	Accept Dialog Settings	2	test-manuscriptoptions.cpp
 activate-find-field	Find Next Match	2	test-editingcommands.cpp / registry checks identity and scope only
 add-bookmark	Add bookmark…	2	test-editingcommands.cpp / navigation
@@ -23,7 +23,7 @@ bookmark-store	Save Bookmark	2	test-editingcommands.cpp / navigation
 bookmarkFilter	Focus Bookmark Filter	2	test-editingcommands.cpp / registry checks identity and scope only
 bookmarks	Bookmarks…	2	test-editingcommands.cpp / navigation
 bsdFirstBadge	Open BSD First	5	Independent UI case due in project 5
-cancel-writing	Dismiss Suggestion or Selection	5	Independent UI case due in project 5
+cancel-writing	Dismiss Suggestion or Selection	5	rendering_sessions.py / dismiss
 center-line	Center Current Line	2	test-editingcommands.cpp / registry checks identity and scope only
 change-divider-style	Change Divider Style…	2	test-editingcommands.cpp / menus
 change-genre-order	Change genre order	2	test-writingcommands.cpp / shuffledGenres
@@ -35,9 +35,9 @@ chooseLinkFile	Choose Link Destination File	2	test-editingcommands.cpp / registr
 close-tab	Close tab	1	run.py / closing
 close-window	Close window	1	test-window.cpp / testWritingTools (Alt+W) and run.py / application-close
 compare-with-startup-backup	Compare with startup backup…	1	run.py / file-commands
-complete-name	Complete Name	2	test-editingcommands.cpp / registry checks identity and scope only
-completion-accept	Insert Name Completion	5	Independent UI case due in project 5
-completion-dismiss	Dismiss Name Completions	5	Independent UI case due in project 5
+complete-name	Complete Name	5	rendering_sessions.py / accept, personal-shortcut
+completion-accept	Insert Name Completion	5	test-synonymwriting.cpp / choose a matching name
+completion-dismiss	Dismiss Name Completions	5	test-synonymwriting.cpp / dismiss the choice list
 continue-list	Continue list	2	test-writingcommands.cpp / writingCommands (applicability in Writing View and Pretty Text)
 copy	Copy	2	test-editingcommands.cpp / registry checks identity and scope only
 copy-crumb	Copy crumb	2	test-editingcommands.cpp / clipboard
@@ -177,7 +177,7 @@ paragraph-end	End of Paragraph	2	test-editingcommands.cpp / registry checks iden
 paragraph-start	Start of Paragraph	2	run.py / generated
 paste	Paste	2	run.py / scripted
 pretty-text-format-specification	Pretty Text Format Specification	3	run.py / published-reference
-pretty-writer-help	Pretty Writer™ Help	5	Independent UI case due in project 5
+pretty-writer-help	Pretty Writer™ Help	5	control-observations.h / inspectDialog
 prettyTextView	Show Pretty Text	2	test-editingcommands.cpp / views
 previous-mention	Previous Mention	2	test-window.cpp / testMentionCommands
 previous-numbering-warning	Previous numbering warning	2	test-editingcommands.cpp / registry checks identity and scope only

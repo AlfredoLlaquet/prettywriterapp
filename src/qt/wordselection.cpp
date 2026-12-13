@@ -1,5 +1,6 @@
 #include "wordselection.h"
 #include "manuscripttext.h"
+#include "monoblock.h"
 #include "prettytext.h"
 
 #include <QRegularExpression>
@@ -16,7 +17,7 @@ QTextCursor tokenAt(QTextCursor cursor, bool caret)
     const auto source = ManuscriptText::blockText(block);
     const auto* doc = cursor.document();
     const bool generic = !doc->property("crumbMode").toBool();
-    const bool formatted = !doc->property("prettyRaw").toBool() && PrettyText::hasPresentation(source, generic);
+    const bool formatted = !doc->property("prettyRaw").toBool() && !Monoblock::at(block) && PrettyText::hasPresentation(source, generic);
     const auto line = formatted ? PrettyText::analyze(source, generic) : PrettyText::Line();
     const auto& text = formatted ? line.words : source;
     const int offset = formatted ? line.visibleOffset(cursor.positionInBlock()) : cursor.positionInBlock();

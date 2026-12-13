@@ -47,6 +47,11 @@ public:
     void setPaperActive(bool active);
     void setSmartPunctuation(bool enabled);
     void showCompletionPreview(const QString& suffix);
+    const QString& completionPreview() const { return completion_; }
+    QColor suggestionColor() const;
+    const QTextLayout* writingLayout(const QTextBlock& block) const;
+    std::optional<int> writingRowPosition(const QTextCursor& cursor, int distance) const;
+    bool composing() const;
     QFont prettyTextFont() const { return rawFont_; }
     bool canCreateMonospacedBlock() const;
     bool canCreateMonospacedBlock(const QTextCursor &cursor) const;
@@ -198,15 +203,16 @@ protected:
 private:
     friend class ViSelection;
     friend class CrumbLayout;
+    friend class CrumbHighlighter;
     struct ScreenPart {
         std::shared_ptr<TableView::Row> row;
         int first = 0, end = 0, steps = 0;
         qreal offset = 0, height = 0;
-        bool rail = false, picture = false;
+        bool rail = false, paragraph = false;
     };
     QString manuscriptFile_;
     std::unique_ptr<ManuscriptImages::Cache> imageCache_;
-    ScreenPart illustrationPart(const QTextBlock& block) const;
+    ScreenPart paragraphPart(const QTextBlock& block) const;
     ScreenPart screenPart(const QTextBlock& block) const;
     qreal screenRowLeft(const ScreenPart& part) const;
     qreal screenRowTop(const QTextBlock& block, const ScreenPart& part) const;
@@ -217,14 +223,18 @@ private:
     mutable bool tableScrollQueued_ = false;
     mutable int tableMinimumWidth_ = 0;
     bool tableTrailing_ = false;
-    void clearTableDraft();
-    void setTablePreedit(QInputMethodEvent* event);
+    void clearWritingDraft();
+    void setWritingDraft(const QString& text, int cursor, const QList<QTextLayout::FormatRange>& formats = {});
+    void setWritingPreedit(QInputMethodEvent* event);
     QRectF tableBlockBounds(const QTextBlock& block, const ScreenPart& part) const;
     mutable QHash<int, std::shared_ptr<TableView::Row>> screenRows_;
     QTextCursor freshCell_;
-    TableView::Draft tableDraft_;
+    // Only the active paragraph or cell can have a temporary insertion.
+    TableView::Draft draft_;
+    QString completion_;
     int draftRowStart_ = -1;
     qreal tableGoalX_ = -1;
+    bool fromIllustration_ = false;
     bool draggingAcrossTable_ = false, tableCaretOn_ = true;
     QTimer tableBlink_;
     enum class Alignment { Visible, Center, Top };
@@ -274,7 +284,7 @@ private:
     void beginInputBlock(QTextCursor &cursor, EditRun run);
     void eraseSelection(QTextCursor cursor, EditRun run = EditRun::None, bool wholeWord = false);
     bool writeBesidePicture(const QString& input, Input kind);
-    bool moveThroughIllustration(int key, Qt::KeyboardModifiers modifiers);
+    bool moveThroughParagraph(int key, Qt::KeyboardModifiers modifiers);
     void insertSelection(const QString &text, Input kind, QString *pasteReason = nullptr);
     bool allowsProseEdit(const QTextCursor& cursor, QStringView inserted) const;
     bool editTableSelection(const QTextCursor& cursor, const QString& text, Input kind, QString* pasteReason = nullptr,

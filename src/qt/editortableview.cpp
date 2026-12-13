@@ -30,7 +30,7 @@ QTextCursor sourceCursor(QTextDocument* doc, const ManuscriptEditor::LocatedTabl
 ManuscriptEditor::ScreenPart ManuscriptEditor::screenPart(const QTextBlock& block) const
 {
     if (showManuscriptMarkup_ || !block.isValid() || !model_) return {};
-    if (!model_->record(block.blockNumber()).tableLine) return illustrationPart(block);
+    if (!model_->record(block.blockNumber()).tableLine) return paragraphPart(block);
     const auto grid = tableAt(block);
     if (!grid) return {};
     const auto& layout = grid->parsed.layout;
@@ -46,7 +46,7 @@ ManuscriptEditor::ScreenPart ManuscriptEditor::screenPart(const QTextBlock& bloc
             fresh = positionIn(*grid, freshCell_);
         const auto width = qMax(1., viewport()->width() - 2 * document()->documentMargin() - 4);
         screen = std::make_shared<TableView::Row>(grid->parsed.table, row, width, font(), viewport(),
-            spacing_.blankHeight, fresh, draftRowStart_ == first ? tableDraft_ : TableView::Draft{}, spacing_.genericGap, TableView::Media{imageCache_.get(), manuscriptFile_, false, false, {}, wrappedImageSpace()});
+            spacing_.blankHeight, fresh, draftRowStart_ == first ? draft_ : TableView::Draft{}, spacing_.genericGap, TableView::Media{imageCache_.get(), manuscriptFile_, false, false, {}, wrappedImageSpace()});
     }
     const int width = qCeil(screen->width() + 2*document()->documentMargin() + 4);
     if (width > viewport()->width() && width > tableMinimumWidth_) {
@@ -70,6 +70,7 @@ QRectF ManuscriptEditor::tableBlockBounds(const QTextBlock& block, const ScreenP
     // painting and caret geometry, even if a cell crosses several source blocks.
     auto* layout = block.layout();
     const int desired = qMax(1, part.steps);
+    const auto* paragraph = part.row->paragraphLayout();
     if (layout->lineCount() != desired || layout->textOption().wrapMode() != QTextOption::WrapAnywhere) {
         auto option = document()->defaultTextOption();
         option.setWrapMode(QTextOption::WrapAnywhere);
@@ -79,15 +80,20 @@ QRectF ManuscriptEditor::tableBlockBounds(const QTextBlock& block, const ScreenP
             auto line = layout->createLine();
             if (!line.isValid()) break;
             const int remaining = block.length() - line.textStart();
-            if (i + 1 < desired) line.setNumColumns(qMax(1, remaining / (desired - i)));
-            else line.setLineWidth(1e9);
+            if (i + 1 < desired) {
+                const int columns = paragraph && paragraph->text().size() == block.length() - 1
+                    ? paragraph->lineAt(i).textLength() : remaining / (desired - i);
+                line.setNumColumns(qMax(1, columns));
+            } else line.setLineWidth(1e9);
         }
         layout->endLayout();
     }
     const int count = layout->lineCount();
     for (int i = 0; i < count; ++i) {
         auto line = layout->lineAt(i);
-        line.setPosition({0, (i + 1) * part.height / count - line.height()});
+        const qreal bottom = paragraph && i < paragraph->lineCount()
+            ? paragraph->lineAt(i).rect().bottom() : (i + 1) * part.height / count;
+        line.setPosition({0, bottom - line.height()});
     }
     auto mutableBlock = block;
     const int stops = part.steps ? count : 0;
@@ -117,7 +123,7 @@ void ManuscriptEditor::queueTableScrollUpdate() const
 
 qreal ManuscriptEditor::screenRowLeft(const ScreenPart& part) const
 {
-    const qreal margin = document()->documentMargin() + 2;
+    const qreal margin = document()->documentMargin() + (part.row->paragraphLayout() ? 0 : 2);
     const qreal overflow = qMax(0., part.row->width() + 2 * margin - viewport()->width());
     return margin - qMin(overflow, qreal(horizontalScrollBar()->value()));
 }
@@ -134,7 +140,7 @@ QRect ManuscriptEditor::cursorRect(const QTextCursor& cursor) const
 {
     const auto part = screenPart(cursor.block());
     if (!part.row) return QPlainTextEdit::cursorRect(cursor);
-    if (part.picture) {
+    if (part.paragraph) {
         auto box = part.row->caret(0, cursor.positionInBlock(), tableTrailing_ && cursor.position() == textCursor().position());
         if (cursor.hasSelection() && document()->findBlock(cursor.anchor()) == cursor.block()) {
             const auto image = part.row->picture(0, cursor.selectionStart() - cursor.block().position());
@@ -172,7 +178,7 @@ std::optional<QTextCursor> ManuscriptEditor::tableCursorAt(QPoint point, bool on
             const qreal rowY = part.rail ? (block.blockNumber() < part.first ? 0 : part.row->height()) : point.y() - y + part.offset;
             const auto pos = part.row->hit({point.x() - screenRowLeft(part), rowY}, onCharacter, trailing);
             if (!pos.valid()) return {};
-            if (part.picture) return at(block.position() + pos.offset);
+            if (part.paragraph) return at(block.position() + pos.offset);
             return sourceCursor(document(), *tableAt(block), pos);
         }
         y += bounds.height();
@@ -188,10 +194,10 @@ QTextCursor ManuscriptEditor::cursorForPosition(const QPoint& point) const
 
 void ManuscriptEditor::setTextCursor(const QTextCursor& cursor)
 {
-    const bool table = !showManuscriptMarkup_ && model_ && bool(screenPart(cursor.block()).row);
+    const bool projected = !showManuscriptMarkup_ && model_ && bool(screenPart(cursor.block()).row);
     const int scroll = verticalScrollBar()->value();
     QPlainTextEdit::setTextCursor(cursor);
-    if (table) {
+    if (projected) {
         verticalScrollBar()->setValue(scroll);
         ensureCursorVisible();
         viewport()->update();
@@ -203,12 +209,23 @@ void ManuscriptEditor::ensureCursorVisible()
     const auto cursor = textCursor();
     const auto part = screenPart(cursor.block());
     if (!part.row || rows_) { QPlainTextEdit::ensureCursorVisible(); return; }
+    // Qt estimates the height of unmeasured paragraphs as a single stop.
+    // Measure the destination page before asking for a distant scrollbar
+    // value. Otherwise opening at the end can stop several screens early.
+    if (part.paragraph && !viewport()->rect().intersects(cursorRect(cursor))) {
+        qreal measured = 0;
+        for (auto block = cursor.block(); block.isValid() && measured <= viewport()->height(); block = block.previous())
+            measured += blockBoundingRect(block).height();
+        auto* layout = document()->documentLayout();
+        Q_EMIT layout->documentSizeChanged(layout->documentSize());
+        QPlainTextEdit::ensureCursorVisible();
+    }
     const QRect box = cursorRect(cursor);
     auto* horizontal = horizontalScrollBar();
     if (box.left() < 0) horizontal->setValue(horizontal->value() + box.left() - 2);
     else if (box.right() >= viewport()->width()) horizontal->setValue(horizontal->value() + box.right() - viewport()->width() + 3);
     if (box.top() >= 0 && box.bottom() < viewport()->height()) return;
-    if (part.picture) {
+    if (part.paragraph) {
         const auto local = box.translated(0, -qRound(screenRowTop(cursor.block(), part)));
         const auto step = qFloor((box.top() < 0 || box.height() >= viewport()->height()
                                   ? local.top() : qMax(0,local.bottom()-viewport()->height()+2))
@@ -252,51 +269,73 @@ void ManuscriptEditor::updateTableCaret()
     viewport()->update();
 }
 
-void ManuscriptEditor::clearTableDraft()
+void ManuscriptEditor::clearWritingDraft()
 {
-    if (draftRowStart_ >= 0) screenRows_.remove(draftRowStart_);
+    if (draftRowStart_ < 0) return;
+    screenRows_.remove(draftRowStart_);
     draftRowStart_ = -1;
-    tableDraft_ = {};
+    draft_ = {};
+    completion_.clear();
+    viewport()->update();
 }
 
-void ManuscriptEditor::setTablePreedit(QInputMethodEvent* event)
+void ManuscriptEditor::setWritingDraft(const QString& text, int caret, const QList<QTextLayout::FormatRange>& formats)
 {
-    clearTableDraft();
+    clearWritingDraft();
+    if (text.isEmpty()) return;
     const auto cursor = textCursor();
-    const auto grid = tableAt(cursor.block());
-    if (!grid) return;
-    if (!event->preeditString().isEmpty()) {
+    draftRowStart_ = cursor.blockNumber();
+    draft_ = {0, cursor.positionInBlock(), caret, text, formats};
+    if (const auto grid = tableAt(cursor.block())) {
         const auto pos = positionIn(*grid, cursor);
         draftRowStart_ = grid->firstBlock + grid->parsed.layout.rowStarts[pos.row];
-        tableDraft_ = {pos.column, pos.offset, int(event->preeditString().size()), event->preeditString(), {}};
-        for (const auto& a : event->attributes()) {
-            if (a.type == QInputMethodEvent::Cursor) tableDraft_.cursor = qBound(0, a.start, int(tableDraft_.text.size()));
-            if (a.type == QInputMethodEvent::TextFormat)
-                tableDraft_.formats.append({a.start, a.length, a.value.value<QTextFormat>().toCharFormat()});
-        }
-        screenRows_.remove(draftRowStart_);
+        draft_.column = pos.column;
+        draft_.offset = pos.offset;
     }
+    screenRows_.remove(draftRowStart_);
     viewport()->update();
+}
+
+void ManuscriptEditor::setWritingPreedit(QInputMethodEvent* event)
+{
+    const auto text = event->preeditString();
+    int caret = int(text.size());
+    QList<QTextLayout::FormatRange> formats;
+    for (const auto& attribute : event->attributes()) {
+        if (attribute.type == QInputMethodEvent::Cursor) caret = qBound(0, attribute.start, int(text.size()));
+        if (attribute.type == QInputMethodEvent::TextFormat)
+            formats.append({attribute.start, attribute.length, attribute.value.value<QTextFormat>().toCharFormat()});
+    }
+    setWritingDraft(text, caret, formats);
     ensureCursorVisible();
     event->accept();
+}
+
+QColor ManuscriptEditor::suggestionColor() const
+{
+    return EditorColors::completionHint(paperAtCaret(), palette().text().color(), palette().placeholderText().color());
 }
 
 void ManuscriptEditor::paintTables(QPainter& painter, const QRect& clip, QRegion& prose)
 {
     const auto cursor = textCursor();
     const auto active = rows_ ? ScreenPart{} : screenPart(cursor.block());
-    auto extras = extraSelections();
+    const auto extras = extraSelections();
+    const auto suggestion = completion_.isEmpty() ? QColor() : suggestionColor();
     qreal y = contentOffset().y();
     for (auto block = firstVisibleBlock(); block.isValid() && y <= clip.bottom(); block = block.next()) {
         const auto part = screenPart(block);
         const qreal h = blockBoundingRect(block).height();
         if (!part.row || y + h < clip.top()) { y += h; continue; }
         const qreal x = screenRowLeft(part);
-        if (part.picture) {
+        if (part.paragraph) {
             const QRectF band(0,y,viewport()->width(),h);
             prose -= band.toAlignedRect();
-            painter.fillRect(band, activePaper_ && active.row == part.row
-                ? QBrush(EditorColors::currentPaper(palette())) : palette().base());
+            painter.fillRect(band, palette().base());
+            const bool rule = model_->paragraphRole(block.blockNumber()) == ParagraphRole::HorizontalRule;
+            if (activePaper_ && activeLine_ == block.blockNumber() && !rule) {
+                painter.fillRect(QRectF(0, y, viewport()->width(), part.row->height()), EditorColors::currentPaper(palette()));
+            }
             QList<TableView::Highlight> marks;
             auto add = [&](const QTextCursor& range, const QTextCharFormat& f, bool selection = false) {
                 const int a = qMax(0,range.selectionStart()-block.position());
@@ -310,7 +349,7 @@ void ManuscriptEditor::paintTables(QPainter& painter, const QRect& clip, QRegion
             add(cursor, selected, true);
             painter.save();
             painter.setPen(palette().text().color());
-            part.row->draw(painter, {x,y}, marks);
+            part.row->draw(painter, {x,y}, marks, suggestion);
             if (active.row == part.row && !cursor.hasSelection() && hasFocus() && !isReadOnly() && tableCaretOn_)
                 painter.fillRect(cursorRect(), palette().text());
             painter.restore();
@@ -380,12 +419,12 @@ void ManuscriptEditor::paintTables(QPainter& painter, const QRect& clip, QRegion
                 selected.setForeground(palette().highlightedText());
                 add(pos(cursor.anchor()), pos(cursor.position()), selected);
             }
-            part.row->draw(painter, {x, top}, marks);
+            part.row->draw(painter, {x, top}, marks, suggestion);
             if (active.row == part.row && !cursor.hasSelection() && hasFocus() && !isReadOnly()) {
                 auto box = cursorRect();
                 if (tableProposalAt_.valid() && !proposal_.isEmpty()) {
                     painter.setFont(font());
-                    painter.setPen(palette().placeholderText().color());
+                    painter.setPen(suggestionColor());
                     painter.drawText(QRect(box.left(), box.top(), viewport()->width(), box.height()),
                                      Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, proposal_);
                     box = proposalCaretRect();

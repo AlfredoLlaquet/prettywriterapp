@@ -265,7 +265,9 @@ void renderedTitles()
     for (int row=0; row<labels.size(); ++row) {
         const auto block=editor.document()->findBlockByNumber(row);
         const auto start=block.text().indexOf(labels[row]);
-        const auto runs=block.layout()->glyphRuns(start,1);
+        const auto *visible=editor.writingLayout(block);
+        CHECK(visible);
+        const auto runs=visible->glyphRuns(0,1);
         CHECK(!runs.isEmpty());
         const auto font=runs.first().rawFont();
         CHECK(font.familyName()==(row<6 ? title : body));
@@ -305,13 +307,14 @@ void renderedTitles()
     editor.jumpTo(editor.manuscriptText().size()-1,false);
     for (const auto ch : QString("ea")) key(&editor,Qt::Key(ch.toUpper().unicode()),{},QString(ch));
     const auto suggestionFamily=[&] {
-        auto *layout=editor.textCursor().block().layout();
-        const auto offset=layout->preeditAreaPosition();
-        CHECK(layout->preeditAreaText()=="thered Excellency");
-        for (const auto &range : layout->formats())
-            if (range.start<=offset && offset<range.start+range.length && !range.format.font().family().isEmpty())
-                return range.format.font().family();
-        return QString();
+        const auto *layout=editor.writingLayout(editor.textCursor().block());
+        CHECK(layout && layout->lineCount()>1);
+        CHECK(editor.completionPreview()=="thered Excellency");
+        const auto offset=layout->text().indexOf(editor.completionPreview());
+        CHECK(offset>0);
+        const auto runs=layout->glyphRuns(offset,1);
+        CHECK(!runs.isEmpty());
+        return runs.first().rawFont().familyName();
     };
     CHECK(editor.document()->firstBlock().layout()->lineCount()>1);
     CHECK(suggestionFamily()==title);

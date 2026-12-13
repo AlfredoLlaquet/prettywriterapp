@@ -11,6 +11,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDirIterator>
+#include <QEvent>
 #include <QFile>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -22,6 +23,7 @@
 #include <QRegularExpression>
 #include <QShortcut>
 #include <QTextBrowser>
+#include <QTextImageFormat>
 #include <QVBoxLayout>
 
 namespace {
@@ -135,7 +137,7 @@ void addHelp(QListWidget *list)
     const auto readme = contents(":/help/README.md");
     const QRegularExpression heading("^#{1,6} (.+)$");
     const QRegularExpression illustratedHeading(
-        R"html(^<a href="([^"]+)"><img align="right" [^>]*alt="([^"]+)"[^>]*></a> (.+)$)html");
+        R"html(^(?:<a [^>]+>)?(<img align="right" [^>]*alt="[^"]*"[^>]*>)(?:</a>)? (.+)$)html");
     bool fenced = false;
     QString title, body;
     for (auto line : readme.split(u'\n')) {
@@ -148,13 +150,9 @@ void addHelp(QListWidget *list)
                 title = match.captured(1);
                 const auto illustration = illustratedHeading.match(title);
                 if (illustration.hasMatch()) {
-                    // The linked PNG is the full-size artwork. Use the README's
-                    // image description as a selectable caption in the desktop font.
-                    title = illustration.captured(3);
+                    title = illustration.captured(2);
                     line = line.left(match.capturedStart(1)) + title;
-                    body = QStringLiteral("<table style=\"float:right; margin-bottom:6px\"><tr><td align=\"center\">"
-                        "<img src=\"%1\" width=\"150\" height=\"150\" alt=\"%2\"><br>%2</td></tr></table>\n")
-                        .arg(illustration.captured(1).toHtmlEscaped(), illustration.captured(2).toHtmlEscaped());
+                    body = illustration.captured(1) + u'\n';
                 }
             }
         }
@@ -162,15 +160,52 @@ void addHelp(QListWidget *list)
     }
     if (!title.isEmpty()) addTopic(list, title, body, true, true);
 }
-void showReadmeMarkdown(QTextBrowser *reader, const QString &text)
+class HelpReader final : public QTextBrowser {
+public:
+    using QTextBrowser::QTextBrowser;
+    void loadIntroductionImages()
+    {
+        const QIcon logo(QStringLiteral(":/help/prettywriter-mascot.png"));
+        const QIcon badge(palette().base().color().lightness() < 128 ?
+            QStringLiteral(":/bsd-first/badge-dark.png") : QStringLiteral(":/bsd-first/badge.png"));
+        document()->addResource(QTextDocument::ImageResource, QUrl("qrc:/help/prettywriter-mascot.png"),
+                                logo.pixmap(QSize(150, 150), devicePixelRatioF()));
+        document()->addResource(QTextDocument::ImageResource, QUrl("qrc:/bsd-first/badge.png"),
+                                badge.pixmap(QSize(88, 88), devicePixelRatioF()));
+    }
+
+protected:
+    bool event(QEvent *event) override
+    {
+        switch (event->type()) {
+        case QEvent::PaletteChange:
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+        case QEvent::DevicePixelRatioChange:
+#endif
+            if (document()->characterAt(0) == QChar::ObjectReplacementCharacter) {
+                loadIntroductionImages();
+                viewport()->update();
+            }
+            break;
+        default: break;
+        }
+        return QTextBrowser::event(event);
+    }
+};
+
+void showReadmeMarkdown(HelpReader *reader, const QString &text)
 {
     if (!text.contains("<img ")) { reader->setMarkdown(text); return; }
     // Qt's Markdown reader can consume the paragraphs following an HTML
     // image or table. Parse each standalone artwork block with the HTML
     // reader, keeping the surrounding Markdown links and headings intact.
+    // Let Qt wrap every paragraph after the image is in place. Otherwise it
+    // can keep the first paragraph at full width underneath the decoration.
+    reader->document()->setLayoutEnabled(false);
     reader->clear();
     QTextCursor cursor(reader->document());
     QString section;
+    bool showLogo = false;
     auto flushMarkdown = [&] {
         if (section.trimmed().isEmpty()) return;
         if (!cursor.atBlockStart()) cursor.insertBlock();
@@ -183,22 +218,31 @@ void showReadmeMarkdown(QTextBrowser *reader, const QString &text)
             continue;
         }
         flushMarkdown();
-        if (line.contains("data/prettywriter-mascot.png")) {
-            const QUrl mascotUrl(QStringLiteral("qrc:/help/prettywriter-mascot.png"));
-            const QIcon mascot(QStringLiteral(":/help/prettywriter-mascot.png"));
-            // Scale the large original for this screen before the text browser paints it.
-            reader->document()->addResource(QTextDocument::ImageResource, mascotUrl,
-                mascot.pixmap(QSize(150, 150), reader->devicePixelRatioF()));
-            line.replace("data/prettywriter-mascot.png", mascotUrl.toString());
+        if (line.startsWith("<img ") && line.contains("data/prettywriter-mascot.png")) {
+            showLogo = true;
+            continue;
         }
         line.replace("\"data/bsd-first.svg\"", "\"qrc:/bsd-first/badge.png\"");
         if (!cursor.atBlockStart()) cursor.insertBlock();
         cursor.insertHtml(line);
     }
     flushMarkdown();
+    if (showLogo) {
+        // Float the decoration in the title paragraph. Keep the text, links and
+        // reading order of the introduction independent of its presence.
+        reader->loadIntroductionImages();
+        QTextImageFormat image;
+        image.setName(QStringLiteral("qrc:/help/prettywriter-mascot.png"));
+        image.setWidth(150);
+        image.setHeight(150);
+        image.setProperty(QTextFormat::ImageAltText, QStringLiteral(""));
+        cursor.movePosition(QTextCursor::Start);
+        cursor.insertImage(image, QTextFrameFormat::FloatRight);
+    }
+    reader->document()->setLayoutEnabled(true);
     reader->moveCursor(QTextCursor::Start);
 }
-void showReadme(QTextBrowser *reader, const QString &text, const CommandShortcuts &shortcuts)
+void showReadme(HelpReader *reader, const QString &text, const CommandShortcuts &shortcuts)
 {
     // The same literal characters can be used in a shortcut, a Markdown table
     // separator and a path. Parse the manual first, then insert actual key names
@@ -295,7 +339,9 @@ void MainWindow::showHelp(bool licenses)
     auto *list = new QListWidget(dialog);
     list->setAccessibleName(tr("Contents"));
     row->addWidget(list, 1);
-    auto *reader = new QTextBrowser(dialog);
+    auto *reader = new HelpReader(dialog);
+    // Keep room for at least one whole title word beside the image.
+    if (!licenses) reader->setMinimumWidth(300);
     reader->setOpenLinks(false);
     reader->setAccessibleName(tr("Selected topic"));
     row->addWidget(reader, 3);

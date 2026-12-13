@@ -539,21 +539,21 @@ void ManuscriptEditor::eraseSelection(QTextCursor c, EditRun run, bool wholeWord
 
 void ManuscriptEditor::showCompletionPreview(const QString& suffix)
 {
-    // Qt's preedit layout makes room before punctuation and across wraps,
-    // without adding a character, revision or undo entry to the manuscript.
-    QTextCharFormat style;
-    style.setForeground(palette().color(QPalette::PlaceholderText));
-    const auto font = inputMethodQuery(Qt::ImFont).value<QFont>();
-    style.setFont(font);
-    QList<QInputMethodEvent::Attribute> attributes;
-    if (!suffix.isEmpty()) {
-        attributes.append({QInputMethodEvent::TextFormat, 0, int(suffix.size()), style});
-        attributes.append({QInputMethodEvent::Cursor, 0, 1, {}});
+    if (completion_ == suffix || composing()) return;
+    if (suffix.isEmpty()) {
+        clearWritingDraft();
+        viewport()->update();
+        return;
     }
-    QInputMethodEvent preview(suffix, attributes);
-    QScopedValueRollback<bool> editing(editing_, true);
-    if (tableAtCaret()) setTablePreedit(&preview);
-    else QPlainTextEdit::inputMethodEvent(&preview);
+    if (showManuscriptMarkup_ || inMonospacedBlock() || textCursor().hasSelection() || rows_) return;
+    setWritingDraft(suffix, 0);
+    completion_ = suffix;
+    ensureCursorVisible();
+}
+
+bool ManuscriptEditor::composing() const
+{
+    return (completion_.isEmpty() && !draft_.text.isEmpty()) || !textCursor().block().layout()->preeditAreaText().isEmpty();
 }
 
 void ManuscriptEditor::showPreedit(QInputMethodEvent *event)
@@ -651,8 +651,9 @@ void ManuscriptEditor::inputMethodEvent(QInputMethodEvent *e)
         e->accept();
         return;
     }
+    const bool projected = tableAtCaret() || screenPart(textCursor().block()).paragraph;
+    if (projected) clearWritingDraft();
     if (tableAtCaret()) {
-        clearTableDraft();
         if (e->replacementStart() || e->replacementLength()) {
             auto cursor = textCursor();
             const auto grid = tableAt(cursor.block());
@@ -670,11 +671,13 @@ void ManuscriptEditor::inputMethodEvent(QInputMethodEvent *e)
             cursor.setPosition(source(last), QTextCursor::KeepAnchor);
             editTableSelection(cursor, e->commitString(), Input::Typed);
         } else if (!e->commitString().isEmpty()) typeText(e->commitString());
-        setTablePreedit(e);
+        if (!e->preeditString().isEmpty()) setWritingPreedit(e);
+        else e->accept();
         return;
     }
     if (e->commitString().isEmpty() && !e->replacementLength()) {
-        showPreedit(e);
+        if (projected) setWritingPreedit(e);
+        else showPreedit(e);
         return;
     }
     // Let Qt own preedit display and candidate attributes. Only the committed
@@ -697,7 +700,8 @@ void ManuscriptEditor::inputMethodEvent(QInputMethodEvent *e)
     typeText(e->commitString(), start, length);
     if (!e->preeditString().isEmpty() || !e->attributes().isEmpty()) {
         QInputMethodEvent preedit(e->preeditString(), e->attributes());
-        showPreedit(&preedit);
+        if (screenPart(textCursor().block()).row) setWritingPreedit(&preedit);
+        else showPreedit(&preedit);
     }
     e->accept();
 }
@@ -868,7 +872,7 @@ void ManuscriptEditor::keyPressEvent(QKeyEvent *e)
         navigateTitle(key == Qt::Key_Up);
         return;
     }
-    if (moveThroughIllustration(key, mods) || moveTableCaret(key, mods)) return;
+    if (moveThroughParagraph(key, mods) || moveTableCaret(key, mods)) return;
     if (isComposedTextKey(*e)) { typeText(e->text()); return; }
 #ifdef Q_OS_MACOS
     if (mods == (Qt::ControlModifier | Qt::ShiftModifier) && key == Qt::Key_Space) {
@@ -894,7 +898,22 @@ void ManuscriptEditor::keyPressEvent(QKeyEvent *e)
         auto c = textCursor();
         if (!c.hasSelection() || mods.testFlag(Qt::ShiftModifier)) {
             const auto mode = mods.testFlag(Qt::ShiftModifier) ? QTextCursor::KeepAnchor : QTextCursor::MoveAnchor;
-            if (moveVisibleCharacter(c, key == Qt::Key_Left, mods.testFlag(Qt::ControlModifier), mode)) {
+            const bool left = key == Qt::Key_Left;
+            const auto block = c.block();
+            const auto source = block.text();
+            if (!Monoblock::at(block) && PrettyText::hasPresentation(source, model_->isGeneric())) {
+                const auto line = PrettyText::analyze(source, model_->isGeneric());
+                if (const auto* layout = writingLayout(block); layout && !mods.testFlag(Qt::ControlModifier)) {
+                    const int start = line.visibleOffset(c.positionInBlock());
+                    const int end = left ? layout->leftCursorPosition(start) : layout->rightCursorPosition(start);
+                    if (end != start && end >= 0 && end <= line.words.size()) {
+                        c.setPosition(block.position() + (end < start ? line.source.at(end) : line.caretAfter(end)), mode);
+                        setTextCursor(c);
+                        return;
+                    }
+                }
+            }
+            if (moveVisibleCharacter(c, left != source.isRightToLeft(), mods.testFlag(Qt::ControlModifier), mode)) {
                 setTextCursor(c);
                 return;
             }
@@ -1027,7 +1046,8 @@ void ManuscriptEditor::mouseDoubleClickEvent(QMouseEvent *event)
                 event->accept();
                 return;
             }
-            QPlainTextEdit::mouseDoubleClickEvent(event);
+            if (!target) QPlainTextEdit::mouseDoubleClickEvent(event);
+            else event->accept();
             setTextCursor(WordSelection::atCharacter(at(position)));
             return;
         }

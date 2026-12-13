@@ -32,6 +32,7 @@ struct Media {
     bool paragraph = false, generic = false;
     QList<QTextLayout::FormatRange> fields;
     qreal imageSpacing = 0;
+    qreal tabWidth = 0;
 };
 
 class Row {
@@ -46,7 +47,10 @@ public:
     int move(int column, int offset, int delta, qreal x, bool trailing, bool& newTrailing) const;
     int enter(int column, bool bottom, qreal x, bool& trailing) const;
     int edge(int column, int offset, bool end, bool trailing) const;
-    void draw(QPainter& painter, QPointF origin, const QList<Highlight>& highlights) const;
+    const QTextLayout* paragraphLayout() const;
+    int visualLine(int column, int source, bool trailing = false) const;
+    void draw(QPainter& painter, QPointF origin, const QList<Highlight>& highlights,
+              const QColor& suggestion = {}) const;
     void drawHorizontal(QPainter& painter, QPointF origin, bool first, bool last) const;
     qreal width() const { return edges_.last(); }
     int number() const { return row_; }

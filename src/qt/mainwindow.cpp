@@ -12,9 +12,11 @@
 #include <QApplication>
 #include <QDesktopServices>
 #include <QGridLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPainter>
 #include <QScreen>
 #include <QSplitter>
 #include <QTabBar>
@@ -25,6 +27,62 @@
 #include <QUrl>
 
 namespace {
+class CrumbsWebsiteButton final : public QToolButton {
+public:
+    explicit CrumbsWebsiteButton(QWidget *parent) : QToolButton(parent)
+    {
+        setAttribute(Qt::WA_Hover);
+        setToolButtonStyle(Qt::ToolButtonTextOnly);
+        setFocusPolicy(Qt::StrongFocus);
+        setCursor(Qt::PointingHandCursor);
+    }
+
+    QSize sizeHint() const override
+    {
+        return fontMetrics().size(Qt::TextSingleLine, text()) + QSize(12, 8);
+    }
+
+    QSize minimumSizeHint() const override { return sizeHint(); }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        // The footer belongs to the window. Native toolbar styles can substitute
+        // another background or text color on hover, focus or a desktop change.
+        const auto colors = parentWidget()->palette();
+        const auto background = colors.window().color();
+        const auto ink = readableInk(colors, background);
+        QPainter painter(this);
+        painter.fillRect(rect(), background);
+        painter.setPen(ink);
+        auto lettering = font();
+        lettering.setUnderline(underMouse() || hasFocus());
+        painter.setFont(lettering);
+        painter.drawText(rect(), Qt::AlignCenter | Qt::TextSingleLine, text());
+        if (hasFocus()) painter.drawRect(rect().adjusted(1, 1, -2, -2));
+    }
+
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) &&
+            !(event->modifiers() & ~Qt::KeypadModifier)) {
+            if (!event->isAutoRepeat()) click();
+            return;
+        }
+        QToolButton::keyPressEvent(event);
+    }
+
+private:
+    static QColor readableInk(const QPalette &colors, const QColor &background)
+    {
+        for (const auto &candidate : {colors.link().color(), colors.windowText().color()}) {
+            const auto ink = EditorColors::blend(background, candidate, candidate.alpha());
+            if (EditorColors::contrast(ink, background) >= 4.5) return ink;
+        }
+        return EditorColors::contrast(Qt::black, background) >= 4.5 ? Qt::black : Qt::white;
+    }
+};
+
 QVBoxLayout *paneLayout(QWidget *widget)
 {
     auto *layout = new QVBoxLayout(widget);
@@ -117,16 +175,10 @@ MainWindow::MainWindow(Preferences &preferences, QWidget *parent)
     footer_->setColumnStretch(0, 1);
     footer_->setColumnStretch(2, 1);
     footer_->addWidget(status_, 0, 0);
-    website_ = new QToolButton(this);
+    website_ = new CrumbsWebsiteButton(this);
     website_->setObjectName("crumbsWebsite");
     website_->setText(QStringLiteral("Read Alfredo Llaquet-Alsina’s Crumbs at TheCrumbs.org"));
-    website_->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    website_->setAutoRaise(true);
-    website_->setFocusPolicy(Qt::StrongFocus);
-    website_->setCursor(Qt::PointingHandCursor);
     website_->setToolTip(QStringLiteral("Open TheCrumbs.org in your browser"));
-    website_->setStyleSheet("QToolButton { color: palette(window-text); background: transparent; border: none; padding: 3px; }"
-                            "QToolButton:hover, QToolButton:focus { text-decoration: underline; }");
     connect(website_, &QToolButton::clicked, this, &MainWindow::openCrumbsWebsite);
     footer_->addWidget(website_, 0, 1, Qt::AlignCenter);
     mode_ = new QLabel(this);

@@ -1,8 +1,14 @@
 #include "manuscripteditor.h"
 #include "editorcolors.h"
+#include "documentformats.h"
+#include "searchtext.h"
 #include "synonymwriting.h"
 
+#include <QAccessible>
 #include <QApplication>
+#include <QClipboard>
+#include <QFile>
+#include <QTemporaryDir>
 #include <QInputMethodEvent>
 #include <QKeyEvent>
 #include <QLabel>
@@ -52,34 +58,50 @@ int main(int argc, char **argv)
     editor.activateWindow();
     editor.setFocus();
     settle();
-    const auto ghost = editor.findChild<QLabel *>("synonymCompletionHint");
-    check(ghost, "completion preview exists");
+    check(!editor.findChild<QLabel *>("synonymCompletionHint"), "the editor draws completions on the writing line");
+    const auto preview = [&] { return editor.completionPreview(); };
     editor.loadText("A sentence.");
     type(editor, " Hi");
-    check(!ghost->isVisible() && status.isEmpty(), "minimum of three typed characters");
+    check(preview().isEmpty() && status.isEmpty(), "minimum of three typed characters");
     type(editor, "s Fea");
-    check(ghost->isVisible() && ghost->text() == "thered Excellency", "quiet inline preview of a multiword name");
-    check(editor.manuscriptText() == "A sentence. His Fea", "a preview never enters the manuscript");
+    check(preview() == "thered Excellency", "quiet inline preview of a multiword name");
+    const QString accepted="A sentence. His Fea";
+    check(editor.manuscriptText()==accepted && editor.model().snapshotParagraphs()==QStringList{accepted},
+          "the manuscript and automatic backup snapshot exclude an unaccepted completion");
+    check(editor.model().totalWords()==4, "a preview does not add a word to the manuscript count");
+    check(WritingSearchText().reset(&editor)==accepted, "Find cannot match an unaccepted name");
+    auto *accessible=QAccessible::queryAccessibleInterface(&editor);
+    check(accessible && accessible->textInterface() && accessible->textInterface()->text(0,-1)==accepted,
+          "assistive readers receive only accepted text");
+    QTemporaryDir directory;
+    QFile exported(directory.filePath("paragraph.txt"));
+    QString error;
+    check(DocumentFormats::exportFile(exported.fileName(),DocumentFormats::Format::Text,{},&editor,&error) &&
+          exported.open(QIODevice::ReadOnly) && exported.readAll().trimmed()==accepted.toUtf8(),
+          "a text export contains only accepted letters");
+    editor.copyCrumb();
+    check(QApplication::clipboard()->text()==accepted && preview()=="thered Excellency",
+          "Copy preserves the preview but excludes the proposed letters");
     check(editor.paperAtCaret() == EditorColors::currentPaper(editor.palette()) &&
-          ghost->palette().windowText().color() == editor.palette().color(QPalette::PlaceholderText),
+          preview() == "thered Excellency",
           "inline completion uses the active row's actual paper");
     editor.setPaperActive(false);
     settle();
     check(editor.paperAtCaret() == editor.palette().base().color() &&
-          ghost->palette().windowText().color() == editor.palette().color(QPalette::PlaceholderText),
-          "a deactivated paper changes the visible preview ink");
+          preview() == "thered Excellency",
+          "deactivating the paper leaves the proposed text intact");
     editor.setPaperActive(true);
     writing.complete();
     check(editor.manuscriptText() == "A sentence. His Feathered Excellency", "accept appends just the suffix");
     editor.undo();
     check(editor.manuscriptText() == "A sentence. His Fea", "whole completion is one undo step");
-    check(!ghost->isVisible() && status.isEmpty(), "undo does not suggest");
+    check(preview().isEmpty() && status.isEmpty(), "undo does not suggest");
     editor.redo();
     check(editor.manuscriptText().endsWith("His Feathered Excellency"), "redo restores full completion");
 
     editor.loadText("A sentence.");
     type(editor, " the lunar a");
-    check(!ghost->isVisible() && status.isEmpty(), "ambiguous prefixes stay silent");
+    check(preview().isEmpty() && status.isEmpty(), "ambiguous prefixes stay silent");
     writing.complete();
     auto *list = editor.findChild<QListView *>("synonymChoiceList");
     check(list && list->isVisible() && list->model()->rowCount() == 2, "explicit list holds both choices");
@@ -95,14 +117,14 @@ int main(int argc, char **argv)
     editor.loadText("A sentence.");
     type(editor, " Ins");
     key(editor, Qt::Key_Escape);
-    check(!ghost->isVisible() && status.isEmpty(), "Escape dismisses a suggestion");
+    check(preview().isEmpty() && status.isEmpty(), "Escape dismisses a suggestion");
     editor.loadText("A sentence.");
     editor.insertLiteral(" His Fea");
-    check(!ghost->isVisible() && status.isEmpty(), "pasting a prefix stays quiet");
+    check(preview().isEmpty() && status.isEmpty(), "pasting a prefix stays quiet");
     editor.loadText("A sentence. It continues.");
     editor.jumpTo(10, false);
     type(editor, " His Fea");
-    check(!ghost->isVisible() && status.isEmpty() && editor.textCursor().block().layout()->preeditAreaText() == "thered Excellency",
+    check(status.isEmpty() && preview() == "thered Excellency",
           "inline completion makes room ahead of the following punctuation");
     key(editor, Qt::Key_Escape);
     check(editor.manuscriptText() == "A sentence His Fea. It continues.", "dismissing a suggestion preserves punctuation");
@@ -113,7 +135,7 @@ int main(int argc, char **argv)
     editor.loadText("─ ◂His F▸, ─");
     editor.jumpTo(editor.manuscriptText().indexOf(u'▸'), false);
     type(editor, "ea");
-    check(editor.textCursor().block().layout()->preeditAreaText() == "thered Excellency",
+    check(preview() == "thered Excellency",
           "a formatted title offers completion before its following comma");
     writing.complete();
     check(editor.manuscriptText() == "─ ◂His Feathered Excellency▸, ─",
@@ -132,17 +154,33 @@ int main(int argc, char **argv)
     editor.loadText("A sentence.thers");
     editor.jumpTo(11, false);
     type(editor, " His Fea");
-    check(!ghost->isVisible() && editor.textCursor().block().layout()->preeditAreaText().isEmpty(),
+    check(preview().isEmpty() && editor.textCursor().block().layout()->preeditAreaText().isEmpty(),
           "a following letter prevents completion");
     editor.loadText("A sentence.");
     type(editor, " Ins");
     QInputMethodEvent preedit("p", {});
     QApplication::sendEvent(&editor, &preedit);
-    check(!ghost->isVisible() && status.isEmpty(), "input method owns its preedit preview");
+    check(preview().isEmpty() && status.isEmpty(), "input method owns its preedit preview");
     QInputMethodEvent commit;
     commit.setCommitString("p");
     QApplication::sendEvent(&editor, &commit);
-    check(ghost->isVisible() && ghost->text() == "ector Goose", "completed input method text can suggest");
+    check(preview() == "ector Goose", "completed input method text can suggest");
+
+    editor.loadText("A sentence.");
+    type(editor, " Ins");
+    key(editor, Qt::Key_Left);
+    check(preview().isEmpty() && editor.manuscriptText() == "A sentence. Ins",
+          "moving the caret dismisses a suggestion without accepting it");
+    editor.loadText("A sentence.");
+    editor.setShowManuscriptMarkup(true);
+    editor.setPrettyTextEditing(true);
+    type(editor, " Ins");
+    check(preview().isEmpty(), "literal editing excludes name suggestions");
+    editor.setShowManuscriptMarkup(false);
+    editor.loadText(QStringLiteral(" ━").repeated(50) + "\nA sentence.\n" + QStringLiteral(" ═").repeated(50));
+    editor.jumpTo(editor.manuscriptText().indexOf("sentence.") + 9, false);
+    type(editor, " Ins");
+    check(preview().isEmpty(), "a fixed-width block preserves literal text while typing");
 
     SynonymWritingSettings options;
     options.charactersCompletion = SynonymCompletion::OnDemand;
@@ -153,7 +191,7 @@ int main(int argc, char **argv)
     writing.applySettings(options);
     editor.loadText("A sentence.");
     type(editor, " Hi");
-    check(!ghost->isVisible() && status.isEmpty(), "on-demand mode does not show hints");
+    check(preview().isEmpty() && status.isEmpty(), "on-demand mode does not show hints");
     writing.complete();
     check(list->isVisible() && list->model()->rowCount() == 1, "on-demand accepts short unique prefixes");
     key(*list, Qt::Key_Return);

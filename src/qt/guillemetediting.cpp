@@ -310,9 +310,12 @@ void ManuscriptEditor::changeRule(bool insert, PrettyText::DividerStyle style)
         c.insertText(PrettyText::rule(style));
     } else {
         blockBoundingRect(block);
-        auto* layout = block.layout();
-        const bool after = rule || !layout->lineCount()
-            || layout->lineForTextPosition(c.positionInBlock()).lineNumber() == layout->lineCount() - 1;
+        const auto part = screenPart(block);
+        bool trailing = false;
+        const bool after = rule || (part.paragraph
+            ? part.row->move(0, c.positionInBlock(), 1, 0, tableTrailing_, trailing) < 0
+            : !block.layout()->lineCount() || block.layout()->lineForTextPosition(c.positionInBlock()).lineNumber()
+                == block.layout()->lineCount() - 1);
         c.movePosition(after ? QTextCursor::EndOfBlock : QTextCursor::StartOfBlock);
         if (after) {
             c.insertBlock();

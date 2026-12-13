@@ -1,5 +1,6 @@
 #include "tableview.h"
 #include "manuscriptlinks.h"
+#include "titleemphasis.h"
 #include <QApplication>
 #include <QFontMetricsF>
 #include <QPainter>
@@ -59,15 +60,16 @@ Row::Row(const PrettyTable::Table& table, int row, qreal width, const QFont& fon
     edges_.append(0);
     for (int col = 0; col < table.widths.size(); ++col) {
         const qreal left = edges_.last();
-        const qreal right = left + qMax(minimum, unit * (table.widths[col] + 3));
+        const qreal right = paragraph_ ? width : left + qMax(minimum, unit * (table.widths[col] + 3));
         edges_.append(right);
         const qreal padX = paragraph_ ? 0 : qMin(qMax(2., metrics.horizontalAdvance(u' ')), (right - left) / 5);
         auto& cell = cells_.emplace_back();
         const auto& source = table.rows[row][col];
-        cell.content = PrettyText::analyze(source, media.generic);
+        cell.content = PrettyText::hasPresentation(source, media.generic)
+            ? PrettyText::analyze(source, media.generic) : PrettyText::literalLine(source);
         QString words = cell.content.words;
         auto styles = cell.content.styles;
-        QList<QTextLayout::FormatRange> ranges = media.fields;
+        QList<QTextLayout::FormatRange> ranges;
         if (draft.column == col && !draft.text.isEmpty()) {
             cell.draftAt = cell.content.visibleOffset(draft.offset);
             cell.draftSize = draft.text.size();
@@ -79,12 +81,22 @@ Row::Row(const PrettyTable::Table& table, int row, qreal width, const QFont& fon
                 ranges.append(format);
             }
         }
+        // Crumb fields and warnings use manuscript offsets. An insertion
+        // inside a field inherits it, and later fields move with the text.
+        for (auto field : media.fields) {
+            const int first = cell.visible(field.start);
+            int end = cell.visible(field.start + field.length);
+            if (cell.draftAt >= 0 && draft.offset == field.start + field.length) end += cell.draftSize;
+            if (end > first) ranges.append({first, end - first, field.format});
+        }
         QList<InlineReferences::Reference> images;
         for (const auto& ref : InlineReferences::parse(source)) {
             if (ref.kind == InlineReferences::Kind::Image) { images.append(ref); continue; }
             QTextCharFormat ink;
             ink.setFontUnderline(true);
-            const int a = cell.visible(ref.labelStart), b = cell.visible(ref.labelEnd);
+            const int a = cell.visible(ref.labelStart);
+            int b = cell.visible(ref.labelEnd);
+            if (cell.draftAt >= 0 && draft.offset == ref.labelEnd) b += cell.draftSize;
             ranges.append({a, b-a, ink});
         }
         for (const auto& link : ManuscriptLinks::findAll(words)) {
@@ -97,7 +109,10 @@ Row::Row(const PrettyTable::Table& table, int row, qreal width, const QFont& fon
             int end = i + 1;
             while (end < styles.size() && styles[end] == mask) ++end;
             QTextCharFormat format;
-            if (mask & PrettyText::Bold) format.setFontWeight(QFont::Bold);
+            if (mask & PrettyText::Bold) {
+                const bool heading = cell.content.headingStyle != 0;
+                applyExplicitBold(format, heading, heading ? heavierTitleWeight(font) : 0);
+            }
             if (mask & PrettyText::Italic) format.setFontItalic(true);
             if (mask) ranges.prepend({i, end - i, format});
             i = end;
@@ -121,6 +136,7 @@ Row::Row(const PrettyTable::Table& table, int row, qreal width, const QFont& fon
             QTextOption options;
             options.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
             options.setFlags(QTextOption::IncludeTrailingSpaces);
+            if (media.tabWidth > 0) options.setTabStopDistance(media.tabWidth);
             layout->setTextOption(options);
             QList<QTextLayout::FormatRange> local;
             for (const auto& format : ranges) {
@@ -147,6 +163,7 @@ Row::Row(const PrettyTable::Table& table, int row, qreal width, const QFont& fon
         height_ = qMax(height_, y + padY);
     }
     steps_ = qMax(1, qRound(height_ / normal));
+    if (const auto* layout = paragraphLayout()) steps_ = qMax(1, layout->lineCount());
 }
 
 QRectF Row::picture(int column, int offset) const
@@ -284,7 +301,21 @@ void Row::drawHorizontal(QPainter& painter, QPointF origin, bool first, bool las
     stroke(painter, {origin, origin + QPointF(width(), 0)}, first || last);
 }
 
-void Row::draw(QPainter& painter, QPointF origin, const QList<Highlight>& highlights) const
+const QTextLayout* Row::paragraphLayout() const
+{
+    if (!paragraph_ || cells_.empty()) return nullptr;
+    const auto& cell = cells_.front();
+    if (!cell.pictures.isEmpty() || cell.paragraphs.size() != 1) return nullptr;
+    return cell.paragraphs.front().layout.get();
+}
+
+int Row::visualLine(int column, int source, bool trailing) const
+{
+    const auto& cell = cells_[column];
+    return cell.lineAt(cell.visible(source, true), trailing);
+}
+
+void Row::draw(QPainter& painter, QPointF origin, const QList<Highlight>& highlights, const QColor& suggestion) const
 {
     for (int col = 0; col < int(cells_.size()); ++col) {
         const auto& cell = cells_[col];
@@ -313,6 +344,31 @@ void Row::draw(QPainter& painter, QPointF origin, const QList<Highlight>& highli
                 const int a = qMax(0, cell.visible(mark.first) - p.start);
                 const int b = qMin(int(p.layout->text().size()), cell.visible(mark.last) - p.start);
                 if (a < b) ranges.append({a, b-a, mark.format});
+            }
+            // Color the finished glyphs. A font or color boundary during
+            // shaping can break an Arabic join or a ligature at the caret.
+            if (cell.draftSize && suggestion.isValid()) {
+                const int start = qMax(0, cell.draftAt - p.start);
+                const int end = qMin(int(p.layout->text().size()), cell.draftAt + cell.draftSize - p.start);
+                if (start < end) {
+                    // Qt can paint the edge of a selection twice at fractional
+                    // scales. Use disjoint clips on the same shaped text so
+                    // every physical pixel receives a single coat of ink.
+                    QRegion ending;
+                    for (const auto& run : p.layout->glyphRuns(start, end - start))
+                        ending += run.boundingRect().translated(origin).toRect();
+                    const auto available = painter.clipRegion();
+                    painter.save();
+                    painter.setClipRegion(available - ending, Qt::IntersectClip);
+                    p.layout->draw(&painter, origin, ranges);
+                    painter.restore();
+                    painter.save();
+                    painter.setClipRegion(ending, Qt::IntersectClip);
+                    painter.setPen(suggestion);
+                    p.layout->draw(&painter, origin, ranges);
+                    painter.restore();
+                    continue;
+                }
             }
             p.layout->draw(&painter, origin, ranges);
         }

@@ -26,7 +26,6 @@
   </qresource>
   <qresource prefix="/help">
     <file>prettywriter-mascot.png</file>
-    <file alias="hidden-syntax.ttf">hidden-syntax.ttf</file>
     <file alias="Pretty-Text-Format.txt">../docs/Pretty-Text-Format.txt</file>
     <file alias="README.md">../README.md</file>
   </qresource>

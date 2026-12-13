@@ -109,19 +109,12 @@ private:
 };
 
 SynonymWriting::SynonymWriting(ManuscriptEditor *editor, SynonymMatcher *matcher)
-    : QObject(editor), editor_(editor), matcher_(matcher), ghost_(new QLabel(editor->viewport()))
+    : QObject(editor), editor_(editor), matcher_(matcher)
 {
-    ghost_->setObjectName(QStringLiteral("synonymCompletionHint"));
-    ghost_->setTextFormat(Qt::PlainText);
-    ghost_->setAccessibleName(tr("Suggested completion"));
-    ghost_->setFocusPolicy(Qt::NoFocus);
-    ghost_->setAttribute(Qt::WA_TransparentForMouseEvents);
-    ghost_->setAttribute(Qt::WA_NoSystemBackground);
-    ghost_->hide();
     highlights_.setSingleShot(true);
     connect(&highlights_, &QTimer::timeout, this, &SynonymWriting::refreshHighlights);
     editor->onTypedText = [self = QPointer<SynonymWriting>(this)] { if (self) self->afterTyping(); };
-    editor->onWritingLayoutChanged = [self = QPointer<SynonymWriting>(this)] { if (self) self->placeHint(); };
+    editor->onWritingLayoutChanged = [self = QPointer<SynonymWriting>(this)] { if (self && self->editor_->showManuscriptMarkup()) self->dismissHint(); };
     connect(editor, &QPlainTextEdit::cursorPositionChanged, this, [this] {
         dismissHint();
         if (choices_) choices_->hide();
@@ -135,7 +128,6 @@ SynonymWriting::SynonymWriting(ManuscriptEditor *editor, SynonymMatcher *matcher
         if (change.textChanged) listsChanged();
     });
     connect(editor->verticalScrollBar(), &QScrollBar::valueChanged, this, [this] {
-        placeHint();
         scheduleHighlights();
     });
     editor->installEventFilter(this);
@@ -146,7 +138,6 @@ SynonymWriting::SynonymWriting(ManuscriptEditor *editor, SynonymMatcher *matcher
 SynonymWriting::~SynonymWriting()
 {
     delete choices_.data();
-    delete ghost_.data();
 }
 
 void SynonymWriting::applySettings(const SynonymWritingSettings &settings)
@@ -159,7 +150,6 @@ void SynonymWriting::applySettings(const SynonymWritingSettings &settings)
     if (completionChanged) {
         listsChanged();
     } else {
-        placeHint();
         highlightsDirty_ = true;
         scheduleHighlights();
     }
@@ -250,11 +240,7 @@ void SynonymWriting::dismissHint()
 {
     suspendedTitleFamily_.clear();
     suggestion_.reset();
-    if (inlinePreview_) {
-        inlinePreview_ = false;
-        editor_->showCompletionPreview({});
-    }
-    if (ghost_) ghost_->hide();
+    editor_->showCompletionPreview({});
     setStatusHint({});
 }
 
@@ -267,51 +253,34 @@ void SynonymWriting::afterTyping()
     const bool characters = settings_.charactersCompletion == SynonymCompletion::Automatic;
     const bool recurring = settings_.recurringCompletion == SynonymCompletion::Automatic;
     if (!characters && !recurring) return;
-    const auto candidates = matcher_->completions(cursor.position(), characters, recurring, settings_.minimumPrefix, 2);
+    const auto candidates = matches(characters, recurring, settings_.minimumPrefix, 2);
     if (candidates.size() != 1) return;
     suggestion_ = candidates.front();
-    placeHint();
+    editor_->showCompletionPreview(suggestion_->suffix);
 }
 
-void SynonymWriting::placeHint()
+QList<SynonymSuggestion> SynonymWriting::matches(bool characters, bool recurring, int minimum, int limit) const
 {
-    if (!suggestion_ || !ghost_) return;
+    if (!matcher_ || editor_->isReadOnly() || editor_->showManuscriptMarkup() || editor_->inMonospacedBlock()
+        || editor_->composing() || editor_->hasListProposal()) return {};
     const auto cursor = editor_->textCursor();
-    const QRect caret = editor_->cursorRect(cursor);
-    auto font = editor_->inputMethodQuery(Qt::ImFont).value<QFont>();
-    for (const auto &style : cursor.block().layout()->formats()) {
-        const int col = cursor.positionInBlock() - 1;
-        if (col >= style.start && col < style.start + style.length)
-            font = style.format.font().resolve(font);
-    }
-    const bool fontChanged = ghost_->font() != font;
-    ghost_->setFont(font);
-    const int width = ghost_->fontMetrics().horizontalAdvance(suggestion_->suffix) + 2;
-    const bool rtl = cursor.block().textDirection() == Qt::RightToLeft;
-    const int left = rtl ? caret.left() - width : caret.right() + 1;
-    const QRect box(left, caret.top(), width, caret.height());
-    const auto row = cursor.block().layout()->lineForTextPosition(cursor.positionInBlock());
-    const bool outerEdge = row.isValid() && (rtl
-            ? row.cursorToX(cursor.positionInBlock()) <= row.naturalTextRect().left() + 2
-            : row.cursorToX(cursor.positionInBlock()) >= row.naturalTextRect().right() - 2);
-    if (inlinePreview_ || !cursor.atBlockEnd() || !outerEdge || !editor_->viewport()->rect().contains(box)) {
-        ghost_->hide();
-        setStatusHint({});
-        if (!inlinePreview_ || fontChanged) {
-            inlinePreview_ = true;
-            editor_->showCompletionPreview(suggestion_->suffix);
+    // A name can cross a source-line break in a narrow cell. Follow that
+    // cell's words, without reading the borders or a neighboring column.
+    if (const auto grid = editor_->tableAt(cursor.block())) {
+        const auto& layout = grid->parsed.layout;
+        auto at = layout.position(cursor.blockNumber() - grid->firstBlock, cursor.positionInBlock());
+        if (!at.valid()) return {};
+        const auto line = PrettyText::analyze(grid->parsed.table.rows[at.row][at.column], false);
+        auto results = matcher_->visibleCompletions(line.words, line.visibleOffset(at.offset),
+                                                    characters, recurring, minimum, limit);
+        for (auto& result : results) {
+            at.offset = line.source.at(result.start);
+            const auto source = layout.source(at);
+            result.start = editor_->document()->findBlockByNumber(grid->firstBlock + source.line).position() + source.offset;
         }
-        return;
+        return results;
     }
-    setStatusHint({});
-    auto palette = editor_->palette();
-    palette.setColor(QPalette::WindowText, palette.color(QPalette::PlaceholderText));
-    ghost_->setPalette(palette);
-    ghost_->setText(suggestion_->suffix);
-    ghost_->setAlignment((rtl ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignVCenter);
-    ghost_->setGeometry(box);
-    ghost_->show();
-    ghost_->raise();
+    return matcher_->completions(cursor.position(), characters, recurring, minimum, limit);
 }
 
 void SynonymWriting::accept(const SynonymSuggestion &candidate)
@@ -325,7 +294,8 @@ void SynonymWriting::accept(const SynonymSuggestion &candidate)
 
 void SynonymWriting::complete()
 {
-    if (!matcher_ || editor_->isReadOnly() || editor_->virtualRows() || editor_->viSelectionActive() ||
+    if (!matcher_ || editor_->isReadOnly() || editor_->showManuscriptMarkup() || editor_->inMonospacedBlock() ||
+        editor_->virtualRows() || editor_->viSelectionActive() ||
         preediting_ || editor_->textCursor().hasSelection()) return;
     if (suggestion_) { accept(*suggestion_); return; }
     const bool characters = settings_.charactersCompletion != SynonymCompletion::Off;
@@ -335,7 +305,7 @@ void SynonymWriting::complete()
         return;
     }
     const auto position = editor_->textCursor().position();
-    const auto candidates = matcher_->completions(position, characters, recurring);
+    const auto candidates = matches(characters, recurring);
     if (candidates.isEmpty()) {
         if (onNotice) onNotice(tr("No matching name to complete."));
         return;
@@ -434,10 +404,13 @@ bool SynonymWriting::eventFilter(QObject *object, QEvent *event)
         if (refresh) afterTyping();
     } else if (object == editor_ && event->type() == QEvent::KeyPress) {
         const auto *key = static_cast<QKeyEvent *>(event);
-        if (key->key() != Qt::Key_F5) dismissHint();
+        if (key->key() == Qt::Key_Escape || key->key() == Qt::Key_Left || key->key() == Qt::Key_Right
+            || key->key() == Qt::Key_Up || key->key() == Qt::Key_Down || key->key() == Qt::Key_Home
+            || key->key() == Qt::Key_End || key->key() == Qt::Key_PageUp || key->key() == Qt::Key_PageDown
+            || (!key->text().isEmpty() && !(key->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))))
+            dismissHint();
     } else if (event->type() == QEvent::Show || event->type() == QEvent::Resize ||
                event->type() == QEvent::FontChange || event->type() == QEvent::PaletteChange) {
-        placeHint();
         scheduleHighlights();
     }
     return QObject::eventFilter(object, event);

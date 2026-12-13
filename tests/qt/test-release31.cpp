@@ -5,6 +5,8 @@
 #include "preferences.h"
 #include "spellwords.h"
 #include <QAction>
+#include <QAbstractTextDocumentLayout>
+#include <QTextImageFormat>
 #include <QApplication>
 #include <QClipboard>
 #include <QCheckBox>
@@ -120,15 +122,29 @@ void offlineHelp(MainWindow &window)
     const auto intro = page->document()->toHtml();
     check(intro.contains("qrc:/help/prettywriter-mascot.png") && QFile::exists(":/help/prettywriter-mascot.png") &&
           intro.contains("qrc:/bsd-first/badge.png") && QFile::exists(":/bsd-first/badge.png"),
-          "the introduction displays the bundled mascot and BSD-first artwork offline");
-    const auto caption = page->document()->find("Project mascot");
+          "the introduction displays both the original logo and the BSD first badge offline");
+    check(!page->toPlainText().contains("Project mascot"), "the decorative image has no caption");
     const auto title = page->document()->find("Pretty Writer™");
     const auto credit = page->document()->find("Alfredo");
-    check(!caption.isNull() && caption.currentTable() &&
-          caption.currentTable()->format().position() == QTextFrameFormat::FloatRight &&
-          page->cursorRect(title).right() < page->cursorRect(caption).left() &&
-          page->cursorRect(credit).top() < page->cursorRect(caption).top(),
-          "The title and author credit appear to the left of the captioned mascot");
+    QApplication::processEvents();
+    bool decorative=false;
+    for (auto block=page->document()->begin(); block.isValid(); block=block.next()) {
+        for (auto part=block.begin(); !part.atEnd(); ++part) {
+            const auto format=part.fragment().charFormat().toImageFormat();
+            if (format.name()!="qrc:/help/prettywriter-mascot.png") continue;
+            decorative = format.width()==150 && format.height()==150 && format.toolTip().isEmpty() &&
+                format.stringProperty(QTextFormat::ImageAltText).isEmpty() && !format.isAnchor();
+        }
+    }
+    check(decorative, "the offline logo is 150 pixels square and has no tooltip, description or link");
+    bool floated=false;
+    for (auto *frame : page->document()->rootFrame()->childFrames()) {
+        if (frame->frameFormat().position()!=QTextFrameFormat::FloatRight) continue;
+        const auto box=page->document()->documentLayout()->frameBoundingRect(frame);
+        if (qAbs(box.width()-150)>1 || qAbs(box.height()-150)>1) continue;
+        floated=page->cursorRect(title).right()<box.left() && page->cursorRect(credit).top()<box.bottom();
+    }
+    check(floated, "the title and credit flow to the left of the original logo");
     auto clickLink = [page](const QString &label, const QString &target) {
         auto link = page->document()->find(label);
         check(!link.isNull(), "Help link text: " + label);

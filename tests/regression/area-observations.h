@@ -259,14 +259,18 @@ QString areaPreferences(QWidget *window, QPlainTextEdit *view, const QString &mo
 
 QString clickWrappedText(QPlainTextEdit *editor, int offset)
 {
-    auto cursor=editor->textCursor();
-    cursor.setPosition(offset);
-    const auto rect=editor->cursorRect(cursor);
-    const auto line=cursor.block().layout()->lineForTextPosition(cursor.positionInBlock());
-    if (!line.isValid() || line.lineNumber()<1 || !editor->viewport()->rect().contains(rect.center()))
-        return "The target word is not on a visible wrapped line.";
+    // The sample's first paragraph contains no marks. Locate its letters
+    // through the same public bounds a screen reader receives. Do not ask the
+    // base class for a source-line caret in the separately drawn paragraph.
+    auto *interface=QAccessible::queryAccessibleInterface(editor);
+    auto *text=interface ? interface->textInterface() : nullptr;
+    if (!text || text->text(offset,offset+1)!=editor->toPlainText().mid(offset,1))
+        return "The wrapped word is missing from accessible text.";
     auto *view=editor->viewport();
-    const auto point=rect.center();
+    const auto rect=text->characterRect(offset);
+    const auto point=view->mapFromGlobal(QPoint(rect.left(),rect.center().y()));
+    if (rect.top()<=text->characterRect(0).top() || !view->rect().contains(point))
+        return "The target word is not on a visible wrapped line.";
     for (auto type : {QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
         QMouseEvent event(type,QPointF(point),QPointF(view->mapToGlobal(point)),Qt::LeftButton,
                           type==QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,{});

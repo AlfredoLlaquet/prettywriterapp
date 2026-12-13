@@ -17,6 +17,7 @@ qreal Row::illustrate(Cell& cell, const QString& words, const QList<InlineRefere
         auto layout = std::make_unique<QTextLayout>(words.mid(start, end - start), font, device);
         QTextOption options;
         options.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+        if (media.tabWidth > 0) options.setTabStopDistance(media.tabWidth);
         layout->setTextOption(options);
         QList<QTextLayout::FormatRange> formats;
         for (const auto& mark : ranges) {
@@ -51,7 +52,11 @@ qreal Row::illustrate(Cell& cell, const QString& words, const QList<InlineRefere
     };
     int imageIndex = 0, start = 0;
     for (;;) {
-        const int nextImage = imageIndex < images.size() ? cell.visible(images[imageIndex].start) : int(words.size());
+        int nextImage = int(words.size());
+        if (imageIndex < images.size()) {
+            nextImage = cell.content.visibleOffset(images[imageIndex].start);
+            if (cell.draftAt >= 0 && nextImage >= cell.draftAt) nextImage += cell.draftSize;
+        }
         const int newline = words.indexOf(u'\n', start);
         const int end = newline >= 0 ? qMin(newline, nextImage) : nextImage;
         // Only a real, empty paragraph supplies an empty text line. The

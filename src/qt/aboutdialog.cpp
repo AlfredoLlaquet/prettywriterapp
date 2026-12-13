@@ -6,8 +6,9 @@
 #include <QDialogButtonBox>
 #include <QEvent>
 #include <QFile>
+#include <QIcon>
 #include <QLabel>
-#include <QPixmap>
+#include <QPainter>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScreen>
@@ -50,6 +51,61 @@ private:
         setIcon(QIcon(palette().window().color().lightness() < 128 ?
                       QStringLiteral(":/bsd-first/badge-dark.png") : QStringLiteral(":/bsd-first/badge.png")));
     }
+};
+
+class AboutHeader final : public QWidget {
+public:
+    AboutHeader(QLabel *title, QPushButton *badge, QWidget *parent)
+        : QWidget(parent), title_(title), badge_(badge)
+    {
+        setObjectName("aboutHeader");
+        title_->setParent(this);
+        badge_->setParent(this);
+        auto policy = sizePolicy();
+        policy.setHeightForWidth(true);
+        setSizePolicy(policy);
+    }
+
+    QSize minimumSizeHint() const override
+    {
+        return {qMax(title_->sizeHint().width(), badge_->width() + gap + logoSize_.width()),
+                qMax(logoSize_.height(), title_->sizeHint().height() + gap + badge_->height())};
+    }
+
+    QSize sizeHint() const override
+    {
+        return {title_->sizeHint().width() + gap + logoSize_.width(), minimumSizeHint().height()};
+    }
+
+    int heightForWidth(int width) const override
+    {
+        if (width >= sizeHint().width()) return sizeHint().height();
+        return title_->sizeHint().height() + gap + qMax(logoSize_.height(), badge_->height());
+    }
+
+protected:
+    void resizeEvent(QResizeEvent *) override
+    {
+        const auto titleSize = title_->sizeHint();
+        title_->setGeometry(QRect(QPoint(), titleSize));
+        badge_->move(0, titleSize.height() + gap);
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        // Paint the decoration directly so the heading is announced just once.
+        const int top = width() < sizeHint().width() ? title_->height() + gap : 0;
+        const QRect bounds(QPoint(width() - logoSize_.width(), top), logoSize_);
+        QPainter painter(this);
+        logo_.paint(&painter, bounds);
+    }
+
+private:
+    static constexpr int gap = 8;
+    QLabel *title_;
+    QPushButton *badge_;
+    const QIcon logo_{QStringLiteral(":/help/prettywriter-mascot.png")};
+    const QSize logoSize_ = logo_.actualSize(QSize(150, 150));
 };
 
 class RepositoryLink final : public QLabel {
@@ -118,6 +174,7 @@ void MainWindow::showAbout()
         layout->setContentsMargins(20, 18, 20, 16);
         layout->setSpacing(10);
         auto *title = new QLabel(tr("Pretty Writer™ %1").arg(PrettyWriter::version), dialog);
+        title->setObjectName("aboutTitle");
         auto font = title->font();
         font.setBold(true);
         font.setPointSizeF(title->fontInfo().pointSizeF() * 1.3);
@@ -134,12 +191,18 @@ void MainWindow::showAbout()
         connect(badge, &QPushButton::clicked, dialog, [] {
             QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/AlfredoLlaquet/bsd-first")));
         });
-        layout->addWidget(badge, 0, Qt::AlignHCenter);
-        layout->addWidget(title);
+        auto *header = new AboutHeader(title, badge, dialog);
+        layout->addWidget(header);
         auto *statement = new QLabel(tr("This application was built and tested on BSD first to make it run well on as many operating systems as possible."), dialog);
         statement->setWordWrap(true);
         layout->addWidget(statement);
-        layout->addWidget(new QLabel(tr("Created and directed by <b>Alfredo Llaquet-Alsina</b>. Implemented by <b>ChatGPT</b>."), dialog));
+        auto *creator = new QLabel(tr("Created and directed by <b>Alfredo Llaquet-Alsina</b>."), dialog);
+        creator->setObjectName("aboutCreator");
+        creator->setWordWrap(true);
+        layout->addWidget(creator);
+        auto *implementation = new QLabel(tr("Implemented by <b>ChatGPT</b>."), dialog);
+        implementation->setObjectName("aboutImplementation");
+        layout->addWidget(implementation);
         layout->addWidget(new QLabel(tr("Qt %1").arg(qVersion()), dialog));
         auto *notice = new QLabel(tr("The software uses the GNU General Public License, version 3 only. "
                                      "The Pretty Text v2 specification uses Creative Commons Attribution 4.0."), dialog);
@@ -156,7 +219,7 @@ void MainWindow::showAbout()
             notices->setPlainText(QString::fromUtf8(terms.readAll()));
         notices->setMinimumHeight(5 * notices->fontMetrics().lineSpacing());
         notices->setMaximumHeight(9 * notices->fontMetrics().lineSpacing());
-        layout->addWidget(notices);
+        layout->addWidget(notices, 1);
 
         auto *link = new RepositoryLink(dialog);
         link->setObjectName("repositoryLink");
@@ -182,7 +245,8 @@ void MainWindow::showAbout()
         connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);
         layout->addWidget(buttons);
         const int available = dialog->screen()->availableGeometry().width();
-        const int width = qMin(available, qMax(440, 58 * notice->fontMetrics().averageCharWidth()));
+        const int width = qMin(available, qMax(header->sizeHint().width() + 40,
+                                             qMax(440, 58 * notice->fontMetrics().averageCharWidth())));
         dialog->resize(width, layout->totalHeightForWidth(width));
         link->setFocus(Qt::TabFocusReason);
     }

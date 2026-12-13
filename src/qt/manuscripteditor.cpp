@@ -33,6 +33,8 @@
 #include <array>
 #include <algorithm>
 
+void installManuscriptAccessibility();
+
 class CrumbLayout final : public QPlainTextDocumentLayout {
 public:
     using QPlainTextDocumentLayout::QPlainTextDocumentLayout;
@@ -94,8 +96,10 @@ public:
     {
         auto result = QPlainTextDocumentLayout::documentSize();
         if (editor && model) result.setWidth(qMax(result.width(), qreal(editor->monospacedMinimumWidth_)));
+        // The native layout still sees the source of a title or a long
+        // address. Only a table can exceed the fitted width in Writing View.
         if (editor && model && !editor->showManuscriptMarkup())
-            result.setWidth(qMax(result.width(), qreal(editor->tableMinimumWidth_)));
+            result.setWidth(qMax(editor->viewport()->width(), editor->tableMinimumWidth_));
         return result;
     }
 
@@ -176,7 +180,10 @@ private:
                 y += line.height();
             }
             layout->endLayout();
-            QTextBlock(block).setLineCount(layout->lineCount());
+            if (block.lineCount() != layout->lineCount()) {
+                QTextBlock(block).setLineCount(layout->lineCount());
+                editor->queueTableScrollUpdate();
+            }
         }
         qreal width = 0, height = 0;
         for (int i = 0; i < layout->lineCount(); ++i) {
@@ -399,6 +406,7 @@ protected:
     {
         // Qt extends highlighting to the next block when its predecessor's
         // state changes. Changing mode on line one restyles the whole file.
+        editor_->screenRows_.remove(currentBlock().blockNumber());
         setCurrentBlockState(displayState(currentBlock()));
         if (editor_->showManuscriptMarkup())
             return;
@@ -444,21 +452,6 @@ private:
         return 3 + editor_->titleSpacingSide(block);
     }
 
-    static QTextCharFormat hiddenSyntax()
-    {
-        static const QString hiddenFamily = [] {
-            QFontDatabase::addApplicationFont(":/help/hidden-syntax.ttf");
-            return QStringLiteral("Pretty Writer™ Hidden Syntax");
-        }();
-        QTextCharFormat hidden;
-        hidden.setFontFamilies({ hiddenFamily });
-        hidden.setFontStyleStrategy(QFont::NoFontMerging);
-        hidden.setForeground(Qt::transparent);
-        hidden.setFontLetterSpacingType(QFont::AbsoluteSpacing);
-        hidden.setFontLetterSpacing(0);
-        return hidden;
-    }
-
     void highlightCode(const QString& text, const Monoblock::Range& range)
     {
         QTextCharFormat base;
@@ -482,27 +475,10 @@ private:
             return;
         }
         const auto parsed = PrettyText::analyze(text, model_.isGeneric());
-        const auto hidden = hiddenSyntax();
-        if (parsed.horizontal) {
-            setFormat(0, text.size(), hidden);
-            setHiddenMetricCharacter(text.size() - 1, text.back(), body_);
-            return;
-        }
+        if (parsed.horizontal) return;
         for (const auto& span : ReferenceFormats::spans(text, parsed))
             if (span.ref.kind == InlineReferences::Kind::Link && span.last > span.first)
                 underlineRange(parsed.source[span.first], parsed.source[span.last-1]+1);
-        // A gap in the position map is syntax. This includes literal escape
-        // slashes, both sides of a title, reference addresses and emphasis.
-        int last = 0;
-        for (int i = 0; i <= parsed.source.size(); ++i) {
-            const int pos = parsed.source.value(i, int(text.size()));
-            if (pos > last) setFormat(last, pos - last, hidden);
-            last = pos + 1;
-        }
-        if (parsed.headingStyle) {
-            const int size = PrettyText::prefixSize(parsed.headingStyle);
-            setHiddenMetricCharacter(size - 1, u' ', paragraphFormat(currentBlock()));
-        }
         for (int i = 0; i < parsed.source.size(); ++i) {
             if (!parsed.styles[i])
                 continue;
@@ -514,15 +490,6 @@ private:
                 style.setFontItalic(true);
             setFormat(pos, 1, style);
         }
-    }
-
-    void setHiddenMetricCharacter(int position, QChar character, QTextCharFormat style)
-    {
-        const QFontMetricsF metrics(style.font(), editor_->viewport());
-        style.setForeground(Qt::transparent);
-        style.setFontLetterSpacingType(QFont::AbsoluteSpacing);
-        style.setFontLetterSpacing(-metrics.horizontalAdvance(character));
-        setFormat(position, 1, style);
     }
 
     void underlineRange(int start, int limit)
@@ -555,6 +522,7 @@ ManuscriptEditor::ManuscriptEditor(QWidget *parent)
       vi_(std::make_unique<ViSelection>(*this)),
       paper_(palette())
 {
+    installManuscriptAccessibility();
     imageCache_ = std::make_unique<ManuscriptImages::Cache>(this);
     imageCache_->changed = [this] {
         screenRows_.clear();
@@ -610,7 +578,7 @@ ManuscriptEditor::ManuscriptEditor(QWidget *parent)
     connect(horizontalScrollBar(), &QScrollBar::valueChanged, viewport(), qOverload<>(&QWidget::update));
     connect(verticalScrollBar(), &QScrollBar::sliderPressed, this, [this]{ clearAlignment(); });
     connect(&tableBlink_, &QTimer::timeout, this, [this] {
-        if (!hasFocus() || !tableAtCaret() || showManuscriptMarkup_) { tableBlink_.stop(); return; }
+        if (!hasFocus() || showManuscriptMarkup_ || !screenPart(textCursor().block()).row) { tableBlink_.stop(); return; }
         tableCaretOn_ = !tableCaretOn_;
         const auto caret = tableProposalAt_.valid() ? proposalCaretRect() : cursorRect();
         viewport()->update(caret.adjusted(-2, -2, 2, 2));
@@ -671,7 +639,7 @@ void ManuscriptEditor::loadText(const QString &text)
     QScopedValueRollback<bool> guard(editing_, true);
     freshParagraph_ = {};
     freshCell_ = {};
-    clearTableDraft();
+    clearWritingDraft();
     clearProposal();
     suspendedLists_ = {};
     typingMask_ = -1;
@@ -822,10 +790,11 @@ void ManuscriptEditor::setShowManuscriptMarkup(bool show)
     clearVirtual();
     clearAlignment();
     freshParagraph_ = {};
-    clearTableDraft();
+    clearWritingDraft();
     freshCell_ = {};
     screenRows_.clear();
     showManuscriptMarkup_ = show;
+    if (onWritingLayoutChanged) onWritingLayoutChanged();
     setReadOnly(show);
     if (show) {
         for (const auto& grid : std::as_const(tableCache_)) {
@@ -856,9 +825,10 @@ void ManuscriptEditor::setShowManuscriptMarkup(bool show)
     }
     if (isVisible()) {
         blockBoundingRect(top.block());
-        const auto row = top.block().layout()->lineForTextPosition(top.positionInBlock());
-        if (row.isValid())
-            verticalScrollBar()->setValue(top.block().firstLineNumber() + row.lineNumber());
+        const auto part = screenPart(top.block());
+        const int row = part.paragraph ? part.row->visualLine(0, top.positionInBlock())
+            : top.block().layout()->lineForTextPosition(top.positionInBlock()).lineNumber();
+        if (row >= 0) verticalScrollBar()->setValue(top.block().firstLineNumber() + row);
         if (caretWasVisible)
             ensureCursorVisible();
     }
@@ -931,7 +901,7 @@ void ManuscriptEditor::onCursorMoved()
         const auto block = textCursor().block();
         const auto part = screenPart(block);
         if (!(showManuscriptMarkup_ && Monoblock::at(block)) &&
-            (!part.row || part.row->width() + 2 * document()->documentMargin() + 4 <= viewport()->width()))
+            (!part.row || part.paragraph || part.row->width() + 2 * document()->documentMargin() + 4 <= viewport()->width()))
             horizontalScrollBar()->setValue(0);
     }
     if (!editing_) {
@@ -940,9 +910,10 @@ void ManuscriptEditor::onCursorMoved()
             freshCell_ = {};
             screenRows_.clear();
         }
-        if (!tableDraft_.text.isEmpty()) clearTableDraft();
+        if (!draft_.text.isEmpty()) clearWritingDraft();
     }
     tableGoalX_ = -1;
+    fromIllustration_ = false;
     tableTrailing_ = false;
     updateTableCaret();
     if (!editing_ && !replaying_) {
@@ -1418,8 +1389,10 @@ void ManuscriptEditor::focusOutEvent(QFocusEvent *e)
 void ManuscriptEditor::changeEvent(QEvent *event)
 {
     QPlainTextEdit::changeEvent(event);
-    if (highlighter_ && event->type() == QEvent::PaletteChange)
+    if (highlighter_ && event->type() == QEvent::PaletteChange) {
+        screenRows_.clear();
         highlighter_->updateWarningInk();
+    }
     if (highlighter_ && (event->type() == QEvent::FontChange || event->type() == QEvent::ApplicationFontChange)) {
         setTabStopDistance(QFontMetricsF(font(), viewport()).horizontalAdvance(u' ') * spacing_.tabWidth);
         screenRows_.clear();
@@ -1440,8 +1413,9 @@ QVariant ManuscriptEditor::inputMethodQuery(Qt::InputMethodQuery query) const
         return inWidget(proposalCaretRect());
     if (model_ && !showManuscriptMarkup_ && !rows_) {
         const auto cursor = textCursor();
-        if (query == Qt::ImCursorRectangle && model_->isGeneric() && cursor.block().layout()->preeditAreaText().isEmpty())
+        if (query == Qt::ImCursorRectangle && cursor.block().layout()->preeditAreaText().isEmpty())
             return inWidget(cursorRect());
+        if (query == Qt::ImAnchorRectangle) return inWidget(cursorRect(at(cursor.anchor())));
         if (const auto grid = tableAt(cursor.block())) {
             const auto& layout = grid->parsed.layout;
             const auto pos = layout.position(cursor.blockNumber() - grid->firstBlock, cursor.positionInBlock());
@@ -1487,8 +1461,26 @@ QVariant ManuscriptEditor::inputMethodQuery(Qt::InputMethodQuery query) const
             }
         }
     }
-    if (query == Qt::ImFont && !showManuscriptMarkup_ && highlighter_ && model_->isGeneric()) {
-        return paragraphFont(textCursor().block());
+    if (query == Qt::ImFont && !showManuscriptMarkup_ && highlighter_) {
+        const auto cursor = textCursor();
+        const auto block = cursor.block();
+        auto face = paragraphFont(block);
+        if (Monoblock::at(block)) return face;
+        const auto text = block.text();
+        const auto line = PrettyText::analyze(text, model_->isGeneric());
+        const int style = typingMask_ >= 0 ? typingMask_ : line.styleAtCaret(cursor.positionInBlock());
+        if (style & PrettyText::Bold) {
+            const int weight = line.headingStyle ? heavierTitleWeight(face) : int(QFont::Bold);
+            if (weight) face.setWeight(QFont::Weight(weight));
+        }
+        if (style & PrettyText::Italic) face.setItalic(true);
+        if (!model_->isGeneric()) {
+            const auto& record = model_->record(block.blockNumber());
+            const int pos = cursor.positionInBlock();
+            if (record.valid && pos >= record.titleStart && pos <= record.titleEnd) face.setBold(true);
+            if (record.valid && pos >= record.headerStart && pos <= record.headerEnd) face.setItalic(true);
+        }
+        return face;
     }
     return QPlainTextEdit::inputMethodQuery(query);
 }

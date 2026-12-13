@@ -45,7 +45,10 @@ QJsonObject measuredLabel(QLabel *label, QWidget *window)
 
 QJsonObject inspectEditing(QWidget *window, QPlainTextEdit *view, const QJsonObject &expected)
 {
-    const auto caret = view->cursorRect();
+    // QPlainTextEdit::cursorRect is not virtual. Ask the installed editor
+    // where it tells the input method to put the candidate window.
+    const auto caret = QFile::exists(":/help/hidden-syntax.ttf") ? view->cursorRect() :
+        view->inputMethodQuery(Qt::ImCursorRectangle).toRect().translated(-view->viewport()->pos());
     const auto visible = view->viewport()->rect().intersects(caret);
     QJsonObject observation{{"caret",rectangle(view->viewport(),window,caret)},{"caretVisible",visible},
                             {"topLine",view->cursorForPosition(QPoint(2,2)).blockNumber()},

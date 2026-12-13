@@ -29,7 +29,7 @@ void ViSelection::prompt(const QString &hint) const
 void ViSelection::start()
 {
     if (active_) return;
-    if (!editor_.textCursor().block().layout()->preeditAreaText().isEmpty())
+    if (editor_.composing())
         QGuiApplication::inputMethod()->commit();
     origin_ = {editor_.textCursor(), editor_.alignment_, editor_.verticalScrollBar()->value(),
                editor_.horizontalScrollBar()->value(), editor_.rows_, editor_.virtualTop_, editor_.topInset_};
@@ -164,7 +164,10 @@ void ViSelection::updatePreview()
     }
 
     if (motion) {
-        const auto destination = motion->destination(origin_.cursor);
+        const bool visual = motion->name == "gj" || motion->name == "gk";
+        const auto destination = visual
+            ? editor_.writingRowPosition(origin_.cursor, motion->name == "gk" ? -motion->count : motion->count)
+            : motion->destination(origin_.cursor);
         if (destination) {
             // Preview leaves typing, undo, and provisional whitespace untouched.
             QScopedValueRollback<bool> guard(editor_.editing_, true);

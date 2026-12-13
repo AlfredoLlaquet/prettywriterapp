@@ -4,6 +4,7 @@ import area_sessions
 import csv
 import json
 import literal_sessions
+import rendering_sessions
 import os
 from pathlib import Path
 import platform
@@ -282,7 +283,7 @@ def record_interrupted_step(binary, home, out, steps, returncode):
                 print(error, file=log)
 
 
-def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-save=false\nreopen-last=false\n"):
+def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-save=false\nreopen-last=false\n", characters=COMPANION):
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="prettywriter-check-") as temp:
         home=Path(temp)
@@ -294,7 +295,7 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
         document=home/NAME
         document.write_bytes(initial.encode())
         companion=home/NAME.replace(".txt",".characters.txt")
-        companion.write_bytes(COMPANION)
+        companion.write_bytes(characters)
         anchor=home/"Anchor.pretty.txt"
         anchor.write_text("Anchor")
         write_json(out/"steps.json", steps)
@@ -372,12 +373,19 @@ def drive(binary, out, case, initial, steps, expected, config="[editor]\nlive-sa
             actual={row["id"]:row["name"] for row in json.loads((out/"commands.json").read_text())}
             if actual!={ident:row["command"] for ident,row in coverage.items()}:
                 raise AssertionError(f"Unmapped, missing, or renamed commands: {sorted(ident for ident in actual.keys()|coverage.keys() if actual.get(ident) != coverage.get(ident,{}).get('command'))}")
+        if case in ("save-preview","live-save-preview"):
+            backups = list(home.glob(NAME+".*.bak"))
+            if not backups or not any(path.read_bytes()==initial.encode() for path in backups):
+                raise AssertionError(f"{case}: the automatic startup backup lost the original manuscript")
+            if any(path.read_bytes() not in (initial.encode(), expected.encode()) for path in backups):
+                raise AssertionError(f"{case}: an unaccepted completion entered an automatic backup")
+            write_json(out/"backups.json", [path.read_text() for path in backups])
         if expected is not None and document.read_bytes()!=expected.encode():
             (out/"observed.pretty.txt").write_bytes(document.read_bytes())
             raise AssertionError(f"{case}: reopened UTF-8 bytes differ")
         if picture.read_bytes()!=area_sessions.JPEG:
             raise AssertionError(f"{case}: the referenced JPEG changed")
-        if companion.read_bytes()!=COMPANION or anchor.read_bytes()!=b"Anchor":
+        if companion.read_bytes()!=characters or anchor.read_bytes()!=b"Anchor":
             raise AssertionError(f"{case}: companion or other manuscript changed")
         qt_platform = checked_platform(out, env.get("QT_QPA_PLATFORM"))
         print(f"{case}: {len(steps)} expected states passed on {qt_platform}",flush=True)
@@ -552,7 +560,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary",type=Path)
     parser.add_argument("evidence",type=Path)
-    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","file-commands","settings","stale-confirmation","application-close","navigation","assigned-shortcut","appearance","literal","literal-appearance","area","area-appearance","displays","commands","all"),default="all")
+    parser.add_argument("--case",choices=("scripted","closing","inventory","generated","file-commands","settings","stale-confirmation","application-close","navigation","assigned-shortcut","appearance","literal","literal-appearance","area","area-appearance","rendering","rendering-appearance","displays","commands","all"),default="all")
     parser.add_argument("--seed",type=int,default=None)
     parser.add_argument("--operations",type=int,default=20)
     parser.add_argument("--replay",type=Path)
@@ -563,6 +571,12 @@ def main():
         return 0
     cases={"scripted":scripted,"closing":closing,"file-commands":file_commands,"settings":settings,"stale-confirmation":stale_confirmation,"inventory":lambda:([step("inventory","",{})],BEGIN)}
     errors=[]
+    if args.case in ("all", "rendering") or (args.case=="generated" and not args.replay):
+        render_seed = args.seed if args.seed is not None else random.SystemRandom().getrandbits(63)
+        errors.extend(rendering_sessions.run(sys.modules[__name__],binary,args.evidence/"rendering",
+                                             render_seed,args.operations,args.case=="generated"))
+    if args.case in ("appearance", "rendering-appearance"):
+        errors.extend(rendering_sessions.appearance(sys.modules[__name__],binary,args.evidence/"rendering-appearance"))
     if args.case in ("appearance", "area-appearance"):
         errors.extend(area_sessions.appearance(sys.modules[__name__],binary,args.evidence/"area-appearance"))
     if args.case in ("all", "area"):

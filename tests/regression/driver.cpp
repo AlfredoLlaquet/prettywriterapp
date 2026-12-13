@@ -1,6 +1,12 @@
 // A standard Qt generic plugin drives the installed executable through its
 // widgets. It does not link to, import, or call Pretty Writer's editor code.
 #include <QAction>
+#include <QAbstractTextDocumentLayout>
+#include <QDesktopServices>
+#include <QHelpEvent>
+#include <QTextFrame>
+#include <QToolButton>
+#include <QToolTip>
 #include <QAccessible>
 #include <QScreen>
 #include <QTextDocument>
@@ -210,11 +216,24 @@ void returnToWriter(QWidget *window,QPlainTextEdit *editor)
     editor->setFocus(Qt::OtherFocusReason);
 }
 #include "area-observations.h"
+#include "rendering-observations.h"
+#include "control-observations.h"
 
 QString perform(const QJsonObject &s, QWidget *w) {
     const auto op = s.value("action").toString(), argument = s.value("value").toString();
     auto *e = editor(w);
     if (!e) return "The active tab has no editor.";
+    if (op == "accessible") return Rendering::accessible(e,s);
+    if (op == "footer") return Controls::footer(w,e,s);
+    if (op == "logo") return Controls::inspectDialog(w,e,s);
+    if (op == "list-ink") return Rendering::listNumber(e);
+    if (op == "completion-pixels") return Rendering::measure(e,s);
+    if (op == "duplicate-colors") {
+        auto palette=e->palette();
+        palette.setColor(QPalette::PlaceholderText,palette.text().color());
+        e->setPalette(palette);
+        return {};
+    }
     if (op == "inspect") return {};
     if (op == "click-wrapped") return clickWrappedText(e,s["value"].toInt());
     if (op == "measure-end") return measureEnd(e,argument);

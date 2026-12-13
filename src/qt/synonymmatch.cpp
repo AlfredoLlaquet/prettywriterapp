@@ -272,6 +272,16 @@ QList<SynonymSuggestion> SynonymMatcher::completions(int position, bool characte
     const QStringView text(line ? line->words : source);
     const int offset = position - block.position();
     const int caret = line ? line->visibleOffset(offset) : offset;
+    auto results = visibleCompletions(text, caret, characters, recurring, minimumPrefix, limit);
+    for (auto& result : results)
+        result.start = block.position() + (line ? line->source.at(result.start) : result.start);
+    return results;
+}
+
+QList<SynonymSuggestion> SynonymMatcher::visibleCompletions(QStringView text, int caret, bool characters,
+                                                            bool recurring, int minimumPrefix, int limit) const
+{
+    if (caret <= 0 || caret > text.size() || !d->longestCompletable || (!characters && !recurring)) return {};
     if (caret < text.size() && QChar::isLetterOrNumber(scalarAt(text, caret))) return {};
     // Bound the search in visible words. Hidden title bars, formatting and
     // hyperlink addresses have no bearing on how much of a name is present.
@@ -289,7 +299,7 @@ QList<SynonymSuggestion> SynonymMatcher::completions(int position, bool characte
             if (node >= 0 && length >= minimumPrefix) {
                 const auto &candidate = d->nodes.at(node);
                 if ((characters && candidate.hasCharacters) || (recurring && candidate.hasRecurring))
-                    return d->descendants(node, block.position() + (line ? line->source[start] : start),
+                    return d->descendants(node, start,
                                           length, characters, recurring, limit);
             }
         }

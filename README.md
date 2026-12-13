@@ -1,4 +1,4 @@
-# <a href="data/prettywriter-mascot.png"><img align="right" src="data/prettywriter-mascot-caption.svg" width="158" height="174" alt="Project mascot" /></a> Pretty Writer™
+# <a href="data/prettywriter-mascot.png" aria-label="Open the full-size image"><img align="right" src="data/prettywriter-mascot.png" width="150" height="150" alt="" /></a> Pretty Writer™
 
 Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**.
 
@@ -110,6 +110,8 @@ In **Crumb mode**, press <kbd data-command="new-crumb">Ctrl+N</kbd> to start you
 
 Alfredo’s collection is one example of what that plain text file can become. It powers the Crumb Reader at TheCrumbs.org, where readers can browse, search, and share a link to any individual piece. [Read the first crumb](https://www.thecrumbs.org/Reader/?crumb=1)
 
+To open the site in your browser, click **Read Alfredo Llaquet-Alsina’s Crumbs at TheCrumbs.org** at the bottom of the window, or move to the link with **Tab** and press **Enter**. The link makes room for a movement command or a long message. If the window is too narrow to show the link, choose **Help → Open TheCrumbs.org**.
+
 ## Import and export
 
 **File → Import** opens an editable, untitled copy. The supported inputs are Crumb Writer 4.1.3 manuscripts, DOCX, ODT, Markdown, HTML, RTF, PDF with a text layer, and ordinary or fixed-column text in a choice of encodings. Headings, paragraphs, emphasis, lists, and editable table cells are recovered where the source supplies them. A scanned PDF needs OCR first. Check the reading order of a PDF that uses several columns.
@@ -187,6 +189,8 @@ Press <kbd data-command="paragraph-break">Enter</kbd> when you finish a paragrap
 She opened the ◂red▸ case in the ◃quiet▹ cabin.
 Read about ◖the harbor◗ (harbor.html).
 ~~~
+
+In Writing View, moving the caret from the start of **red** to the end of the word takes three presses of the right arrow. The triangles that make the word bold take up no space. To see or select the triangles themselves, switch to Pretty Text. In a fixed-width block, every triangle, backslash, and space in the body appears exactly as you typed it.
 
 Writing View accepts every character you type or paste. Use `« »` for quotations, use an em dash in a sentence, and even write `◂word▸` literally. In ordinary prose, Pretty Writer™ adds one backslash before each reserved sign that you enter as text. For example, what you write as `A━B` saves as `A\━B`. Your own backslashes remain. Copying Writing View into plain text gives the visible words and symbols. Copying from Pretty Text gives the source, including its escapes.
 
@@ -585,7 +589,11 @@ In a sidebar, Bookmarks, or Insert Symbol, a filled search field shows a **Clear
 
 Each group of names occupies one line in its `.pretty.characters.txt` or `.pretty.recurring.txt` companion file. The first name sets the alphabetical order. For example, `"Fox, Captain", Red Fox, Captain Fox` gives one character three names. Use double quotes around a name that contains a comma. In Add or Edit, **Exclude from autocomplete** turns off automatic and on-demand <kbd data-command="complete-name">F5</kbd> suggestions for that entry. You can still find, underline, and insert its names, and spell check continues to accept them. That preference travels with the list.
 
-When just one name fits, its suggested ending appears in the same dim color as a proposed list number. Automatic completion starts after three characters by default. Suggestions can appear before punctuation as well as at the end of a line. With the caret just before the comma in `Mar,`, the editor can offer the missing `ía` from *María*. Press <kbd data-command="complete-name">F5</kbd> to accept it. The comma follows the completed name. A letter or digit immediately after the caret blocks the suggestion. When several names fit, <kbd data-command="complete-name">F5</kbd> opens a list. Choose with the arrows and <kbd data-command="completion-accept">Enter</kbd>, or dismiss it with <kbd data-command="completion-dismiss">Escape</kbd>. **Settings → Terms** controls completion for each list independently (**Automatic**, **On demand**, or **Off**), its minimum prefix length, and underline color. Each list also has an underline setting (**All mentions**, **Current group only**, or **Off**).
+Suppose *María* is the only name in your lists that begins with `Mar`. In Writing View, type `Mar` just before a comma. You’ll see `María,` with the caret after the `r`. The two suggested letters, `ía`, appear in the same dim color as a proposed list number. Press <kbd data-command="complete-name">F5</kbd> to accept them. The letters take on the color of your writing and stay in place, even if the name wraps to the next line. One <kbd data-command="undo">Ctrl+Z</kbd> leaves `Mar,`.
+
+To dismiss a suggestion, press <kbd data-command="cancel-writing">Escape</kbd> or move the caret elsewhere. Until you accept the ending, the manuscript still reads `Mar,`. That’s what you’ll find, copy, save, back up, and export. Suggested letters never enter your word count.
+
+Automatic completion starts after three characters by default. A letter or digit immediately after the caret blocks the suggestion. When several names fit, <kbd data-command="complete-name">F5</kbd> opens a list. Choose with the arrows and <kbd data-command="completion-accept">Enter</kbd>, or dismiss the list with <kbd data-command="completion-dismiss">Escape</kbd>. **Settings → Terms** controls completion for each list independently (**Automatic**, **On demand**, or **Off**), its minimum prefix length, and underline color. Each list also has an underline setting (**All mentions**, **Current group only**, or **Off**).
 
 Put the cursor on or immediately after a name. <kbd data-command="previous-mention">F6</kbd> finds the previous mention under any name in the same entry. <kbd data-command="next-mention">Shift+F6</kbd> finds the next. When a name belongs to several entries, you can choose which one to follow. <kbd data-command="follow-link-reference-or-mention">Ctrl+Shift+J</kbd> or **Ctrl+click** follows a numbered reference such as `Cranolo 200` in Crumb mode, or goes to the previous mention of a name in either mode. **Ctrl+Shift+click** goes forward. On a Mac, **Command+click** and **Command+Shift+click** also work. Jumps stop at the first or last mention. <kbd data-command="go-back">Alt+Left or F2</kbd> returns you to where you were writing, even if you clicked a word several lines away. <kbd data-command="go-forward">Alt+Right or Shift+F2</kbd> moves forward again.
 
@@ -644,6 +652,12 @@ Pretty Writer™ forked [Crumb Writer 4.1.3](https://github.com/AlfredoLlaquet/c
 The C core recognizes crumb records, counts words, and provides storage and platform file operations. The Qt 6 Widgets editor uses C++17. A manuscript session owns its editing and saving state. Pretty Text parsers supply the editor, outline, table layout, and document converters. The package builds the embedded README, format guide, icons, and license notices into the application for offline use. The resource list is `data/prettywriter.qrc`.
 
 The editor measures the writing area in logical pixels after the frame, visible panels, and scrollbar take their space. It splits any surplus between the left and right margins and keeps the normal text padding inside the limit. The editor uses the same picture rectangle for drawing, mouse selection, and caret movement. The space reserved around a wrapped image scales with the regular writing font, even beside a title.
+
+Writing View keeps a map between visible text and the manuscript positions that produced it. The caret, selection, mouse, input method, and accessibility service all use that map. Formatting marks take up no space. A picture occupies one selectable position. Fixed-width blocks keep their literal text. Pretty Text shows the underlying manuscript. Both views share one Undo history.
+
+For a name suggestion, the editor adds the ending to a temporary copy of the visible text. Qt’s `QTextLayout` shapes the typed letters and the proposed ending together and decides where the word wraps. The editor applies the dim color when it paints the suggested letters. Paragraphs, titles, and table cells all use this method, including when text wraps around pictures. Acceptance puts the ending in the manuscript without changing the shape or position of the letters.
+
+Proposed list numbers and name endings use the same contrast calculation against the paper behind the text. The editor uses the theme’s suggestion color when its contrast reaches 4.5:1 and stays at or below 85% of the writing contrast. Otherwise the editor blends the writing color toward the paper. The target is two-thirds of the way from 1:1 to the writing contrast. When the writing reaches 6:1, the suggestion keeps at least 4.5:1. The link at the bottom of the window uses the theme’s link color whenever it reaches 4.5:1 against the footer. Otherwise the editor selects a readable foreground color.
 
 The title font belongs to the application preferences. Pretty Text stores the title level and the emphasis marks. The document converters read those marks and apply the regular and title fonts independently of the active view. DOCX and ODT name the font families in the document styles. HTML declares them on the body and headings. PDF export checks the permissions on the font faces it needs for titles.
 

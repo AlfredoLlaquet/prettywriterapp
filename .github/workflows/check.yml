@@ -70,11 +70,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Identify the exact source being sent to FreeBSD
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git diff --exit-code HEAD
           git ls-files -z | xargs -0 sha256sum > .ci-source.sha256
+          # Capture Project 4 with the same Qt, fonts and display session.
+          git archive --format=tar.gz 8ae7257f31a93f3431b7514a752027be86025982 > .ci-project4.tar.gz
       - name: Build desktop test fixture
         run: sh tests/build-krohnkite.sh .ci-krohnkite
       - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
@@ -110,6 +113,10 @@ jobs:
             python3 tests/test-release-assets.py
             make -j2 prettywriter tests/qt/test-gui-audit
             sh tests/installed-editing.sh build /tmp/prettywriter-regression-driver
+            mkdir /tmp/prettywriter-project-4
+            tar -C /tmp/prettywriter-project-4 -xzf .ci-project4.tar.gz
+            make -C /tmp/prettywriter-project-4 -j2 prettywriter
+            cp /tmp/prettywriter-project-4/prettywriter /tmp/prettywriter-regression-driver/project-4
             if [ '${{ needs.targets.outputs.full }}' = true ]; then
               python3 packaging/unix/build.py --source-commit '${{ github.sha }}' --upgrade-fixture /tmp/prettywriter-packages
             else
@@ -165,7 +172,7 @@ jobs:
       - name: Retrieve the native Qt test driver
         run: |
           mkdir -p "$RUNNER_TEMP/driver"
-          ssh freebsd 'tar -C /tmp/prettywriter-regression-driver -czf - generic capture-desktop run.py literal_sessions.py area_sessions.py command-coverage.tsv pretty-text-reference.json Pretty-Text-Format.txt' > "$RUNNER_TEMP/driver/driver.tar.gz"
+          ssh freebsd 'tar -C /tmp/prettywriter-regression-driver -czf - generic capture-desktop run.py literal_sessions.py area_sessions.py rendering_sessions.py project-4 command-coverage.tsv pretty-text-reference.json Pretty-Text-Format.txt' > "$RUNNER_TEMP/driver/driver.tar.gz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: regression-driver-freebsd-${{ matrix.major }}
@@ -251,7 +258,7 @@ jobs:
             REPO
               pkg update -f -r FreeBSD-ports
             fi
-            pkg install -y xorg-vfbserver dejavu dbus python3
+            pkg install -y xorg-vfbserver dejavu noto-serif dbus python3
             test -x /usr/local/bin/python3
             if [ '${{ matrix.release }}' = '15.1' ]; then
               if [ '${{ matrix.desktop }}' = 'Plasma release_1' ]; then
@@ -272,6 +279,8 @@ jobs:
           run: |
             set -eu
             (cd packages && sha256sum -c SHA256SUMS)
+            tar -tf packages/prettywriter-*.pkg > /tmp/prettywriter-package-files
+            if grep -F 'hidden-syntax.ttf' /tmp/prettywriter-package-files; then exit 1; fi
             export PRETTYWRITER_SOURCE_COMMIT='${{ github.sha }}'
             case '${{ matrix.release }}:${{ matrix.desktop }}' in
               '15.1:stock') export PRETTYWRITER_WAYLAND_DESKTOP=cage ;;

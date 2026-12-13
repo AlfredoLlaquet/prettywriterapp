@@ -47,9 +47,10 @@ void syntaxAndEmphasis(ManuscriptEditor& editor)
     QApplication::processEvents();
     auto block = editor.document()->firstBlock();
     editor.cursorRect(QTextCursor(block));
-    const auto row = block.layout()->lineForTextPosition(0);
-    check(row.isValid() && qAbs(row.cursorToX(4) - row.cursorToX(0)) < 0.1,
-        "prefix and nested emphasis use zero horizontal space");
+    QTextCursor start(block), firstLetter(block);
+    firstLetter.setPosition(4);
+    check(editor.cursorRect(firstLetter) == editor.cursorRect(start),
+          "the title prefix and both emphasis signs use zero horizontal space");
     auto at = line.indexOf("gate");
     editor.selectRange(at + 1, at + 3, false);
     key(editor, Qt::Key_B, {}, Qt::ControlModifier);

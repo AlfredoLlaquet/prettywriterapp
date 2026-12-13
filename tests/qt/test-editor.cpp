@@ -77,8 +77,9 @@ void guillemets()
             && format(bold + 1).fontWeight() >= QFont::Bold,
         "wrapped prose shows both emphasis styles");
     ed.jumpTo(italic + 2, false);
-    require(
-        format(italic).foreground().color().alpha() == 0, "a caret inside a phrase keeps the delimiters hidden");
+    const auto *visible = ed.writingLayout(block);
+    require(visible && visible->text() == "Before two words and some more words. A stray ▹.",
+        "only literal signs appear in the writing layout when the caret enters emphasis");
     ed.selectRange(italic, source.indexOf(u'▹') + 1, false);
     ed.copy();
     require(QApplication::clipboard()->text() == "two words", "copy visible emphasis");

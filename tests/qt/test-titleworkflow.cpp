@@ -244,7 +244,7 @@ void writingInWindow(MainWindow &window)
     for (int width : {560, 980}) {
         window.resize(width, 700);
         QApplication::processEvents();
-        CHECK(block(editor, 1).layout()->lineCount() > 1);
+        CHECK(editor.writingLayout(block(editor, 1))->lineCount() > 1);
         editor.selectRange(0, block(editor, 2).position() + 5, false);
         CHECK(editor.selectionText() == "Above\n" + words + "\nBelow");
         editor.setShowManuscriptMarkup(true);

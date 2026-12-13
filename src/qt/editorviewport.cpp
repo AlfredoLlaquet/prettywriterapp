@@ -186,6 +186,14 @@ void ManuscriptEditor::paintEvent(QPaintEvent *event)
                 if (model_->paragraphRole(block.blockNumber()) == ParagraphRole::HorizontalRule) {
                     const int margin = qRound(document()->documentMargin());
                     const int stroke = ruleStrokeY(block, bounds.top());
+                    if (textCursor().selectionStart() < block.position() + block.length() - 1 &&
+                        textCursor().selectionEnd() > block.position()) {
+                        painter.fillRect(0, stroke - ruleSelectionPadding, viewport()->width(),
+                                         2 * ruleSelectionPadding + 1, palette().highlight());
+                    } else if (activePaper_ && activeLine_ == block.blockNumber()) {
+                        painter.fillRect(0, stroke - ruleSelectionPadding, viewport()->width(),
+                                         2 * ruleSelectionPadding + 1, EditorColors::currentPaper(palette()));
+                    }
                     const int width = qMax(0, viewport()->width() - 2 * margin);
                     const auto style = PrettyText::dividerStyle(block.text());
                     if (style == PrettyText::DividerStyle::Double) {
@@ -223,7 +231,7 @@ void ManuscriptEditor::paintEvent(QPaintEvent *event)
                     const auto box = tableProposalAt_.valid() ? cursorRect() : cursorRect(QTextCursor(block));
                     painter.fillRect(box, paperAtCaret());
                     painter.setFont(paragraphFont(block));
-                    painter.setPen(palette().color(QPalette::PlaceholderText));
+                    painter.setPen(suggestionColor());
                     painter.drawText(QRect(box.left(), box.top(), viewport()->width() - box.left(), box.height()),
                                      Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, proposal_);
                     if (hasFocus()) painter.fillRect(proposalCaretRect(), palette().text());
@@ -287,6 +295,13 @@ bool ManuscriptEditor::onLastVisualRow() const
         return false;
     // Request layout only for the active block, including after a resize.
     blockBoundingRect(c.block());
+    const auto part = screenPart(c.block());
+    if (part.paragraph) {
+        const auto* prose = part.row->paragraphLayout();
+        if (prose) return part.row->visualLine(0, c.positionInBlock(), tableTrailing_) + 1 == prose->lineCount();
+        bool trailing = false;
+        return part.row->move(0, c.positionInBlock(), 1, 0, tableTrailing_, trailing) < 0;
+    }
     const auto *layout = c.block().layout();
     const auto row = layout->lineForTextPosition(c.positionInBlock());
     return row.isValid() && row.lineNumber()+1 == layout->lineCount();

@@ -63,9 +63,44 @@ inline QColor synonymUnderline(const QPalette &palette)
     return darkPaper(palette.base().color()) ? QColor(126, 168, 210) : QColor(82, 118, 159);
 }
 
-inline QColor completionHint(const QColor &paper, const QColor &ink)
+inline double luminance(const QColor& color)
 {
-    return blend(paper, ink, 77); // 30% of the ordinary lettering, rounded to 8 bits.
+    const auto linear = [](double value) {
+        return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
+}
+
+inline double contrast(const QColor& first, const QColor& second)
+{
+    const double a = luminance(first), b = luminance(second);
+    return (qMax(a, b) + 0.05) / (qMin(a, b) + 0.05);
+}
+
+inline QColor completionHint(const QColor& paper, const QColor& ink, const QColor& suggestion = {})
+{
+    const double ordinary = contrast(ink, paper);
+    if (suggestion.isValid()) {
+        const QColor painted = blend(paper, suggestion, suggestion.alpha());
+        const double proposed = contrast(painted, paper);
+        // Keep a visible difference even with a nearly identical desktop color.
+        if (proposed >= 4.5 && proposed <= 0.85 * ordinary) return painted;
+    }
+    const double floor = ordinary >= 6 ? 4.5 : 1.;
+    const double target = qMax(floor, 1 + (ordinary - 1) * 2 / 3);
+    // Compare the actual 8-bit mixtures. An opacity of two thirds does not
+    // give two thirds of the contrast, especially on dark paper.
+    QColor best = ink;
+    double distance = ordinary - target;
+    for (int weight = 1; weight < 255; ++weight) {
+        const auto color = blend(paper, ink, weight);
+        const double ratio = contrast(paper, color);
+        if (ratio >= floor && ratio < ordinary && std::abs(ratio - target) < distance) {
+            best = color;
+            distance = std::abs(ratio - target);
+        }
+    }
+    return best;
 }
 
 inline QPalette statusHintPalette(const QPalette &surface)
@@ -97,10 +132,7 @@ inline QPalette explicitTheme(QPalette palette, bool dark)
 #else
     // Older Qt uses Highlight for the desktop accent and the selection.
     const QColor selection = accent;
-    const auto linear = [](double s) { return s <= 0.04045 ? s / 12.92 : std::pow((s + 0.055) / 1.055, 2.4); };
-    const double luminance = 0.2126 * linear(accent.redF()) + 0.7152 * linear(accent.greenF()) +
-                             0.0722 * linear(accent.blueF());
-    const QColor selectedText(luminance > 0.179 ? Qt::black : Qt::white);
+    const QColor selectedText(luminance(accent) > 0.179 ? Qt::black : Qt::white);
 #endif
     palette.setColor(QPalette::Window, window);
     palette.setColor(QPalette::WindowText, text);

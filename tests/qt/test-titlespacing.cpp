@@ -154,7 +154,9 @@ void testNativeRows(ManuscriptEditor& editor)
         QTextCursor cursor(block(n));
         cursor.setPosition(cursor.position() + column);
         const auto caret = editor.cursorRect(cursor);
-        CHECK(block(n).layout()->lineForTextPosition(column).height() == caret.height());
+        const bool title = n == 1 && !editor.showManuscriptMarkup();
+        const auto *lines = title ? editor.writingLayout(block(n)) : block(n).layout();
+        CHECK(lines && lines->lineForTextPosition(title ? column - 2 : column).height() == caret.height());
         CHECK(editor.cursorForPosition(caret.center()).block() == block(n));
         return caret.height();
     };
@@ -169,8 +171,11 @@ void testNativeRows(ManuscriptEditor& editor)
         QApplication::processEvents();
         const std::array<int, 4> blank = {height(0), height(1, 2), height(2), height(3)};
         CHECK(blank[1] > blank[3] && blank[3] > blank[0] && blank[0] > blank[2]);
-        const auto titleLine = block(1).layout()->lineAt(0);
-        CHECK(qAbs(titleLine.cursorToX(2) - titleLine.x()) <= 1);
+        const auto titleLine = editor.writingLayout(block(1))->lineAt(0);
+        CHECK(qAbs(titleLine.cursorToX(0) - titleLine.x()) <= 1);
+        auto titleStart = QTextCursor(block(1));
+        titleStart.setPosition(block(1).position()+2);
+        CHECK(editor.cursorRect(titleStart)==editor.cursorRect(QTextCursor(block(1))));
         for (int n : {0, 1, 2}) {
             editor.jumpTo(block(n).position() + (n == 1 ? 2 : 0), false);
             checkCaretInk(editor);

@@ -45,11 +45,18 @@ QString checkReader(QTextDocument *document, QPlainTextEdit *writer, QTextBrowse
         const bool literal=kind=="literal";
         if(!writing && block.blockFormat().headingLevel()!=(kind=="main-title"?1:kind=="title-1"?2:0))
             return error("Wrong heading level.");
+        // Observe what the input method reads. Formatting signs consume no
+        // offsets, while fixed-width examples retain every literal character.
+        const auto visibleText=writing ? writer->inputMethodQuery(Qt::ImSurroundingText).toString() : text;
         bool headingStyle=false,fixed=false;
         for(int i=0;i<text.size();++i) {
+            if (writing && text!=visibleText) {
+                QTextCursor at(block);
+                at.setPosition(block.position()+i+1);
+                writer->setTextCursor(at);
+                if (writer->inputMethodQuery(Qt::ImCursorPosition).toInt()<=displayed.size()) continue;
+            }
             const auto style=displayedStyle(block,i,writing);
-            if(writing && style.foreground().style()!=Qt::NoBrush && style.foreground().color().alpha()==0)
-                continue;
             QString address;
             for(const auto &entry:links) {
                 const auto link=entry.toObject();
@@ -76,6 +83,7 @@ QString checkReader(QTextDocument *document, QPlainTextEdit *writer, QTextBrowse
             if(literal && (style.font().fixedPitch() || QFontInfo(style.font()).fixedPitch()))fixed=true;
             displayed+=text[i];
         }
+        if(displayed!=visibleText) return error("Input method offsets disagree with the visible words.");
         if(title && !headingStyle) return error("Title lacks heading styling.");
         if(literal && !displayed.isEmpty() && !fixed) return error("Example lacks a fixed-width font.");
         const auto digest=publicationHash(displayed);
