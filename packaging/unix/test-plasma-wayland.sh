@@ -108,6 +108,22 @@ fi
 phase='launching the installed editor'
 /usr/local/bin/prettywriter --smoke-test
 if [ -n "${PRETTYWRITER_REGRESSION_EVIDENCE:-}" ]; then
+    if [ "$PRETTYWRITER_WAYLAND_DESKTOP" = plasma ]; then
+        phase='waiting for Plasma to deliver keyboard input consistently'
+        # Only the disposable window may be reopened during desktop startup.
+        # Each actual editing session must still pass on its first launch.
+        log="$PRETTYWRITER_REGRESSION_EVIDENCE/plasma-keyboard.log"
+        ready=no
+        for attempt in $(jot 5); do
+            kill -0 "$shell_pid" "$compositor" "$input_server"
+            if /tmp/prettywriter-regression-driver/capture-desktop --check-keyboard >> "$log" 2>&1; then
+                ready=yes
+                break
+            fi
+        done
+        cat "$log"
+        test "$ready" = yes
+    fi
     phase='editing, saving, closing and reopening with the installed editor'
     editing_status=0
     /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/wayland" || editing_status=$?
