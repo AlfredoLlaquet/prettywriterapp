@@ -119,6 +119,8 @@ QWidget *Preferences::synonymPage(QWidget *parent)
             set("underline-color", value.name());
         });
         dialog->show();
+        dialog->raise();
+        dialog->activateWindow();
     });
     layout->addStretch();
     return page;

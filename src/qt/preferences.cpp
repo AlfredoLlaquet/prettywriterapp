@@ -477,4 +477,6 @@ void Preferences::show(QWidget *parent)
     });
     QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);
     dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
 }

@@ -418,6 +418,8 @@ void MainWindow::showHelp(bool licenses)
     layout->addWidget(buttons);
     dialog->resize(840, 580);
     dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
 }
 
 void MainWindow::showFormatReference()
@@ -479,4 +481,6 @@ void MainWindow::showFormatReference()
     dialog->resize(720, 600);
     reader->setFocus();
     dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
 }

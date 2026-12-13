@@ -63,7 +63,7 @@ void paletteControls()
         QDialog *dialog = nullptr;
         CHECK(waitFor([&] {
             dialog = w.window.findChild<QDialog *>(name);
-            return dialog && dialog->isVisible();
+            return dialog && dialog->isVisible() && dialog->isActiveWindow();
         }));
         return dialog;
     };
@@ -129,6 +129,7 @@ void paletteControls()
         CHECK(spacing && spacing->isVisible());
         spacing->setValue(73);
         spacing->setFocus();
+        CHECK(waitFor([&] { return spacing->hasFocus(); }));
         key(spacing, generic ? Qt::Key_F21 : Qt::Key_F22);
         CHECK(spacing->value() == (generic ? 0 : 25));
     }
@@ -152,6 +153,7 @@ void paletteControls()
         Palette(w).execute(image ? "insertImage" : "editHyperlink", false, [&](QDialog *dialog) {
             auto *address = dialog->findChild<QLineEdit *>(image ? "imageAddress" : "linkAddress");
             CHECK(address && address->text().isEmpty());
+            CHECK(waitFor([&] { return dialog->isActiveWindow(); }));
             answerNextDialog([&](QDialog *nested) {
                 auto *chooser = qobject_cast<QFileDialog *>(nested);
                 CHECK(chooser && chooser->fileMode() == QFileDialog::ExistingFile);

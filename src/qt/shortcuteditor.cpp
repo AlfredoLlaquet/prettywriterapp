@@ -364,4 +364,6 @@ void CommandShortcuts::showEditor()
     connect(this, &QObject::destroyed, dialog, &QDialog::close);
     dialog->setProperty("settingsFile", settings_.fileName());
     dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
 }
