@@ -12,6 +12,8 @@ The first public FreeBSD 15 package is revision `0.7.0_1`, so `pkg` can upgrade 
 
 **Release checkpoint.** The previous six projects are complete at 8f27ac1. GitHub now displays the new description and fourteen topics. The repository setting for immutable releases is enabled. The current candidate needs the full desktop build, installation tests, and manuscript regression tests. Create `release/v0.7.0` from the exact candidate marked `[release]`. Record the runs here, check failed jobs before retrying, and resolve any failure before promotion. The [publisher](packaging/release/publish.sh) checks the draft, verifies the immutable release and tag, and compares all six published downloads and their checksum list with the tested files. Check the public links, record the results, then fast-forward the default branch. The [Pretty Text](https://github.com/AlfredoLlaquet/prettytext) and [Crumb Writer](https://github.com/AlfredoLlaquet/crumbwriter) documentation changes need no new software releases.
 
+**Candidate 1.** [08472df](https://github.com/AlfredoLlaquet/prettywriterapp/commit/08472df7366831532279b2c36411b69844faf908) — [49204175688 for desktop installers](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49204175688), [49204172633 for duplicate build skipped by design](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49204172633), [49204172581 for manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49204172581). The release branch selects this exact commit. Read the job results before advancing the public branch.
+
 ## Project 6 complete · Right-click menu, Command Palette and FreeBSD delivery · December 13, 2026
 
 ### Release status
