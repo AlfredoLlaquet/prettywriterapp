@@ -25,6 +25,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
+#include <QRawFont>
 #include <QScrollBar>
 #include <QSpinBox>
 #include <QTabWidget>
@@ -37,7 +38,44 @@
 namespace {
 QString scenario;
 #define CHECK(test) do { if (!(test)) qFatal("Writing area, %s, line %d: %s", qPrintable(scenario), __LINE__, #test); } while (false)
-const QString body="DejaVu Sans", title="DejaVu Serif", fixed="DejaVu Sans Mono";
+enum class Face { Body, Title, Fixed };
+
+// Choose the fonts before the editor renders anything. A substituted family
+// would hide a failure to switch between the body, titles and literal text.
+QFont testFont(Face role, QStringList preferred, const QString &exclude = {})
+{
+    const auto installed = QFontDatabase::families(QFontDatabase::Latin);
+    preferred.append(installed);
+    for (const auto &family : preferred) {
+        if (family == exclude || !installed.contains(family) || QFontDatabase::isPrivateFamily(family)
+            || QFontDatabase::isFixedPitch(family) != (role == Face::Fixed)) continue;
+        QFont font(family,14);
+        const auto regular = QRawFont::fromFont(font);
+        if (!regular.isValid() || regular.familyName() != family) continue;
+        if (role == Face::Fixed) return font;
+
+        // The suggestion test uses both proportional families as title fonts.
+        QFont bold(font);
+        bold.setBold(true);
+        const auto heavy = QRawFont::fromFont(bold);
+        if (heavy.familyName() != family || heavy.weight() < QFont::Bold) continue;
+        if (role == Face::Title) {
+            bold.setItalic(true);
+            const auto italic = QRawFont::fromFont(bold);
+            if (italic.familyName() == family && italic.weight() >= QFont::Bold) return font;
+            continue;
+        }
+        // The picture test needs a measured line height of exactly 20 pixels.
+        for (int pixels=11; pixels<=24; ++pixels) {
+            font.setPixelSize(pixels);
+            if (QFontMetrics(font).height() == 20) return font;
+        }
+    }
+    qFatal("No suitable installed %s font for the writing area tests",
+           role == Face::Body ? "20-pixel body" : role == Face::Title ? "bold title" : "fixed-width");
+}
+
+QString body, title, fixed;
 const QString levels="━ Topaz ━\n─ Quartz ─\n─ ─ Ruby\n─ ─ ─ Agate\n─ ─ ─ ─ ◃Beryl▹\n─ ─ ─ ─ ─ Jasper\nGranite";
 const QString picture="● harbor.png ○";
 
@@ -360,7 +398,7 @@ QRect pinkRegion(QWidget *widget)
     return QRectF(left/scale,top/scale,(right-left+1)/scale,(bottom-top+1)/scale).toRect();
 }
 
-void pictureSpacing(const QTemporaryDir &directory)
+void pictureSpacing(const QTemporaryDir &directory, const QFont &font)
 {
     scenario="20-pixel font";
     const auto path=directory.filePath("Harbor.pretty.txt");
@@ -371,11 +409,6 @@ void pictureSpacing(const QTemporaryDir &directory)
     editor.resize(530,630);
     editor.setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
     editor.setManuscriptFile(path);
-    QFont font(body);
-    for (int px=11; px<=24; ++px) {
-        font.setPixelSize(px);
-        if (QFontMetrics(font,editor.viewport()).height()==20) break;
-    }
     CHECK(QFontMetrics(font,editor.viewport()).height()==20);
     editor.setViewFonts(font,QFont(fixed,12));
     editor.show();
@@ -593,11 +626,18 @@ void endMarker()
 
 int main(int argc, char **argv)
 {
+#ifdef Q_OS_MACOS
+    QApplication::setAttribute(Qt::AA_MacDontSwapCtrlAndMeta);
+#endif
     QApplication app(argc, argv);
     QApplication::setCursorFlashTime(0);
+    const auto pictureFont = testFont(Face::Body, {"DejaVu Sans", "Arial", "Segoe UI", "Helvetica", "Liberation Sans"});
+    body = pictureFont.family();
+    title = testFont(Face::Title, {"DejaVu Serif", "Times New Roman", "Georgia", "Charter", "Liberation Serif"}, body).family();
+    fixed = testFont(Face::Fixed, {"DejaVu Sans Mono", "Menlo", "Consolas", "Courier New", "Liberation Mono"}).family();
     QTemporaryDir directory;
     CHECK(directory.isValid());
-    pictureSpacing(directory);
+    pictureSpacing(directory, pictureFont);
     markerBeforeRepaint();
     endMarker();
     fontsAndSettings(directory);

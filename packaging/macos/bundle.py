@@ -132,7 +132,9 @@ def prepare(app, qt, record, highlighting):
     run("install_name_tool", "-id", local_name, framework)
     relocate_homebrew(app, record, cpu)
     plugins = app / "Contents/PlugIns"
-    for name in ("platforms/libqcocoa.dylib", "styles/libqmacstyle.dylib"):
+    for name in ("platforms/libqcocoa.dylib", "styles/libqmacstyle.dylib",
+                 "imageformats/libqjpeg.dylib", "imageformats/libqgif.dylib",
+                 "tls/libqsecuretransportbackend.dylib"):
         target = plugins / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(qt / "plugins" / name, target)

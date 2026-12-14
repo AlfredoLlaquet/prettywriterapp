@@ -194,11 +194,16 @@ void offlineHelp(MainWindow &window)
     source->copy();
     check(QApplication::clipboard()->text() == query, "reference text can be copied");
     reference->close();
-    filter->setText("Install the FreeBSD");
-    check(topics->currentItem()->text() == "Install the FreeBSD development build" &&
+    filter->setText("Contents");
+    clickLink("Install on FreeBSD", "#install-on-freebsd");
+    check(topics->currentItem()->text() == "Install on FreeBSD" &&
           page->toPlainText().contains(QRegularExpression(
               R"(pkg install \./prettywriter-\d+(?:\.\d+)+(?:_\d+)?-FreeBSD-15-amd64\.pkg)")),
-          "filtered installation help shows the FreeBSD development package command");
+          "the Contents link opens the FreeBSD installation command");
+    filter->setText("Update on OpenBSD");
+    check(topics->currentItem()->text() == "Update on OpenBSD" &&
+          page->toPlainText().contains("pkg_add -r"),
+          "the OpenBSD update topic explains how to replace a local package");
     filter->setText("Paragraph spacing");
     check(topics->currentItem()->text() == "Paragraph spacing, tabs, and lists" &&
           page->toPlainText().contains("blank line between consecutive titles") &&

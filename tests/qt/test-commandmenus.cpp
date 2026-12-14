@@ -81,7 +81,11 @@ struct Palette {
     QTreeWidget *rows;
     explicit Palette(Window &w)
     {
+#ifdef Q_OS_MACOS
+        key(w.editor,Qt::Key_P,Qt::MetaModifier|Qt::ShiftModifier);
+#else
         key(w.editor,Qt::Key_P,Qt::ControlModifier|Qt::ShiftModifier);
+#endif
         CHECK(waitFor([&] {
             for (auto *item : w.window.findChildren<QDialog *>("commandPalette"))
                 if (item->isVisible()) { dialog=item; break; }
@@ -506,7 +510,12 @@ void inputCommands()
     same(e->manuscriptText(),"List\n\n\nBody");
     e->loadText("  two words");
     w.select(7);
+#ifdef Q_OS_MACOS
+    key(e,Qt::Key_Space,Qt::ControlModifier|Qt::ShiftModifier);
+#else
     key(e,Qt::Key_Space,Qt::ControlModifier);
+#endif
+    CHECK(e->viSelectionActive());
     key(e,Qt::Key_AsciiCircum,{},"^");
     CHECK(e->textCursor().selectionStart()==2);
     key(e,Qt::Key_Escape);
@@ -683,6 +692,9 @@ void panels()
 int main(int argc, char **argv)
 {
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+#ifdef Q_OS_MACOS
+    QApplication::setAttribute(Qt::AA_MacDontSwapCtrlAndMeta);
+#endif
     QTemporaryDir directory;
     if (!directory.isValid()) return 1;
     qputenv("XDG_DATA_HOME",directory.path().toUtf8());

@@ -14,7 +14,8 @@ INSTALLERS = {
     "windows": "PrettyWriter-{version}-Windows-x64-Setup.exe",
     "macos": "PrettyWriter-{version}-macOS-Universal.dmg",
 }
-FREEBSD_REVISIONS = {}
+# The first public package must upgrade the trial package already in use on FreeBSD 15.
+FREEBSD_REVISIONS = {("0.7.0", "freebsd15"): 1}
 
 
 def revised_version(version, revision):

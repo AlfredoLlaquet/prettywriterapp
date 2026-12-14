@@ -62,4 +62,16 @@ if [[ $verified != true ]]; then
     exit 1
 fi
 for asset in *; do gh release verify-asset "$TAG" "$asset"; done
-gh release view "$TAG" --json url,isDraft,isImmutable
+status=$(gh release view "$TAG" --json url,isDraft,isImmutable)
+echo "$status"
+jq -e '.isDraft == false and .isImmutable == true' <<< "$status"
+test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$commit"
+# Check the files a reader actually receives, in a directory separate from the build.
+downloads=$(mktemp -d)
+trap 'rm -rf "$downloads"' EXIT
+for asset in "${installers[@]}" SHA256SUMS; do
+    gh release download "$TAG" --pattern "$asset" --dir "$downloads"
+    cmp "$asset" "$downloads/$asset"
+done
+(cd "$downloads" && sha256sum --check --ignore-missing SHA256SUMS)
+cat SHA256SUMS

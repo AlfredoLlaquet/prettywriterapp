@@ -20,6 +20,8 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QIcon>
+#include <QImageReader>
+#include <QSslSocket>
 #include <QMap>
 #include <QTemporaryDir>
 #include <QThread>
@@ -61,6 +63,13 @@ int runPackageSmokeTest()
     window.show();
     if (!until([&] { return window.windowHandle() && window.windowHandle()->isExposed(); }))
         return fail("The Qt manuscript window could not be displayed.");
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
+    const auto formats = QImageReader::supportedImageFormats();
+    if (!formats.contains("jpeg") || !formats.contains("gif"))
+        return fail("The installed editor cannot read both JPEG and GIF pictures.");
+    if (!QSslSocket::supportsSsl())
+        return fail("The installed editor cannot load pictures from HTTPS addresses.");
+#endif
     if (QIcon(":/icons/prettywriter.png").pixmap(32, 32).isNull())
         return fail("The manuscript icon could not be decoded.");
     if (QIcon(":/help/prettywriter-mascot.png").pixmap(150, 150).isNull())

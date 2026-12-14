@@ -113,6 +113,17 @@ grep -Fx 'Exec=prettywriter %F' "$desktop"
 test -s "$prefix/share/icons/hicolor/256x256/apps/org.thecrumbs.PrettyWriter.png"
 verify_docs
 prettywriter --smoke-test
+# Every installation runs the package checks. Only the two FreeBSD 15
+# desktops also record the individual editing sessions.
+if [ -n "${PRETTYWRITER_REGRESSION_EVIDENCE:-}" ]; then
+    mkdir -p "$PRETTYWRITER_REGRESSION_EVIDENCE"
+    {
+        freebsd-version -u
+        pkg query '%n-%v' prettywriter
+        prettywriter --version
+        echo "The installed files, dependencies, desktop entry and application checks passed."
+    } > "$PRETTYWRITER_REGRESSION_EVIDENCE/installation.txt"
+fi
 if [ -n "$server_pid" ]; then
     kill "$server_pid"
     wait "$server_pid" || :
@@ -122,7 +133,6 @@ desktop_status=0
 if [ -n "${PRETTYWRITER_WAYLAND_USER:-}" ]; then
     chmod 711 "$work"
     if [ -n "${PRETTYWRITER_REGRESSION_EVIDENCE:-}" ]; then
-        mkdir -p "$PRETTYWRITER_REGRESSION_EVIDENCE"
         chown "$PRETTYWRITER_WAYLAND_USER" "$PRETTYWRITER_REGRESSION_EVIDENCE"
     fi
     # Keep both traces even if the first desktop exposes a regression.

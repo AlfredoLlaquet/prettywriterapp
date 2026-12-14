@@ -2,21 +2,21 @@
 
 ## Downloads
 
-- [FreeBSD 15.x package for amd64](https://github.com/@REPOSITORY@/releases/download/@TAG@/@freebsd15@)
-- [FreeBSD 14.x package for amd64](https://github.com/@REPOSITORY@/releases/download/@TAG@/@freebsd14@)
-- [OpenBSD 8.0 package for amd64](https://github.com/@REPOSITORY@/releases/download/@TAG@/@openbsd@)
+- [FreeBSD 15.x package for amd64, starting with 15.1](https://github.com/@REPOSITORY@/releases/download/@TAG@/@freebsd15@)
+- [FreeBSD 14.x package for amd64, starting with 14.4](https://github.com/@REPOSITORY@/releases/download/@TAG@/@freebsd14@)
+- [OpenBSD 8.0 package for amd64 built with the OpenBSD ports infrastructure](https://github.com/@REPOSITORY@/releases/download/@TAG@/@openbsd@)
 - [Linux Flatpak for x86_64](https://github.com/@REPOSITORY@/releases/download/@TAG@/@flatpak@)
-- [Windows x64 installer](https://github.com/@REPOSITORY@/releases/download/@TAG@/@windows@)
-- [macOS disk image for Apple silicon and Intel](https://github.com/@REPOSITORY@/releases/download/@TAG@/@macos@)
-- [Installation, platform requirements, and first-launch instructions](https://github.com/@REPOSITORY@/blob/@TAG@/README.md)
+- [Windows 10 version 1903 or later and Windows 11, x64 installer](https://github.com/@REPOSITORY@/releases/download/@TAG@/@windows@)
+- [macOS 15 or later, universal disk image for Apple silicon and Intel](https://github.com/@REPOSITORY@/releases/download/@TAG@/@macos@)
+- [Installation, platform requirements, and first-launch instructions](https://github.com/@REPOSITORY@/blob/@TAG@/README.md#install)
 
 American English spelling and thesaurus lookups work offline. The FreeBSD package manager installs the required dictionaries. OpenBSD, Linux, Windows and macOS downloads include them. Companion source archives provide the sources used to build the Linux Flatpak and the third-party libraries and dictionaries distributed with the Windows and macOS installers. Source archives ending in numbered parts can be joined in numeric order before extraction.
 
-On Linux, install Flatpak using your distribution’s software manager. Install or update Pretty Writer™ with `flatpak install --user ./@flatpak@`, then open it from the applications menu or run `flatpak run org.thecrumbs.PrettyWriter`. The first installation can download the shared KDE runtime from Flathub.
+For Linux, [set up Flatpak and Flathub](https://github.com/@REPOSITORY@/blob/@TAG@/README.md#install-on-linux). In a terminal in the folder containing the downloaded bundle, run `flatpak install --user --bundle ./@flatpak@` as your regular account. Open Pretty Writer™ from the applications menu or run `flatpak run org.thecrumbs.PrettyWriter`.
 
 ## Verify a download
 
-GitHub signs a build record for the exact installer. With the GitHub CLI, run the command for the downloaded file.
+GitHub signs a record of the files it built. [Compare your download with the published checksum](https://github.com/@REPOSITORY@/blob/@TAG@/README.md#verify-a-download). If you have the GitHub command-line program (`gh`), open a terminal in your download folder and run the one command below that names your download.
 
 ```sh
 gh attestation verify @freebsd15@ --repo @REPOSITORY@

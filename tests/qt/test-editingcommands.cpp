@@ -198,7 +198,11 @@ void viewsAndShortcuts()
     CHECK(waitFor([&] { return editor->hasFocus(); }));
     auto &bindings = migrated.commandRegistry();
     CHECK(bindings.hint("switchManuscriptView") == "F18" && bindings.hint("writingView") == "F19");
-    CHECK(bindings.hint("mono.delete").isEmpty() && bindings.hint("mono.copy").contains("Ctrl+Alt+9"));
+    CHECK(bindings.hint("mono.delete").isEmpty());
+    const QKeySequence copyKeys(QKeyCombination(Qt::ControlModifier | Qt::AltModifier, Qt::Key_9),
+                                QKeyCombination(Qt::Key_C));
+    CHECK(bindings.active().value("mono.copy") == CommandShortcuts::Bindings{copyKeys});
+    same(bindings.hint("mono.copy"), copyKeys.toString(QKeySequence::NativeText));
     CHECK(bindings.hint("editImage") == "F21" && bindings.hint("change-divider-style") == "F22");
     auto *pretty = migrated.findChild<QAction *>("prettyTextView");
     auto *writing = migrated.findChild<QAction *>("writingView");
@@ -689,7 +693,11 @@ void location()
     auto *status = w.window.findChild<QLabel *>("documentStatus");
     w.select(5);
     w.status("Link · island");
+#ifdef Q_OS_MACOS
+    key(e,Qt::Key_Space,Qt::ControlModifier|Qt::ShiftModifier);
+#else
     key(e,Qt::Key_Space,Qt::ControlModifier);
+#endif
     CHECK(e->viSelectionActive() && !status->text().startsWith("Link") && !status->text().isEmpty());
     key(e,Qt::Key_Escape);
     CHECK(!e->viSelectionActive());
@@ -822,6 +830,9 @@ void vocabulary()
 int main(int argc, char **argv)
 {
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+#ifdef Q_OS_MACOS
+    QApplication::setAttribute(Qt::AA_MacDontSwapCtrlAndMeta);
+#endif
     QTemporaryDir directory;
     if (!directory.isValid()) return 1;
     qputenv("XDG_DATA_HOME", directory.path().toUtf8());

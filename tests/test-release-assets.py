@@ -9,7 +9,6 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
-from unittest.mock import patch
 from xml.etree import ElementTree
 
 
@@ -58,7 +57,8 @@ class ReleaseAssets(unittest.TestCase):
         headings = re.findall(r"^## (.+)$", readme, re.MULTILINE)
         self.assertEqual(headings[-1], "Nerd Section")
         self.assertEqual(headings[-2], "About the Author")
-        for topic in ("Install the FreeBSD development build", "What travels with your document",
+        self.assertEqual(headings[:3], ["Contents", "Install", "Update"])
+        for topic in ("What travels with your document",
                       "How Words Are Counted", "Working with several documents", "Find and replace",
                       "Characters, Recurring, and spelling", "Statistics and daily count", "Bookmarks and saves"):
             self.assertIn(topic, headings, "The inherited reader guide and its offline Help topic must stay available")
@@ -80,6 +80,16 @@ class ReleaseAssets(unittest.TestCase):
         self.assertEqual(hashlib.sha256(logo).hexdigest(),
                          "b63787c55c74a0f0a6ddf56148250f6e1b6363c64c7b38109710c91fd97bdd7b")
 
+        contents = readme.split("\n## Contents\n", 1)[1].split("\n## ", 1)[0].strip()
+        sections = re.findall(r"^(#{2,6}) (.+)$", readme, re.MULTILINE)[1:]
+        expected = []
+        for level, title in sections:
+            anchor = re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+            expected.append("  " * (len(level) - 2) + f"- [{title}](#{anchor})")
+        self.assertEqual(contents.splitlines(), expected)
+        for platform in ("FreeBSD", "OpenBSD", "Linux", "macOS", "Windows"):
+            for action in ("Install", "Update"):
+                self.assertIn(f"### {action} on {platform}\n", readme)
         anchors = set()
         for heading in re.findall(r"^#{1,6} (.+)$", readme, re.MULTILINE):
             anchor = re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-")
@@ -98,7 +108,10 @@ class ReleaseAssets(unittest.TestCase):
         notes = subprocess.check_output([sys.executable, assets.__file__, "notes", "owner/project",
                                          f"v{self.version}"], text=True)
         self.assertIn("pkg install ./" + self.names["freebsd15"], readme)
+        self.assertIn("pkg install ./" + self.names["freebsd14"], readme)
+        self.assertNotIn("/development/", readme + notes)
         for name in self.names.values():
+            self.assertIn(f"[{name}](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v{self.version}/{name})", readme)
             self.assertIn(f"https://github.com/owner/project/releases/download/v{self.version}/{name}", notes)
         self.assertNotRegex(notes, r"@[a-zA-Z0-9.]+@")
         self.assertNotIn(".deb", notes)

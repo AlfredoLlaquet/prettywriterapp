@@ -22,7 +22,8 @@ def deploy(destination, prefix):
     shutil.copytree(prefix / 'share/poppler', destination / 'share/poppler', dirs_exist_ok=True)
     pending = deque([executable, converter])
     plugin_dir = prefix / "share" / "qt6" / "plugins"
-    for name in ("platforms/qwindows.dll", "styles/qmodernwindowsstyle.dll"):
+    for name in ("platforms/qwindows.dll", "styles/qmodernwindowsstyle.dll",
+                 "imageformats/qjpeg.dll", "imageformats/qgif.dll", "tls/qschannelbackend.dll"):
         plugin = destination / "plugins" / name
         plugin.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(plugin_dir / name, plugin)

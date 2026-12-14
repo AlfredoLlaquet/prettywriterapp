@@ -314,7 +314,7 @@ void openSourceTopic(QListWidget *list, QLineEdit *search, const QString &link)
     }
     if (path.isEmpty()) {
         // A source-tree executable may be running before the manual is installed.
-        QDesktopServices::openUrl(QUrl("https://github.com/AlfredoLlaquet/prettywriterapp/blob/development/BETTER_AGENTS.md"));
+        QDesktopServices::openUrl(QUrl("https://github.com/AlfredoLlaquet/prettywriterapp/blob/main/BETTER_AGENTS.md"));
         return;
     }
     addTopic(list, name, contents(path), !catalog);
