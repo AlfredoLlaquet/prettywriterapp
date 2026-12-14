@@ -31,6 +31,8 @@ The next candidate supplies the physical F9 and F12 keys on the virtual X11 keyb
 
 **Candidate 3.** [4395297](https://github.com/AlfredoLlaquet/prettywriterapp/commit/4395297685307c628edb2ea844482c8b0e34ebff) — [49208885811 for desktop installers](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49208885811), [49208880616 for duplicate build skipped by design](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49208880616), [49208880622 for manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49208880622). The release branch selects this exact commit. Read the job results before advancing the public branch.
 
+**Publication on hold.** The [FreeBSD Plasma job from candidate 2](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49206711199/job/151383013627) opened the requested manuscript but left the application without a focused control. The same final step in `file-commands` failed on the 32nd local Wayland run of the current editor. Keep the release branch ahead of candidate 3 to prevent publication. Correct the focus transfer after the file picker closes, verify repeated openings and focus in other controls, then build and check a new candidate.
+
 ## Project 6 complete · Right-click menu, Command Palette and FreeBSD delivery · December 13, 2026
 
 ### Release status
