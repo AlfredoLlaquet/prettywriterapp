@@ -29,6 +29,8 @@ Windows checkouts now preserve the line endings of the [notices](docs/Product-No
 
 The next candidate supplies the physical F9 and F12 keys on the virtual X11 keyboard. Local Wayland verified both views, Delete and Undo. The Mac tests now check the search field after each recent-search popup closes, then check the return to the editor. The appearance test compares a new edit with the startup backup before changing fonts or editing companion files, and it records each group of checks. All 40 tests passed locally on X11. The additional appearance test passed at 1024 × 768 with 147 screenshots and 1,147 contrast measurements. Verify all of these changes on the target systems.
 
+**Candidate 3.** [4395297](https://github.com/AlfredoLlaquet/prettywriterapp/commit/4395297685307c628edb2ea844482c8b0e34ebff) — [49208885811 for desktop installers](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49208885811), [49208880616 for duplicate build skipped by design](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49208880616), [49208880622 for manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49208880622). The release branch selects this exact commit. Read the job results before advancing the public branch.
+
 ## Project 6 complete · Right-click menu, Command Palette and FreeBSD delivery · December 13, 2026
 
 ### Release status
