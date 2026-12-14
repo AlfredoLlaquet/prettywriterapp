@@ -39,6 +39,8 @@ The next candidate supplies the physical F9 and F12 keys on the virtual X11 keyb
 
 **Preparing the next candidate.** The [FreeBSD](.github/workflows/check.yml) and [OpenBSD](.github/workflows/openbsd.yml) jobs now refresh only the Ubuntu package list before installing the virtual machine software. They retain the other lists and leave package authentication unchanged. The four shell commands passed syntax checks. A local test with both package list formats confirmed that the package manager requested only the designated source. The program and its tests are unchanged from 99ad966. Verify the fresh native packages, the complete installation matrix and the manuscript suite. Compare the public release files with the tested downloads, verify the release tag and update this record before promotion.
 
+**Candidate 5.** [3e58958](https://github.com/AlfredoLlaquet/prettywriterapp/commit/3e589583c6baa81eb0dc32d63fa45d428ca531b7) — [49215699238 for desktop installers](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49215699238), [49215694111 for duplicate build skipped by design](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49215694111), [49215694073 for manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49215694073). The release branch selects this exact commit. Read the job results before advancing the public branch.
+
 ## Project 6 complete · Right-click menu, Command Palette and FreeBSD delivery · December 13, 2026
 
 ### Release status
