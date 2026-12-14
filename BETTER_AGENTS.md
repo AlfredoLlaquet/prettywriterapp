@@ -25,6 +25,8 @@ Windows checkouts now preserve the line endings of the [notices](docs/Product-No
 
 **Pending verification.** Build another complete candidate with a fresh OpenBSD checksum. Verify the corrected checks on the native systems and run all clean installations. Do not promote until GitHub verifies the release files, the release record and the matching source commit.
 
+**Candidate 2.** [d8c5a8a](https://github.com/AlfredoLlaquet/prettywriterapp/commit/d8c5a8a70dbf7b862e7354f981e3314cd49baaa9) — [49206711199 for desktop installers](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49206711199), [49206705918 for duplicate build skipped by design](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49206705918), [49206705800 for manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49206705800). The release branch selects this exact commit. Read the job results before advancing the public branch.
+
 ## Project 6 complete · Right-click menu, Command Palette and FreeBSD delivery · December 13, 2026
 
 ### Release status
