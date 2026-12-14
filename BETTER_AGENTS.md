@@ -43,6 +43,8 @@ The next candidate supplies the physical F9 and F12 keys on the virtual X11 keyb
 
 **Remaining verification.** The Linux build and clean Flatpak installation now use the same Ubuntu-only refresh as the four BSD jobs. All six commands passed syntax checks. The two Debian containers use Debian’s repositories. This change affects build machines only. Rebuild the six downloads, run all installation and manuscript tests, then verify the published files against the tested packages and the release tag. Update the public download links and record the results before promotion.
 
+**Candidate 6.** [baabe83](https://github.com/AlfredoLlaquet/prettywriterapp/commit/baabe830d55195b793c0df3233a20d5429fbe485) — [49216758280 for desktop installers](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49216758280), [49216753254 for duplicate build skipped by design](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49216753254), [49216753296 for manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49216753296). The release branch selects this exact commit. Read the job results before advancing the public branch.
+
 ## Project 6 complete · Right-click menu, Command Palette and FreeBSD delivery · December 13, 2026
 
 ### Release status
