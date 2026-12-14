@@ -113,12 +113,17 @@ void setPane(ManuscriptEditor &editor, int width)
 
 void fittedWidths()
 {
-    ManuscriptEditor editor;
+    // Windows can limit a top-level window to the monitor width. A child
+    // keeps the full 1,440-pixel pane even when its parent clips the view.
+    QWidget window;
+    window.resize(800,700);
+    ManuscriptEditor editor(&window);
     editor.setViewFonts(QFont(body,12),QFont(fixed,12));
     // Hold the scrollbar visible to isolate one-pixel pane boundaries.
     // The installed sessions also check the ordinary dynamic scrollbar.
     editor.setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
-    editor.show();
+    window.show();
+    settle();
     CHECK(editor.writingSpacing().maximumWritingWidth==960);
     const auto prose = QStringLiteral("Sunlight falls through the window. ").repeated(8)+"Evening.";
     for (bool crumb : {false,true}) for (bool raw : {false,true}) {
@@ -289,10 +294,12 @@ void fontsAndSettings(const QTemporaryDir &directory)
 void renderedTitles()
 {
     scenario="families and sizes of rendered title glyphs";
-    ManuscriptEditor editor;
+    QWidget window;
+    window.resize(800,700);
+    ManuscriptEditor editor(&window);
     editor.setViewFonts(QFont(body,14),QFont(fixed,12));
     editor.resize(420,690);
-    editor.show();
+    window.show();
     editor.loadText(levels);
     auto options=editor.writingSpacing();
     options.titleFontFamily=title;
@@ -370,6 +377,7 @@ void renderedTitles()
     options.maximumWritingWidth=352;
     editor.setWritingSpacing(options);
     editor.resize(1060, 620);
+    CHECK(editor.width()==1060);
     for (bool raw : {false,true,false}) {
         editor.setShowManuscriptMarkup(raw);
         settle();

@@ -217,6 +217,15 @@ struct Window {
         CHECK(waitFor([&] { return popup->isVisible(); }));
         auto *action = named(popup, location.section('|', -1));
         clickItem(popup, action, respond);
+        // Qt's offscreen driver can leave the hidden menu active on macOS.
+        // Supply the window activation a desktop normally sends. Let the
+        // editor decide which child receives focus so the tests can check it.
+        if (QApplication::platformName() == "offscreen" && !window.isActiveWindow()
+            && !QApplication::activeModalWidget() && !QApplication::activePopupWidget()
+            && (!QApplication::activeWindow() || !QApplication::activeWindow()->isVisible())) {
+            window.activateWindow();
+            CHECK(waitFor([&] { return window.isActiveWindow(); }));
+        }
     }
 
     void select(int position, int anchor = -1)

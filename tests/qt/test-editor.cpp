@@ -369,6 +369,7 @@ void appendUndoPosition(ManuscriptEditor &ed)
     ed.resize(360,265);
     ed.show();
     ed.setFocus();
+    settle();
     for (int kind = 0; kind < 3; ++kind) {
         const bool generic = kind == 2;
         QString manuscript = generic ? QString() : QStringLiteral("Book//");
@@ -377,6 +378,9 @@ void appendUndoPosition(ManuscriptEditor &ed)
             manuscript += QStringLiteral("The inspector audited a goose. ").repeated(5).trimmed() + u'\n';
         }
         ed.loadText(manuscript);
+        // Showing the vertical scrollbar can rewrap the manuscript. Let Qt
+        // finish resizing the viewport before centering the selection.
+        settle();
         const int caret = ed.document()->findBlockByNumber(27).position() + 70;
         const int anchor = caret + 9;
         ed.selectRange(anchor,caret);
@@ -384,6 +388,9 @@ void appendUndoPosition(ManuscriptEditor &ed)
         const auto cursorY = [&] { return ed.viewport()->mapTo(&ed, ed.cursorRect().center()).y(); };
         const int initialY = cursorY();
         const int top = ed.cursorForPosition(QPoint(4, 2)).position();
+        require(top > 0 && ed.textCursor().block().lineCount() > 1 &&
+                ed.viewport()->rect().contains(ed.cursorRect().center()),
+                "append starts with the caret visible in a scrolled, wrapped manuscript");
         if (kind == 1) ed.appendCrumb("Haiku");
         else press(ed, Qt::Key_N, Qt::ControlModifier);
         const int body = ed.textCursor().position();
@@ -392,8 +399,12 @@ void appendUndoPosition(ManuscriptEditor &ed)
         expect(ed, manuscript);
         require(ed.textCursor().position() == caret && ed.textCursor().anchor() == anchor,
                 "undo append restores the precise selection and its direction");
-        require(qAbs(initialY - cursorY()) <= 1 && ed.cursorForPosition(QPoint(4, 2)).position() == top,
-                "undo append restores the original viewport into a wrapped manuscript");
+        const int restoredY = cursorY();
+        const int restoredTop = ed.cursorForPosition(QPoint(4, 2)).position();
+        require(qAbs(initialY - restoredY) <= 1 && restoredTop == top,
+                qPrintable(QStringLiteral("undo append restores the original viewport into a wrapped manuscript "
+                                          "(case %1, caret y %2 to %3, top position %4 to %5)")
+                               .arg(kind).arg(initialY).arg(restoredY).arg(top).arg(restoredTop)));
         press(ed, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
         require(ed.textCursor().position() == body && ed.textCursor().atBlockEnd() && !ed.textCursor().hasSelection(),
                 "redo append resumes at the new body or paragraph");

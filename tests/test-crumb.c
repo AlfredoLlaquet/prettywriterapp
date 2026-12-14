@@ -98,7 +98,8 @@ test_first_line(void)
     cw_crumb_clear(&crumb);
 }
 
-/* The installed wc determines locale-dependent treatment of Unicode spaces. */
+/* Linux distributions can install different implementations of wc. The
+ * editor follows GNU wc on glibc even when the shell uses a different wc. */
 static void
 test_native_wc(void)
 {
@@ -108,10 +109,24 @@ test_native_wc(void)
     g_assert_cmpuint(cw_crumb_words(sample, FALSE), ==, 11);
     g_assert_cmpuint(cw_crumb_words("a\U00010020b", FALSE), ==, 2);
 #else
+    gchar *reference = sample;
+#ifdef __GLIBC__
+    if (g_get_charset(NULL)) {
+        /* Check GNU's four extra separators independently. A word joiner
+         * alone accounts for one word of difference with some other tools. */
+        gboolean strict = g_getenv("POSIXLY_CORRECT") != NULL;
+        const gchar *pairs[] = { "a\u00a0b", "a\u202fb", "a\u2007b", "a\u2060b" };
+        for (guint i = 0; i < G_N_ELEMENTS(pairs); ++i)
+            g_assert_cmpuint(cw_crumb_words(pairs[i], FALSE), ==, strict ? 1 : 2);
+        g_assert_cmpuint(cw_crumb_words(sample, FALSE), ==, strict ? 10 : 14);
+        /* Compare sed and the installed wc on the shared whitespace rules. */
+        reference = "Fólio 4: : a—/—b / / c\t/\td\u2002e f g h i";
+    }
+#endif
     gchar *args[] = {
         "/bin/sh", "-c",
         "printf '%s\\n' \"$1\" | sed -e 's/—/ /g' -e 's@ / @ @g' | wc -w",
-        "crumb-word-test", sample, NULL
+        "crumb-word-test", reference, NULL
     };
     gchar *output = NULL;
     gint status;
@@ -121,7 +136,7 @@ test_native_wc(void)
     g_assert_no_error(error);
     g_assert_true(g_spawn_check_wait_status(status, &error));
     g_assert_no_error(error);
-    g_assert_cmpuint(cw_crumb_words(sample, FALSE), ==, g_ascii_strtoull(output, NULL, 10));
+    g_assert_cmpuint(cw_crumb_words(reference, FALSE), ==, g_ascii_strtoull(output, NULL, 10));
     g_free(output);
 #endif
 }

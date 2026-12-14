@@ -158,18 +158,17 @@ QJsonValue fingerprint(const std::optional<QByteArray>& bytes)
                  : QJsonValue(QJsonValue::Null);
 }
 
-// QFile::rename refuses an existing destination. Keeping the flushed temporary
-// in the same directory also prevents another process from seeing a partial file.
+// Publish the complete companion only if the destination is still unused.
 bool installNew(const QString &path, const QByteArray &bytes, QString *error)
 {
     QTemporaryFile staged(path + ".XXXXXX");
     if (!staged.open() || staged.write(bytes) != bytes.size() || !staged.flush())
         return fail(error, QObject::tr("Cannot prepare %1. %2").arg(path, staged.errorString()));
-    const auto prepared = staged.fileName();
-    staged.close();
-    QFile file(prepared);
-    if (!file.rename(path))
-        return fail(error, QObject::tr("Cannot create %1. %2").arg(path, file.errorString()));
+    // QTemporaryFile keeps the handle after close(). On Windows that handle
+    // prevents a separate QFile from renaming the temporary file.
+    if (!staged.rename(path))
+        return fail(error, QObject::tr("Cannot create %1. %2").arg(path, staged.errorString()));
+    staged.setAutoRemove(false);
     return true;
 }
 }

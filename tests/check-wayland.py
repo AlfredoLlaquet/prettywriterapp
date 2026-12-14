@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Type into the native Wayland editor through Weston's outer X11 keyboard."""
 
+import configparser
 import os
 from pathlib import Path
 import re
@@ -60,10 +61,40 @@ def check(app, run):
             return titles[-1][0]
         return None
 
-    def save_and_check(expected, terminal=True):
+    def last_command():
+        settings = configparser.ConfigParser(interpolation=None)
+        settings.read(preferences, encoding="utf-8")
+        return settings.get("commands", "recent", fallback="").partition(",")[0]
+
+    def delete_once():
+        # Wayland reports Linux KEY_DELETE (111) with state 1 on press and 0 on release.
+        with client_log.open("rb") as trace:
+            start = trace.seek(0, os.SEEK_END)
+            keyboard("key", "--clearmodifiers", "Delete")
+
+            def released():
+                trace.seek(start)
+                events = re.findall(rb"\bwl_keyboard[^\s(]*\.key\(\d+,\s*\d+,\s*111,\s*([01])\)", trace.read())
+                if b"0" not in events:
+                    return False
+                if events != [b"1", b"0"]:
+                    raise AssertionError(f"Expected one Delete press and release, received {events!r}")
+                return True
+
+            wait_for("the Wayland client to receive Delete and its release", released)
+            return start
+
+    def save_and_check(expected, terminal=True, *, read_only_since=None):
         if terminal:
             expected += "\n"
         keyboard("key", "--clearmodifiers", "ctrl+s")
+        if read_only_since is not None:
+            # An unchanged manuscript already has the expected bytes and title.
+            # Wait until the editor handles Save after the read-only Delete.
+            wait_for("Save after Delete in read-only Pretty Text", lambda: last_command() == "save")
+            changed_title = f'.set_title("• {manuscript.name} — Pretty Writer™")'.encode()
+            if changed_title in client_log.read_bytes()[read_only_since:]:
+                raise AssertionError("Delete marked the read-only manuscript as changed")
         wait_for(f"saved UTF-8 bytes {expected!r}", lambda: manuscript.read_bytes() == expected.encode("utf-8"))
         wait_for("the window to acknowledge the completed save", lambda: active_toplevel(manuscript))
 
@@ -172,18 +203,30 @@ def check(app, run):
         keyboard("key", "--clearmodifiers", "--delay", "80", "ctrl+shift+k", "2")
         prose = prose.replace("─ The Moon tonight ─", "─ ─ The Moon tonight")
         save_and_check(prose, terminal=False)
-        keyboard("key", "--clearmodifiers", "--delay", "80", "ctrl+Prior", "ctrl+shift+F9", "Delete")
-        save_and_check(prose, terminal=False)
-        keyboard("key", "--clearmodifiers", "--delay", "80", "shift+F12", "Delete")
+        keyboard("key", "--clearmodifiers", "ctrl+Prior")
+        keyboard("key", "--clearmodifiers", "ctrl+shift+F9")
+        wait_for("Switch Manuscript View", lambda: last_command() == "switchManuscriptView")
+        before_delete = delete_once()
+        save_and_check(prose, terminal=False, read_only_since=before_delete)
+
+        keyboard("key", "--clearmodifiers", "shift+F12")
+        wait_for("Edit Pretty Text", lambda: last_command() == "editPrettyText")
+        delete_once()
         save_and_check(prose[1:], terminal=False)
         keyboard("key", "--clearmodifiers", "ctrl+z")
         save_and_check(prose, terminal=False)
-        print("Wayland title navigation, restyling, raw forward Delete and undo preserved the source.", flush=True)
+        print("Wayland verified title navigation and restyling. Delete left read-only Pretty Text intact, "
+              "removed one letter after Edit Pretty Text, and one Undo restored the manuscript.", flush=True)
         keyboard("key", "--clearmodifiers", "alt+w")
         if editor.wait(timeout=8) != 0:
             raise AssertionError("Closing the editor failed")
     except BaseException:
         print("Manuscript bytes:", repr(manuscript.read_bytes()), file=sys.stderr)
+        if client_log.exists():
+            events = [line for line in client_log.read_text(errors="replace").splitlines()
+                      if re.search(r"\bwl_keyboard\S*\.key\(|\.set_title\(", line)]
+            print("Last recorded command:", last_command(), file=sys.stderr)
+            print("\n".join(events[-32:]), file=sys.stderr)
         for log in (compositor_log, client_log):
             if log.exists():
                 print(f"--- {log.name} ---\n{log.read_text(errors='replace')[-7000:]}", file=sys.stderr)

@@ -18,6 +18,7 @@
 #include <QFontInfo>
 #include <QHeaderView>
 #include <QHelpEvent>
+#include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -91,6 +92,49 @@ void dismiss(QDialog *dialog)
     // dismisses both the native panel and its Qt owner without changing files.
     dialog->reject();
     settle();
+}
+
+// Qt can deliver timers while show() is still running. Closing a menu or
+// dialog then leaves exec() waiting for a window that has already closed.
+// Wait for the nested event loop as well as the window itself.
+template<class Open, class Find, class Inspect>
+bool inspectDuringExec(GuiAudit &audit, const QString &id, Open open, Find find, Inspect inspect)
+{
+    const int outerLevel = QThread::currentThread()->loopLevel();
+    bool captured = false;
+    QTimer watchdog;
+    watchdog.setSingleShot(true);
+    QObject::connect(&watchdog, &QTimer::timeout, [&] {
+        audit.require(false, "Timed out waiting for " + id + " to open and close");
+        if (auto *widget = find()) {
+            // An early dismissal can leave exec() waiting for a new hide event.
+            if (!widget->isVisible()) widget->show();
+            widget->close();
+        } else if (auto *popup = QApplication::activePopupWidget()) {
+            popup->close();
+        } else if (auto *dialog = QApplication::activeModalWidget()) {
+            dialog->close();
+        }
+    });
+    QTimer poll;
+    QObject::connect(&poll, &QTimer::timeout, [&] {
+        if (QThread::currentThread()->loopLevel() <= outerLevel) return;
+        if (!watchdog.isActive()) watchdog.start(10000);
+        auto *widget = find();
+        if (!widget || !widget->isVisible()) return;
+        poll.stop(); // Capturing a screenshot processes events too.
+        try {
+            inspect(widget);
+            captured = true;
+        } catch (const std::exception &error) {
+            audit.require(false, id + ": " + QString::fromUtf8(error.what()));
+        }
+        widget->close();
+    });
+    poll.start(10);
+    open();
+    if (captured) qInfo().noquote() << "Closed" << id;
+    return captured;
 }
 
 QString caption(QString text)
@@ -435,24 +479,18 @@ void auditSpelling(GuiAudit &audit, MainWindow &window)
     dismiss(dictionary);
     dismiss(review);
 
-    // The production editor uses QMenu::exec(). Sample the actual stack-owned
-    // popup and its spelling submenu inside that event loop, then close it.
     const auto manuscriptFont = editor->font();
     const auto restoreFont = qScopeGuard([&] { editor->setFont(manuscriptFont); });
     useLargeManuscriptFont(editor);
     editorFocus(window);
     editor->jumpTo(typo + 1, false);
-    QTimer capture;
-    capture.setSingleShot(true);
-    bool opened = false;
-    QObject::connect(&capture, &QTimer::timeout, [&] {
-        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
-        if (!menu) {
-            for (auto *candidate : editor->findChildren<QMenu *>())
-                if (candidate->isVisible()) { menu = candidate; break; }
-        }
-        if (!menu) return;
-        opened = true;
+    const auto pos = editor->cursorRect().center();
+    QContextMenuEvent menuEvent(QContextMenuEvent::Keyboard, pos, editor->viewport()->mapToGlobal(pos));
+    const bool opened = inspectDuringExec(audit, "editor-context-menu", [&] {
+        QApplication::sendEvent(editor->viewport(), &menuEvent);
+    }, [&] {
+        return editor->findChild<QMenu *>("manuscriptContextMenu", Qt::FindDirectChildrenOnly);
+    }, [&](QMenu *menu) {
         audit.capture("editor-context-menu", menu);
         checkControlFont(audit, menu->font(), topMenu(window, "Edit")->font(), "The manuscript context menu");
         QMenu *spelling = nullptr;
@@ -465,18 +503,7 @@ void auditSpelling(GuiAudit &audit, MainWindow &window)
             checkControlFont(audit, spelling->font(), topMenu(window, "Edit")->font(), "The spelling submenu");
             spelling->hide();
         }
-        menu->close();
     });
-    QTimer watchdog;
-    watchdog.setSingleShot(true);
-    QObject::connect(&watchdog, &QTimer::timeout, [&] {
-        for (auto *menu : editor->findChildren<QMenu *>()) if (menu->isVisible()) menu->close();
-    });
-    capture.start(150);
-    watchdog.start(10000);
-    const auto pos = editor->cursorRect().center();
-    QContextMenuEvent menuEvent(QContextMenuEvent::Keyboard, pos, editor->viewport()->mapToGlobal(pos));
-    QApplication::sendEvent(editor->viewport(), &menuEvent);
     audit.require(opened, "The manuscript context menu was visible");
 }
 
@@ -706,18 +733,16 @@ void auditTable(GuiAudit &audit, MainWindow &window)
     // Sample the real, blocking Insert and width dialogs inside their event loops.
     auto inspectDialog = [&](const QString &id, const QString &command) {
         if (!audit.wantsView(id)) return;
-        bool captured = false;
-        QTimer capture;
-        capture.setSingleShot(true);
-        QObject::connect(&capture, &QTimer::timeout, [&] {
-            if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
-                audit.capture(id, dialog);
-                captured = true;
-                dialog->reject();
-            }
+        const bool captured = inspectDuringExec(audit, id, [&] {
+            action(menu, command)->trigger();
+        }, [&]() -> QDialog * {
+            if (id == "table-insert")
+                return window.findChild<QDialog *>("insertTableDialog", Qt::FindDirectChildrenOnly);
+            return window.findChild<QInputDialog *>(QString(), Qt::FindDirectChildrenOnly);
+        }, [&](QDialog *dialog) {
+            audit.require(dialog == QApplication::activeModalWidget(), "The active table dialog is " + id);
+            audit.capture(id, dialog);
         });
-        capture.start(100);
-        action(menu, command)->trigger();
         audit.require(captured, "Open the table dialog: " + command);
     };
     const int cell = editor->textCursor().position();
@@ -823,6 +848,13 @@ void auditDesktopSearches(GuiAudit &audit, MainWindow &window)
 
 void auditWindows(GuiAudit &audit, MainWindow &window)
 {
+    // Capture fully displayed menus even on desktops that fade or slide them in.
+    const bool animateMenus = QApplication::isEffectEnabled(Qt::UI_AnimateMenu);
+    if (animateMenus) QApplication::setEffectEnabled(Qt::UI_AnimateMenu, false);
+    const auto restoreMenus = qScopeGuard([&] {
+        if (animateMenus) QApplication::setEffectEnabled(Qt::UI_AnimateMenu, true);
+    });
+
     // Keep independent paths running when one view fails to open. No
     // screenshot may be credited to a stale, hidden or replacement widget.
     const auto inspect = [&](const QStringList &views, const std::function<void()> &scenario) {

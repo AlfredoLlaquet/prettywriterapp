@@ -98,6 +98,11 @@ class ReleaseAssets(unittest.TestCase):
         for target in re.findall(r"\]\(#([^)]+)\)", readme):
             self.assertIn(target, anchors, "Internal link must work on GitHub and in offline Help")
 
+    def test_openbsd_description(self):
+        # OpenBSD's pkg_create rejects the Unicode trademark sign in DESCR.
+        description = (ROOT / "packaging/openbsd/port/pkg/DESCR").read_text(encoding="ascii")
+        self.assertIn("Pretty Writer (TM)", description)
+
     def test_writing_resources(self):
         for file in ("data/prettywriter.qrc", "Makefile", "CMakeLists.txt"):
             self.assertNotIn("hidden-syntax.ttf", (ROOT / file).read_text(encoding="utf-8"))
