@@ -332,7 +332,10 @@ jobs:
         run: python3 tests/test-release-assets.py
       - name: Install build and test dependencies
         run: |
-          sudo apt-get update
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          if [ ! -s "$sources" ]; then sources=/etc/apt/sources.list; fi
+          sudo apt-get -o Acquire::Retries=3 -o Dir::Etc::SourceList="$sources" \
+            -o Dir::Etc::SourceParts=- -o APT::Get::List-Cleanup=false update
           sudo apt-get install -y qt6-base-dev qt6-wayland libkf6syntaxhighlighting-dev libglib2.0-dev libhunspell-dev libarchive-dev poppler-utils hunspell-en-us mythes-en-us libreoffice-writer \
             libxcb-cursor0 fonts-noto-color-emoji xvfb xauth weston xdotool dbus-daemon openbox x11-utils
       - name: Build
@@ -430,7 +433,10 @@ jobs:
           path: packages
       - name: Install from the download on a host without the build SDK
         run: |
-          sudo apt-get update
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          if [ ! -s "$sources" ]; then sources=/etc/apt/sources.list; fi
+          sudo apt-get -o Acquire::Retries=3 -o Dir::Etc::SourceList="$sources" \
+            -o Dir::Etc::SourceParts=- -o APT::Get::List-Cleanup=false update
           sudo apt-get install -y --no-install-recommends flatpak ostree xvfb xauth dbus-daemon
           if [ ! -d "${XDG_RUNTIME_DIR:-}" ]; then
             export XDG_RUNTIME_DIR="$(mktemp -d "$RUNNER_TEMP/flatpak-runtime.XXXXXX")"
