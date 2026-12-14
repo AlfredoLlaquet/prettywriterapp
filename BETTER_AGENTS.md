@@ -35,6 +35,8 @@ The next candidate supplies the physical F9 and F12 keys on the virtual X11 keyb
 
 **Verification before the next build.** The revised file picker passed 100 local Wayland runs and ten X11 runs. The combined picture and file tests then passed 35 times on Wayland and 12 on X11. All 620 clipboard comparisons matched in Writing View and Help. Build and verify all packages with the refreshed OpenBSD checksum. Check both installed FreeBSD desktops and the manuscript suite. Confirm that GitHub has published the immutable release and that the downloaded files match before promotion.
 
+**Candidate 4.** [99ad966](https://github.com/AlfredoLlaquet/prettywriterapp/commit/99ad966e6a6160ba78290573e1d18a6d82e05192) — [49215339913 for desktop installers](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49215339913), [49215336293 for duplicate build skipped by design](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49215336293), [49215336322 for manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49215336322). The release branch selects this exact commit. Read the job results before advancing the public branch.
+
 ## Project 6 complete · Right-click menu, Command Palette and FreeBSD delivery · December 13, 2026
 
 ### Release status
