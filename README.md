@@ -79,7 +79,7 @@ You can follow a character through a book, find a half-remembered sentence acros
 
 ## Install
 
-Choose the download for your computer. Each link in the right column downloads **Pretty Writer™ 0.7.0** directly. The links in the first column take you to the instructions. If you already have Pretty Writer™, see [Update](#update).
+Select your system in the first column to read the installation instructions. Each link in the last column downloads a package or installer from [Pretty Writer™ 0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.7.0). If you already have Pretty Writer™, see [Update](#update).
 
 | System | Expected compatibility | Download |
 | --- | --- | --- |
@@ -988,15 +988,21 @@ The [source for Pretty Writer™ 0.7.0](https://github.com/AlfredoLlaquet/pretty
 
 The C11 code recognizes crumb headers, counts words, and handles files and backups. The C++17 editor uses Qt 6 Widgets. Each open manuscript has its own editing history and save queue. The editor, outline, and document converters share the code that interprets Pretty Text. The [Qt resource list](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/data/prettywriter.qrc) shows which files the build embeds in the program, including this guide, the format reference, the symbol catalog, the artwork, and the license notices.
 
-The [FreeBSD tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49135725315) and [Linux regression tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49135725887) ran on December 13, 2026, using [source revision 4b99bec](https://github.com/AlfredoLlaquet/prettywriterapp/commit/4b99bec964d24deb29e0845a98043f3b1bbdc464). These results apply to the code and desktop environments tested that day.
+The [installation tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49216758280) and [manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49216753296) ran on the [source code for Pretty Writer™ 0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/tree/v0.7.0). The [download table](#install) lists the systems we expect each package to support. Here’s where we ran the tests and what we checked.
 
-- **FreeBSD 15.1 on amd64.** All 40 native test programs passed. The appearance checks measured contrast 1,144 times in 150 screenshots. Every measurement met its required minimum. Two clean installations passed the package smoke test. Across four desktop sessions using Wayland and X11, the installed editor passed 817 cases and 44 restarts.
-- **Linux on X11.** All 40 native test programs and 31 [file format checks](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/tests/regression/formats.py) passed. The 31 cases covered eight imports, seven exports, and 16 comparisons of title and body fonts. The tests read the exported files independently. For example, they inspect the XML inside DOCX and ODT files and ask Poppler which fonts appear in a PDF.
-- **Repeatable editing tests.** On Linux, 40 computer-generated editing sessions exercised 71,656 actions. The [test driver](https://github.com/AlfredoLlaquet/prettywriterapp/tree/v0.7.0/tests/regression) records the starting manuscript, actions, and random seed so a sequence can be repeated. When the editor behaves differently from the expected result, the report identifies the first difference. The [command inventory](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/tests/regression/command-coverage.tsv) matched all 300 command names and identifiers.
+- **FreeBSD.** The 14.x package passed installation tests on 14.4 and 14.5. We tested the 15.x package on two clean FreeBSD 15.1 systems, one with the standard packages and one with KDE Plasma. On each system we edited, saved, closed, and reopened manuscripts under both Wayland and X11. The tests also checked that removing Pretty Writer™ left manuscripts, companion files, and settings untouched.
+- **OpenBSD.** We built the package on OpenBSD 8.0 for amd64 using the ports system. A second 8.0 machine installed the package, checked the version, ran the editor’s built-in tests, and removed the package.
+- **Linux.** The editor passed the X11 and Wayland checks. On Ubuntu 24.04, a clean machine installed the Flatpak bundle, updated the application, and removed it.
+- **macOS.** We tested the same disk image on macOS 15 with Apple silicon and Intel processors. Both systems opened the installed application, replaced an earlier copy, and removed the application.
+- **Windows.** The x64 installer passed installation, upgrade, and removal tests on Windows Server 2025. We also ran the installed x64 editor on Windows 11 on Arm. We did not test Windows 10.
+
+The [file format tests](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/tests/regression/formats.py) passed eight import checks, seven export checks, and 16 checks of title and body fonts. For example, the tests inspect the XML inside DOCX and ODT files and ask Poppler which fonts appear in a PDF.
+
+In 40 generated editing sessions on Linux, the [test driver](https://github.com/AlfredoLlaquet/prettywriterapp/tree/v0.7.0/tests/regression) checked the result of 72,507 actions. It saves the starting manuscript, the actions, and the number used to generate each sequence so anyone investigating an error can replay it. The [command inventory](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/tests/regression/command-coverage.tsv) matched all 300 command names and identifiers.
 
 One earlier build put the caret in the right place after a hyperlink edit, but the next keystroke never reached the manuscript. The [two-link test](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/tests/regression/menu_sessions.py) now edits the first link, types an `X`, undoes just the `X`, saves, and reopens the manuscript. It checks that the caret returns to the end of the edited link and that the second link stays intact.
 
-The [release workflow](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/.github/workflows/release.yml) checks the packages separately. Its installation tests exercise the packaged programs on clean systems. On FreeBSD, Linux, macOS, and Windows, the tests also simulate replacing an earlier installation. The OpenBSD test installs the package, checks the version, runs the built-in smoke test, and removes the package.
+The [release workflow](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/.github/workflows/release.yml) also tests upgrades on FreeBSD, Linux, macOS, and Windows. Each test starts with an earlier installation and replaces it with the package you can download. The OpenBSD test covered a fresh installation and removal.
 
 ### How the editor works
 
