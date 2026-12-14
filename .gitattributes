@@ -1,0 +1,4 @@
+# The installer, built-in Help and tests use the exact same text as the repository.
+# Keep line endings unchanged when a Windows checkout embeds these documents.
+*.txt text eol=lf
+*.md text eol=lf

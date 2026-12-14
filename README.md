@@ -253,7 +253,7 @@ Your fonts, margins, blank-line settings, and shortcuts stay in your account’s
 
 A crumb can be a story, a poem, a joke, or an observation that takes a single sentence to say everything it has to say. Alfredo Llaquet-Alsina created the form and encourages everyone to write crumbs of their own.
 
-Start a new manuscript and type the name of your collection followed by `//`. Press <kbd data-command="new-crumb">Ctrl+N</kbd>. Pretty Writer™ adds `Crumb 1: : ` on the same line and puts the caret where the body begins. You can put a title between the colons and replace `Crumb` with a label of your own.
+Start a new manuscript and type the name of your collection followed by `//`. Press <kbd data-command="new-crumb">Ctrl+N</kbd>. Pretty Writer™ adds `Crumb 1: :` on the same line and puts the caret where the body begins. You can put a title between the colons and replace `Crumb` with a label of your own.
 
 Each piece takes one line in the file, however many lines it fills on screen. The **Genres** panel keeps track of series within the collection. Your eighteenth haiku can be crumb 250. [How to number crumbs and continue a series](#writing-crumbs-in-crumb-mode)
 
@@ -274,12 +274,12 @@ You can import Word documents (`.docx`), OpenDocument text (`.odt`), web pages (
 **Opening an existing text file.** In **File → Open…**, choose **All files** to see names that don’t end in `.pretty.txt`. For these files, Pretty Writer™ may ask **Open or import?** if most lines of prose break near the same width, the text uses a different character encoding, or the contents indicate another document format.
 
 - **Import…** converts the document in a new tab. For plain text, you can preview the result first.
-- **Open as text** keeps the original line breaks and opens the original file for editing. **After an edit, even an automatic save writes the original file in UTF-8.** Choose **Import…** if you need to keep the old encoding.
+- **Open as text** keeps the original line breaks and opens the original file for editing. **After you edit the text, even an automatic save rewrites the original file in UTF-8.** Choose **Import…** if you need to keep the old encoding.
 - **Cancel** returns you to the current manuscript.
 
 **Checking the text preview.** The **Encoding** setting tells Pretty Writer™ how to interpret the characters in a text file. If `Café` looks like `CafÃ©`, try another encoding and check the accents and punctuation in **Preview**.
 
-Select **Fixed cols.** if the old program broke each paragraph into lines of a fixed width. Pretty Writer™ joins consecutive lines of prose. It keeps blank lines, marked headings, dividers, separate list items, crumbs, Pretty Text tables, and fixed-width blocks apart. Clear the box to keep deliberate line breaks in verse. Check the preview even if the box was already selected.
+Select **Fixed cols.** if the old program broke each paragraph into lines of a fixed width. Pretty Writer™ joins consecutive lines of prose. It keeps the line breaks around blank lines, marked headings, dividers, list items, crumbs, Pretty Text tables, and fixed-width blocks. Clear the box to keep deliberate line breaks in verse. Check the preview even if the box was already selected.
 
 An underline of at least three matching strokes, about as wide as the words above it, can turn those words into a title. For example, `Harbor` above `======` becomes a Main Title. A row of hyphens gives you Title 1.
 
@@ -332,7 +332,7 @@ When you use **Copy crumb** in Writing View, the clipboard holds two versions of
 
 **Visit History** adds each new piece as soon as you start it. The entry changes as you type the title. Two pieces with the same title still have separate entries.
 
-For a published example, compare [the first line of Alfredo Llaquet-Alsina’s Crumbs.txt](https://github.com/AlfredoLlaquet/Alfredo_Llaquet-Alsina_Crumbs/blob/main/Crumbs.txt#L1) with [*The Game* in the Crumb Reader](https://www.thecrumbs.org/Reader/?crumb=1). The [reader](https://github.com/AlfredoLlaquet/Alfredo_Llaquet-Alsina_Crumbs/blob/main/Reader/core.js) uses the line number to locate the piece.
+For a published example, compare [the first line of Alfredo Llaquet-Alsina’s Crumbs.txt](https://github.com/AlfredoLlaquet/Alfredo_Llaquet-Alsina_Crumbs/blob/main/Crumbs.txt#L1) with [*The Game* in the Crumb Reader](https://www.thecrumbs.org/Reader/?crumb=1). [Crumb Reader source code](https://github.com/AlfredoLlaquet/Alfredo_Llaquet-Alsina_Crumbs/blob/main/Reader/core.js)
 
 ## Writing Novels and Other Prose in Generic Mode
 
@@ -450,7 +450,7 @@ In both views, a dim row of tildes with `~End~of~Manuscript~` in the center foll
 
 <kbd data-command="insert-tab">Tab</kbd> outside a table inserts a tab character. At the default width, a tab after `abc` advances one column. With a font whose letters have different widths, the editor measures the distance between tab stops in spaces. **Shift+Tab** has no default manuscript command outside tables. Inside a table, <kbd data-command="table-next-cell">Tab</kbd> moves to the next cell and <kbd data-command="table-previous-cell">Shift+Tab</kbd> moves back.
 
-**Both commands in the Edit menu below affect the entire active manuscript**, including text in table cells, even if you select only a few words. They leave fixed-width blocks, hidden link addresses, nonbreaking spaces, and the spaces that align table columns alone.
+**Both of these Edit commands affect the entire manuscript**, including text in table cells, even if you select only a few words. They leave fixed-width blocks, hidden link addresses, nonbreaking spaces, and the spaces that align table columns alone.
 
 | Edit command | Shortcut | What changes |
 | --- | --- | --- |
@@ -563,7 +563,7 @@ An address beginning with `#` points to a passage in the current manuscript. To 
 | Second occurrence of a Title 2 in this file | `#tit2"Notes"[2]` |
 | Regular paragraph starting with these words | `otherdocs/ADoc.pretty.txt#p"The clock in the station"` |
 
-**To link two passages without typing an address**, save both manuscripts first. In the destination manuscript, put the caret in the title or paragraph you want the link to open.
+To link to a passage in another manuscript, save both manuscripts first. In the destination manuscript, put the caret in the title or paragraph you want the link to open.
 
 - **Edit → Copy Title Address** (<kbd data-command="copyTitleAddress">Ctrl+Alt+J</kbd>) copies the filename, title level, and full visible title.
 - **Edit → Copy Paragraph Address** (<kbd data-command="copyParagraphAddress">Ctrl+Alt+P</kbd>) uses the first ten words of the paragraph, or all the words if there are fewer than ten. It skips a generated list number.
@@ -576,7 +576,7 @@ When you follow the link, Pretty Writer™ reuses the destination tab if it’s 
 
 In Writing View, place the caret where the picture belongs and choose **Insert → Image…**. Select a local file or type a web address in **File or web address**. Leave a space or another character between a backslash and a picture. A backslash immediately before the opening circle tells Pretty Text to treat the circle as ordinary text.
 
-**Original size** shrinks an oversized picture to fit the available width. Choose **Pixels** to set width and height, or **Percentage of available width** to make the picture resize with the text. In a table the percentage refers to the width available inside the cell. Select **Keep proportions** to adjust the height automatically when you change the width in pixels, and vice versa.
+**Original size** shrinks an oversized picture to fit the available width. Choose **Pixels** to set width and height, or **Percentage of available width** to make the picture resize with the text. In a table the percentage refers to the width available inside the cell. Select **Keep proportions** to adjust the height automatically when you change the width in pixels, or the width when you change the height.
 
 Choose **Left**, **Center**, or **Right**, then **On its own line** or **Wrap text around image**. Check the preview. **On its own line** leaves the space beside the picture clear, even when the picture and the words belong to the same paragraph. With text wrapped around a centered picture, read the left and right parts of each line before moving down. If there’s too little room beside the picture, the words continue below it.
 
@@ -807,7 +807,7 @@ Search by command name or filter the list to **Changed** or **Unassigned** comma
 
 Where you’re typing matters. <kbd data-command="cw-search-recent">Alt+Down</kbd> opens Recent Searches when you’re in the Find panel. In the manuscript, <kbd data-command="nextTitle">Alt+Down</kbd> goes to the next title, even if the search bar is visible. You can assign ordinary typing keys too. The editor explains when the key would run a command instead of typing a character.
 
-During a sequence the status bar lists the possible next keys. Menus show the first shortcut for a command. Hints include the alternatives.
+During a sequence the status bar lists the possible next keys. Menus show the preferred shortcut for a command. Hints include the alternatives.
 
 ### Insert a Unicode symbol
 
@@ -823,108 +823,156 @@ Use **View → Arrange Panels and Columns** or <kbd data-command="arrange-panels
 
 ### Live movement selections
 
-Press <kbd data-command="select-by-movement">Ctrl+Space</kbd> in the writing area. Type a movement, add an optional count **after** it, and press <kbd data-command="movement-accept">Enter</kbd> to keep the selection. The status bar shows the command. Each keystroke previews the selection from your original cursor position. For example, `j` selects into the next file line. Add `2` to select into the second line, or press <kbd data-command="movement-backspace">Backspace</kbd> to go back to one. <kbd data-command="movement-cancel">Escape</kbd> restores the original cursor and selection. You can correct an incomplete command or change a search that found nothing before pressing <kbd data-command="movement-accept">Enter</kbd>.
+Use **Navigate → Select by movement** to select text without holding down Shift. Press <kbd data-command="select-by-movement">Ctrl+Space</kbd> in the writing area. Type a command from the table. The status bar shows what you’ve typed, and the selection changes with each keystroke. Press <kbd data-command="movement-accept">Enter</kbd> to keep the selection or <kbd data-command="movement-cancel">Escape</kbd> to restore the original caret and selection.
 
-| After Ctrl+Space | Selection destination |
+A number goes **after** the command. For example, type `j` to select down one line in the file, then `2` to extend the selection to the second line below the caret. Press <kbd data-command="movement-backspace">Backspace</kbd> to remove the 2. You can correct an incomplete command or a failed search before pressing <kbd data-command="movement-accept">Enter</kbd>.
+
+A paragraph that wraps across three lines on screen still occupies one line in the file. Use `j` to reach the next paragraph and `gj` to move down just one line on screen.
+
+| Movement command | Selection destination |
 | --- | --- |
-| `j` / `k` | Next / previous physical line, at the same character column when it fits |
-| `gj` / `gk` | Next / previous wrapped row, at the same horizontal position when it fits |
+| `j` / `k` | Next / previous line in the file, at the same character column when it fits |
+| `gj` / `gk` | Next / previous line on screen, at the same horizontal position when it fits |
 | `h` / `l` | One character left / right |
-| `w` / `b` / `e` | Start of next word / start of a word backward / through the end of a word |
-| `W` / `B` / `E` | Same word movements, treating each run of non-whitespace as a word |
-| `0` / `^` / `$` | Beginning / first nonblank / end of the physical line |
-| `gg` / `G` / `G42` | First line / last line / physical line 42 |
+| `w` / `b` / `e` | Start of the next word / back to the start of a word / through the end of a word |
+| `W` / `B` / `E` | Same movements, keeping punctuation with the word until a space, tab, or line break |
+| `0` / `^` / `$` | Beginning / first character after indentation / end of the line in the file |
+| `gg` / `G` / `G42` | First line / last line / line 42 in the file |
 | `f-` / `t-2` | Through the next hyphen / up to the second hyphen. `F` and `T` search backward |
-| `;` / `,` | Repeat the last accepted character find in its original / opposite direction |
+| `;` / `,` | Repeat the last search for a character in its original / opposite direction |
 | `qtext` / `Qtext` | Through the entire next / previous literal phrase, ignoring case |
 
-After `q`, typing `t` finds the next *t*. Typing `h` extends the query to *th*. Add `*2` to preview the second occurrence, then press <kbd data-command="movement-accept">Enter</kbd> to accept. `Qth*2` selects through the second preceding *th*. Escape a literal asterisk with `\*`, as in `qprice\*2` to find the literal text `price*2`. Use `\\` for a literal backslash. Character finds such as `t-2` can cross paragraph or crumb boundaries.
+After `q`, typing `t` finds the next *t*. Typing `h` extends the query to *th*. Add `*2` to preview the second occurrence, then press <kbd data-command="movement-accept">Enter</kbd> to accept. `Qth*2` selects through the second preceding *th*. To search for an asterisk, type `\*`, as in `qprice\*2` to find the literal text `price*2`. Use `\\` for a literal backslash. Character finds such as `t-2` can cross paragraph or crumb boundaries.
 
 ## Find and replace
 
-<kbd data-command="find-forward">Ctrl+F</kbd> searches forward from the cursor. <kbd data-command="find-backward">Ctrl+G</kbd> searches backward from the same starting point. In a plain text search, typing immediately selects and centers the nearest match in that direction. As you type more letters, the search still starts where you first placed the cursor. <kbd data-command="next-search-match">F3</kbd> repeats the search in the original direction. <kbd data-command="previous-search-match">Shift+F3</kbd> reverses it for one match.
+In the current manuscript, press <kbd data-command="find-forward">Ctrl+F</kbd> to search forward from the caret or <kbd data-command="find-backward">Ctrl+G</kbd> to search backward. In a plain text search, Pretty Writer™ selects and centers the nearest match as you type. Each additional letter refines the search from the original starting point. <kbd data-command="next-search-match">F3</kbd> repeats the search in the original direction. <kbd data-command="previous-search-match">Shift+F3</kbd> reverses it for one match.
 
-<kbd data-command="find-and-replace">Ctrl+H</kbd> opens Find and Replace. Press it again to switch between **Find** and **Replace with**. You can replace plain text or text matched by a regular expression. **All…** previews the affected lines with before-and-after examples. **Apply all** makes the changes, and a single Undo reverses them.
+Press <kbd data-command="find-and-replace">Ctrl+H</kbd> to open **Find and Replace**. Press the same shortcut again to switch between **Find** and **Replace with**. Choose **Replace** to change the selected match. To change several matches at once, choose **All…** and review the count and the before-and-after examples. **Cancel** closes the preview without changing the manuscript. **Apply all** makes the changes. One Undo reverses them.
+
+In Writing View, **Apply all** skips matches that cross a table boundary and reports how many it skipped. To change a passage that spans a table and the surrounding text, choose **Format → Pretty Text**, then **Format → Edit Pretty Text**. Find now searches the actual characters, including the table borders. Check the preview before applying the changes.
 
 | Find and Replace controls | Action |
 | --- | --- |
-| <kbd data-command="find-plain-text">Ctrl+P</kbd> / <kbd data-command="find-regular-expression">Ctrl+R</kbd> / <kbd data-command="go-to-crumb-number">Ctrl+L</kbd> | Plain text / regular expression / number navigation for the current mode |
-| <kbd data-command="cw-search-case">Ctrl+M</kbd> / <kbd data-command="cw-search-word">Ctrl+W</kbd> / <kbd data-command="cw-search-wrap">Alt+W</kbd> | Toggle match case / whole words / wrap |
-| <kbd data-command="cw-search-recent">Alt+Down</kbd> | Open and focus recent searches while the Find panel has keyboard focus |
-| <kbd data-command="activate-find-field">Enter</kbd> / <kbd data-command="reverse-find-field">Shift+Enter</kbd> in the query | Continue in the opening / opposite direction |
+| <kbd data-command="find-plain-text">Ctrl+P</kbd> / <kbd data-command="find-regular-expression">Ctrl+R</kbd> / <kbd data-command="go-to-crumb-number">Ctrl+L</kbd> | Find plain text / find a regular expression / go to a line or crumb number |
+| <kbd data-command="cw-search-case">Ctrl+M</kbd> / <kbd data-command="cw-search-word">Ctrl+W</kbd> / <kbd data-command="cw-search-wrap">Alt+W</kbd> | Switch **Case**, **Words**, or **Wrap** on or off |
+| <kbd data-command="cw-search-recent">Alt+Down</kbd> | Open Recent Searches from the Find panel |
+| <kbd data-command="activate-find-field">Enter</kbd> / <kbd data-command="reverse-find-field">Shift+Enter</kbd> in Find | Search in the original / opposite direction |
 | <kbd data-command="cw-search-close">Escape</kbd> in Find / <kbd data-command="cancel-writing">Escape</kbd> in the writing area | Close the search bar and clear the text selection |
 
-Search starts case-insensitive, with wrap enabled. Regular expressions prefer the shortest match by default. For example, `“.*”` finds one quoted passage on a line, and `(?-U)“.*”` allows a match through the last closing quote. Recent queries include their search options. [PCRE2 syntax](https://www.pcre.org/current/doc/html/pcre2syntax.html) · [Pattern guide](https://www.pcre.org/current/doc/html/pcre2pattern.html)
+By default, Find ignores capitalization and **Wrap** is on. A forward search continues from the beginning when it reaches the end. A backward search does the reverse. Select **Case** to distinguish `May` from `may`. Select **Words** to find `may` without also finding `maybe`. Recent searches remember these choices.
 
-To reorder a matched date, choose regular expression search and enter `(\d{4})-(\d{2})-(\d{2})`. In **Replace with**, `\3/\2/\1` changes `2026-12-07` to `07/12/2026`. Named groups such as `(?<year>\d{4})` can be referred to as `\g<year>`. Check the preview before applying a replacement to the whole manuscript. Find in Pretty Text searches its literal marks. To replace literal source text there, first choose **Edit Pretty Text**.
+A **regular expression** is a pattern that describes the text to find. For example, `“.*”` finds one passage between curly quotation marks on a line. By default, the repeated part matches as little text as possible. Use `(?-U)“.*”` to extend the match through the last closing quote on that line.
+
+To change dates from year-month-day to day/month/year, choose **Regular expression** and enter `(\d{4})-(\d{2})-(\d{2})` in **Find**. The three pairs of parentheses capture the year, month, and day. Enter `\3/\2/\1` in **Replace with** to turn `2026-12-07` into `07/12/2026`. A named group such as `(?<year>\d{4})` can also be reused as `\g<year>`. Check the preview for other dates that match the same pattern.
+
+[Regular expression syntax](https://www.pcre.org/current/doc/html/pcre2syntax.html) · [Guide to writing patterns](https://www.pcre.org/current/doc/html/pcre2pattern.html)
 
 ## Characters, Recurring, and spelling
 
-Select a word or phrase in one paragraph. **Tools → Add selection as character** (<kbd data-command="add-selection-as-character">Ctrl+Shift+C</kbd>) adds it to Characters. The next command, **Add selection as recurring** (<kbd data-command="add-selection-as-recurring">Ctrl+Shift+R</kbd>), adds it to Recurring. Each command reveals its list, selects the entry, and shows it as the first visible row in its existing list order. You can keep typing in the manuscript. Selecting a bold **Nora Vale** in Writing View adds the visible name. Selecting `◂Nora Vale▸` in Pretty Text includes the triangles. An existing name or synonym in the chosen list is recognized when you invoke the command again. <kbd data-command="add-word-at-caret-to-dictionary">Ctrl+Shift+F8</kbd> shows the flagged word at the caret and asks whether to add it to this manuscript’s dictionary. **Add** accepts that spelling throughout this manuscript. **Cancel** or Escape leaves it untouched.
+Use **Characters** for people and **Recurring** for other subjects you want to follow through a manuscript. One entry can hold several names for the same person or thing.
 
-In Crumb mode, **Tools → Shuffle genres** gives the alphabetical view a random order for this manuscript during this session. Filtering, changing tabs, and switching to numerical order and back preserve that order. Clear the option to restore the alphabetic list. Selecting it again draws a fresh order. Crumb and genre numbers stay as written.
+Select a word or phrase within one paragraph. Choose **Tools → Add selection as character** (<kbd data-command="add-selection-as-character">Ctrl+Shift+C</kbd>) or **Tools → Add selection as recurring** (<kbd data-command="add-selection-as-recurring">Ctrl+Shift+R</kbd>). Pretty Writer™ reveals the list, selects the entry, and scrolls it to the top without changing the order. You can keep typing in the manuscript. If the name already belongs to an entry, the editor selects that entry.
 
-**View → Characters** shows or hides the Characters list. Its initial state is hidden in Generic mode and shown in Crumb mode. Each mode remembers its own choice. One right-click on a character or recurring term opens that entry’s menu, even if a different entry is selected or the writing area has focus. From the menu you can edit or delete the entry, find every occurrence, or insert one of its names at the writing caret. Titles, genres and visit history offer the operations that apply to those entries.
+In Writing View, selecting a bold **Mara Vale** adds the name alone. Selecting `◂Mara Vale▸` in Pretty Text includes the triangles.
 
-Use <kbd data-command="search-characters">Ctrl+Shift+1</kbd> for **Search Characters** or <kbd data-command="search-recurring">Ctrl+Shift+2</kbd> for **Search Recurring**. Type part of any name in an entry. The first match is highlighted, and all entries stay visible. <kbd data-command="panel-up">Up</kbd> and <kbd data-command="panel-down">Down</kbd> move between matches. From the search field or the list, <kbd data-command="terms-find">Enter</kbd> finds passages containing any of the entry’s names. To insert at the manuscript caret, press <kbd data-command="terms-insert">Ctrl+Enter</kbd>, left-click the entry, or choose **Insert at caret** from its sidebar menu. A single name goes straight into the text. With several names, click the one you want or use the arrow keys and <kbd data-command="completion-accept">Enter</kbd>. <kbd data-command="completion-dismiss">Escape</kbd> closes the choice and returns you to the same place. Finding or inserting clears the sidebar search field.
+**View → Characters** shows or hides the Characters list. It starts hidden in Generic mode and visible in Crumb mode. Each mode remembers your choice. Right-click any entry in Characters or Recurring to edit or delete it, find every occurrence, or insert one of its names at the caret. The menu applies to the entry you clicked, even if a different entry was selected.
 
-Press <kbd data-command="terms-add">Insert</kbd> to add an entry. If you’ve selected text in the document, it appears in the new entry, selected so you can edit or replace it. Otherwise the field opens blank. <kbd data-command="accept-options">Enter</kbd> saves the entry, <kbd data-command="terms-edit">F2</kbd> edits an existing one, and <kbd data-command="terms-remove">Delete</kbd> removes it after confirmation.
+**Find a name or insert it.** Press <kbd data-command="search-characters">Ctrl+Shift+1</kbd> to search Characters or <kbd data-command="search-recurring">Ctrl+Shift+2</kbd> to search Recurring. Type part of any name. The first match is highlighted and the other entries stay visible. Use <kbd data-command="panel-up">Up</kbd> and <kbd data-command="panel-down">Down</kbd> to move between matches.
+
+- From the search field or list, press <kbd data-command="terms-find">Enter</kbd> to see passages containing any name in the entry.
+- Press <kbd data-command="terms-insert">Ctrl+Enter</kbd>, click the entry, or choose **Insert at caret** from its menu to insert a name. A single name goes straight into the manuscript. For several names, click the one you want or use the arrow keys and <kbd data-command="completion-accept">Enter</kbd>. <kbd data-command="completion-dismiss">Escape</kbd> closes the choice and returns you to the same place.
+
+Finding or inserting clears the list’s search field.
+
+**Manage entries.** In either list, press <kbd data-command="terms-add">Insert</kbd> to add an entry. If you’ve selected text in the document, it appears in the new entry, selected so you can edit or replace it. Otherwise the field opens blank. <kbd data-command="accept-options">Enter</kbd> saves the entry, <kbd data-command="terms-edit">F2</kbd> edits an existing one, and <kbd data-command="terms-remove">Delete</kbd> removes it after confirmation.
 
 On a compact Mac keyboard, <kbd data-command="terms-add">Control+I</kbd> opens Add from either the Characters or Recurring search field or list. **Backspace** (labeled **Delete** on many Macs) removes the selected entry from a list of names, bookmarks, or dictionary words. In a text field it deletes the preceding character.
 
-The right panel works the same way. <kbd data-command="search-visit-history">Ctrl+Shift+3</kbd> searches **Visit history**, and <kbd data-command="search-genres">Ctrl+Shift+4</kbd> searches **Genres** or **Titles**. Choose a visit or title to go to its passage. In **Genres**, press <kbd data-command="append-genre">Enter</kbd> to write the next crumb in the highlighted genre, or <kbd data-command="genre-mentions">Ctrl+Enter</kbd> to see every mention of that genre in the document.
+**Search the navigation panel.** Press <kbd data-command="search-visit-history">Ctrl+Shift+3</kbd> to search **Visit History** or <kbd data-command="search-genres">Ctrl+Shift+4</kbd> to search **Genres** or **Titles**. Choose a visit or title to go to its passage. In **Genres**, press <kbd data-command="append-genre">Enter</kbd> to write the next crumb in the highlighted genre or <kbd data-command="genre-mentions">Ctrl+Enter</kbd> to see every mention of that genre.
+
+In Crumb mode, **Tools → Shuffle genres** gives each open collection its own random order for the session. Filtering, changing tabs, and switching to numerical order and back preserve that order. Clear the option to restore alphabetical order. Select it again for a new shuffle. The numbers in the manuscript stay as written.
 
 In a sidebar, Bookmarks, or Insert Symbol, a filled search field shows a **Clear Search** button. From the keyboard, select all (**Ctrl+A**, or **Command+A** on a Mac) and press **Backspace** to clear the field and keep focus there.
 
-Each group of names occupies one line in its `.pretty.characters.txt` or `.pretty.recurring.txt` companion file. The first name sets the alphabetical order. For example, `"Fox, Captain", Red Fox, Captain Fox` gives one character three names. Use double quotes around a name that contains a comma. In Add or Edit, **Exclude from autocomplete** turns off automatic and on-demand <kbd data-command="complete-name">F5</kbd> suggestions for that entry. You can still find, underline, and insert its names, and spell check continues to accept them. That preference travels with the list.
+**Group alternate names.** Separate names with commas in the Add or Edit dialog. Put double quotes around a name containing a comma. For example, `"Fox, Captain", Red Fox, Captain Fox` gives one character three names. The first determines where the entry appears in alphabetical order. Each group occupies one line in the [Characters or Recurring companion file](#what-travels-with-your-document).
 
-Suppose *María* is the only name in your lists that begins with `Mar`. In Writing View, type `Mar` just before a comma. You’ll see `María,` with the caret after the `r`. The two suggested letters, `ía`, appear in the same dim color as a proposed list number. Press <kbd data-command="complete-name">F5</kbd> to accept them. The letters take on the color of your writing and stay in place, even if the name wraps to the next line. One <kbd data-command="undo">Ctrl+Z</kbd> leaves `Mar,`.
+Select **Exclude from autocomplete** to suppress both automatic suggestions and those requested with <kbd data-command="complete-name">F5</kbd> for this entry. You can still find, underline, and insert its names. Spell check still accepts them. This choice travels with the list.
+
+**Complete a name.** Suppose *María* is the only name in your lists that begins with `Mar`. In Writing View, type `Mar` just before a comma. You’ll see `María,` with the caret after the `r`. The two suggested letters, `ía`, appear in the same dim color as a proposed list number. Press <kbd data-command="complete-name">F5</kbd> to accept them. The letters take on the color of your writing and stay in place, even if the name wraps to the next line. One <kbd data-command="undo">Ctrl+Z</kbd> leaves `Mar,`.
 
 To dismiss a suggestion, press <kbd data-command="cancel-writing">Escape</kbd> or move the caret elsewhere. Until you accept the ending, the manuscript still reads `Mar,`. That’s what you’ll find, copy, save, back up, and export. Suggested letters never enter your word count.
 
-Automatic completion starts after three characters by default. A letter or digit immediately after the caret blocks the suggestion. When several names fit, <kbd data-command="complete-name">F5</kbd> opens a list. Choose with the arrows and <kbd data-command="completion-accept">Enter</kbd>, or dismiss the list with <kbd data-command="completion-dismiss">Escape</kbd>. **Settings → Terms** controls completion for each list independently (**Automatic**, **On demand**, or **Off**), its minimum prefix length, and underline color. Each list also has an underline setting (**All mentions**, **Current group only**, or **Off**).
+By default, automatic suggestions start after three characters. A letter or digit immediately after the caret blocks a suggestion. When several names fit, <kbd data-command="complete-name">F5</kbd> opens a list. Choose with the arrows and <kbd data-command="completion-accept">Enter</kbd>, or dismiss it with <kbd data-command="completion-dismiss">Escape</kbd>.
 
-Put the cursor on or immediately after a name. <kbd data-command="previous-mention">F6</kbd> finds the previous mention under any name in the same entry. <kbd data-command="next-mention">Shift+F6</kbd> finds the next. When a name belongs to several entries, you can choose which one to follow. <kbd data-command="follow-link-reference-or-mention">Ctrl+Shift+J</kbd> or **Ctrl+click** follows a numbered reference such as `Cranolo 200` in Crumb mode, or goes to the previous mention of a name in either mode. **Ctrl+Shift+click** goes forward. On a Mac, **Command+click** and **Command+Shift+click** also work. Jumps stop at the first or last mention. <kbd data-command="go-back">Alt+Left or F2</kbd> returns you to where you were writing, even if you clicked a word several lines away. <kbd data-command="go-forward">Alt+Right or Shift+F2</kbd> moves forward again.
+In **Settings → Terms**, set **Completion** to **Automatic**, **On demand**, or **Off** for each list. Set **Underlining** to **All mentions**, **Current group only**, or **Off** for each list. Both lists share the **Underline color** and **Minimum prefix length**, the number of characters you type before suggestions begin.
 
-Names match regardless of capitalization or the use of curly or straight apostrophes. A longer name covers a shorter name inside the same mention. If you’ve listed both `Inspector Goose` and `Goose`, “Inspector Goose saluted a goose” has two matches. The results, underlines, and navigation all follow this rule. Each result shows the matched text in bold in its surrounding passage. Hover over any column in an **Occurrences** row to read its whole paragraph or crumb. The hint wraps to about 70 characters per line and bolds every match for the selected term, including its other names. For a very long paragraph, move the pointer into the hint and scroll to read the rest. In Crumb mode you can follow or find a genre such as *Night Audit* anywhere it appears. Genres use the underline setting for **Recurring** and stay out of autocomplete.
+**Follow a name.** Put the caret on or immediately after a name. <kbd data-command="previous-mention">F6</kbd> finds the previous mention under any name in the same entry. <kbd data-command="next-mention">Shift+F6</kbd> finds the next. When a name belongs to several entries, you can choose which one to follow.
 
-American English spell check uses the Hunspell en_US dictionary and is on by default. Press <kbd data-command="correct-word-at-caret">Ctrl+.</kbd> on a misspelled word, select a suggestion with the arrow keys and press **Enter** to replace that occurrence, or **Escape** to leave it alone. In Generic mode it checks all ordinary prose, even a line that looks like a numbered crumb header. Press <kbd data-command="next-spelling-issue">F8</kbd> to review a possible mistake. Choose a suggestion, replace one or all occurrences, ignore the word once or throughout the document, or add it to the dictionary. <kbd data-command="manuscript-dictionary">Ctrl+Shift+D</kbd> opens **Manuscript Dictionary** for the current document. Its `.pretty.dictionary.txt` companion file holds one word per line, and capitalization doesn’t affect matching.
+<kbd data-command="follow-link-reference-or-mention">Ctrl+Shift+J</kbd> or **Ctrl+click** follows a numbered reference such as `Cranolo 200` in Crumb mode, or goes to the previous mention of a name in either mode. **Ctrl+Shift+click** goes forward. On a Mac, **Command+click** and **Command+Shift+click** also work. Jumps stop at the first or last mention. <kbd data-command="go-back">Alt+Left or F2</kbd> returns you to where you were writing, even if you clicked a word several lines away. <kbd data-command="go-forward">Alt+Right or Shift+F2</kbd> moves forward again.
 
-Spell check accepts complete names in **Characters** and **Recurring**, as well as complete genre names in Crumb mode. To recognize a shorter name on its own, add it as another name in the entry. Straight and curly apostrophes both work in contractions such as `I’m`. Adding `Hedberg` also accepts `Hedberg’s` and `Hedberg's`. Web addresses are skipped. Use <kbd data-command="settings">Ctrl+,</kbd> to open Settings and switch spell check on or off.
+Names match regardless of capitalization or the use of curly or straight apostrophes. When two names overlap, the longer match wins. If you’ve listed both `Inspector Goose` and `Goose`, “Inspector Goose saluted a goose” has two matches. The results, underlines, and navigation all follow this rule.
+
+Each result shows the matched text in bold in its surrounding passage. Hover over any column in an **Occurrences** row to read its whole paragraph or crumb. The hint wraps to about 70 characters per line and bolds every match for the selected term, including its other names. For a very long paragraph, move the pointer into the hint and scroll to read the rest.
+
+In Crumb mode you can follow or find a genre such as *Night Audit* anywhere it appears. Genres use the underline setting for **Recurring** and stay out of autocomplete.
+
+**Check spelling.** Pretty Writer™ checks American English by default, using Hunspell’s American English dictionary (`en_US`). In Generic mode it checks ordinary prose even when a line resembles a numbered crumb header.
+
+- Press <kbd data-command="correct-word-at-caret">Ctrl+.</kbd> on a flagged word. Choose a correction with the arrows and press **Enter** to replace that occurrence or **Escape** to leave it alone.
+- Press <kbd data-command="next-spelling-issue">F8</kbd> to review the next possible mistake. Choose a suggestion or type a correction. You can replace one or all occurrences, ignore the word once or throughout the document, or add it to the manuscript dictionary.
+- Press <kbd data-command="add-word-at-caret-to-dictionary">Ctrl+Shift+F8</kbd> on a flagged word to open a confirmation window. Check the spelling. **Add** accepts that spelling throughout this manuscript. **Cancel** or Escape leaves the dictionary unchanged.
+- Press <kbd data-command="manuscript-dictionary">Ctrl+Shift+D</kbd> to open **Manuscript Dictionary**. The `.pretty.dictionary.txt` companion file holds one word per line. Matching ignores capitalization.
+
+Spell check accepts complete names in **Characters** and **Recurring**, as well as complete genre names in Crumb mode. To recognize a shorter name on its own, add it as another name in the entry. Straight and curly apostrophes both work in contractions such as `I’m`. Adding `Hedberg` also accepts `Hedberg’s` and `Hedberg's`. Web addresses are skipped. Press <kbd data-command="settings">Ctrl+,</kbd> and use **Writing → Check American English spelling** to switch spell check on or off.
 
 ### Links, word selection, and dictionaries
 
-Web addresses appear underlined. **Ctrl+click** opens a link in your browser (**Command+click** also works on a Mac). With the cursor on the address, press <kbd data-command="follow-link-reference-or-mention">Ctrl+Shift+J</kbd>, or choose **Open Link** from the writing area’s context menu. An address starting with `www.` opens using HTTPS. A sentence-ending comma or period stays in the prose. A closing parenthesis that belongs to the address stays with the link.
+Web addresses appear underlined. **Ctrl+click** opens a link in your browser (**Command+click** also works on a Mac). With the cursor on the address, press <kbd data-command="follow-link-reference-or-mention">Ctrl+Shift+J</kbd>, or choose **Open Link** from the writing area’s context menu. For an address starting with `www.`, Pretty Writer™ supplies `https://`. A sentence-ending comma or period stays in the prose. A closing parenthesis that belongs to the address stays with the link.
 
-Double-click or press <kbd data-command="select-word-at-caret">Ctrl+2</kbd> to select a word. In `notwithstanding—not`, either word can be selected separately, and clicking the em dash selects the dash itself. Internal punctuation stays with words such as `O’Brien` and `well-read`.
+Double-click or press <kbd data-command="select-word-at-caret">Ctrl+2</kbd> to select a word. In `notwithstanding—not`, either word can be selected separately, and double-clicking the em dash selects the dash itself. Internal punctuation stays with words such as `O’Brien` and `well-read`.
 
-Press <kbd data-command="offline-thesaurus">F7</kbd> to look up the selection or the word at the cursor in the offline English thesaurus. Scroll through the alternatives by meaning, choose one with the arrow keys, and press <kbd data-command="thesaurusReplace">Enter</kbd> to replace the original wording in one undo step. <kbd data-command="thesaurus-copy">Ctrl+C</kbd> copies the alternative, <kbd data-command="thesaurusQuery">Ctrl+L</kbd> looks up another word, and <kbd data-command="dialog-close">Escape</kbd> closes the window. For a word such as `doctor`, choose the meaning you intend before picking an alternative.
+Press <kbd data-command="offline-thesaurus">F7</kbd> to look up the selection or the word at the cursor in the offline English thesaurus. Scroll through the alternatives by meaning, choose one with the arrow keys, and press <kbd data-command="thesaurusReplace">Enter</kbd> to replace the original wording in one undo step. <kbd data-command="thesaurus-copy">Ctrl+C</kbd> copies the alternative, <kbd data-command="thesaurusQuery">Ctrl+L</kbd> looks up another word, and <kbd data-command="dialog-close">Escape</kbd> closes the window. If you look up another word in the same window, **Replace** still applies to the original passage. Check the wording beside **Replace** first.
 
 Select a phrase or put the cursor on a word. Press <kbd data-command="dictionary">Ctrl+Shift+L, D</kbd> for the dictionary, <kbd data-command="dictionary-synonyms">Ctrl+Shift+L, S</kbd> for the entry’s synonyms, or <kbd data-command="thesaurus">Ctrl+Shift+L, T</kbd> for the thesaurus. Release the first combination before pressing the second key. You can also choose a destination under **Tools → Look Up in Merriam-Webster**. These commands send the selected term to Merriam-Webster. The built-in thesaurus and spelling tools work offline.
 
 ## Statistics and daily count
 
-<kbd data-command="manuscript-statistics">Ctrl+Shift+I</kbd> opens **Manuscript Statistics**. It shows the number of crumbs or nonblank paragraphs, the total word count, and the average words per crumb or paragraph to two decimal places. <kbd data-command="statistics-copy">Ctrl+C</kbd> copies all three figures with their labels and your usual thousands separators.
+<kbd data-command="manuscript-statistics">Ctrl+Shift+I</kbd> opens **Manuscript Statistics** for the current tab. It shows the number of crumbs or nonblank paragraphs, the total word count, and the average words per crumb or paragraph to two decimal places. <kbd data-command="statistics-copy">Ctrl+C</kbd> copies all three figures with their labels and your usual thousands separators.
 
-In Crumb mode the daily counter tracks how many of today’s new crumbs remain. In Generic mode it shows the net change in words. Pretty Writer™ remembers each document’s counts on this computer between sessions. A new local date starts a new count. To set a starting figure, open **Tools → Set Today’s Count**, enter the value, and press <kbd data-command="set-count">Enter</kbd>. **Reset to Zero** fills in zero for you to confirm. Generic mode accepts negative numbers. Further edits, including Undo, count from the figure you set.
+In Generic mode, the daily counter shows the change in your word count. Add 100 words and cut 120, and the counter shows −20. In Crumb mode, it counts the new crumbs you wrote today that are still in the manuscript. Pretty Writer™ remembers each manuscript’s count on this computer and starts a new count when the local date changes.
+
+To correct today’s figure, choose **Tools → Set Today’s Count…**, enter a whole number, and press <kbd data-command="set-count">Enter</kbd>. Generic mode accepts negative numbers. **Reset to Zero** enters zero for you to confirm. Further edits, including Undo, count from the figure you set.
 
 ## Bookmarks and saves
 
-To save automatically as you write, turn on **Save live while typing** in **Settings → Writing**. Use **Save interval (seconds)** to choose how often to save. You can save immediately with **File → Save** or <kbd data-command="save">Ctrl+S</kbd>. Live saving starts enabled. The default interval is 300 seconds (five minutes).
+**Mark a passage.** Press <kbd data-command="add-bookmark">Ctrl+Shift+B</kbd> to bookmark the current line. Choose a category and give the bookmark a name, or press <kbd data-command="bookmark-store">Enter</kbd> to use the next number in the last category. Press <kbd data-command="bookmarks">Alt+B</kbd> (Ctrl+Shift+F7 by default on a Mac) to search your bookmarks as a tree or a list. Each bookmark shows its line number and the crumb title or opening words of the paragraph. A category with one bookmark takes you straight to it.
 
-<kbd data-command="add-bookmark">Ctrl+Shift+B</kbd> bookmarks the current line. Choose a category and give the bookmark a name, or press <kbd data-command="bookmark-store">Enter</kbd> to use the next number in the last category. <kbd data-command="bookmarks">Alt+B</kbd> (Ctrl+Shift+F7 by default on macOS) opens your bookmarks as a searchable tree or list. Each one shows its line number and crumb title or the start of its paragraph. A category with one bookmark opens that bookmark directly. Insert a paragraph above a bookmarked line 200 and the bookmark moves to 201. Delete the bookmarked line and it points to the following line. At the end of the file it moves to the last remaining line, or line 1 in an empty document. Undo and Redo move bookmarks with the edit. To move one deliberately, place the manuscript caret at its new paragraph or crumb, open Bookmarks, select the bookmark, and choose **Move**. Its name and category stay the same. Hover over any button for an explanation.
+Insert a paragraph above a bookmarked line 200 and the bookmark moves to 201. Delete the bookmarked line and the bookmark moves to the following line. At the end of the manuscript it moves to the last remaining line, or line 1 in an empty document. Undo and Redo move bookmarks with the edit.
 
-For `Harbor.pretty.txt`, bookmarks live in `Harbor.pretty.bookmarks.json` beside the manuscript. Context from the surrounding writing helps locate a passage after editing in another program. If those clues disappear, the editor uses the nearest valid saved line. **Save As** carries bookmarks, Characters, Recurring, and the spelling dictionary to the new filename.
+To move a bookmark yourself, place the caret in the new paragraph or crumb, open **Bookmarks**, select the bookmark, and choose **Move**. Its name and category stay the same. Hover over any button for an explanation.
 
-**Compare with Startup Backup** opens a read-only view of the paragraphs that have changed since this file was opened. The backup appears on the left and your current text on the right. Use <kbd data-command="backup-next">F3</kbd> and <kbd data-command="backup-previous">Shift+F3</kbd> to move through changes, <kbd data-command="backup-reload">F5</kbd> to compare again after editing, or <kbd data-command="dialog-close">Escape</kbd> to close the comparison.
+For `Harbor.pretty.txt`, Pretty Writer™ saves bookmarks in `Harbor.pretty.bookmarks.json` beside the manuscript. The surrounding words help locate a bookmarked passage after you edit the manuscript in another program. If those clues disappear, the editor uses the saved line number or the nearest remaining line. **Save As** copies the [companion files](#what-travels-with-your-document) under the new name.
 
-Pretty Writer™ makes a dated backup beside each named manuscript when you open it if **Make a backup before editing** is on. When you close a tab, close a window, or quit, **Unsaved Changes** lists the manuscripts that still need to be saved. **Save and Close** is the default choice.
+**Save while typing.** A dot before a tab’s name means the manuscript or a companion has unsaved changes. Choose **File → Save** or press <kbd data-command="save">Ctrl+S</kbd> to save now.
 
-- **Save and Close** saves your latest edits, then closes the manuscript. An untitled manuscript needs a filename when you close its tab. When you close a window with **Restore open windows and tabs at startup** turned on, the dialog lists the untitled manuscripts that will reopen as drafts. If you cancel the filename dialog or a save fails, your manuscript stays open.
-- **Discard and Close** keeps the last successful save of a named manuscript, including any edits already saved while you typed. An untitled draft you discard will not reopen. If you edit a manuscript after the dialog opens, Pretty Writer™ keeps the manuscript open so you can review the new edits.
-- **Keep Editing** returns you to the same place in your manuscript and keeps any text you selected. Pressing **Escape** or closing the dialog has the same effect.
+Under **Settings → Writing**, **Save live while typing** is on by default. **Save interval (seconds)** starts at 300 seconds, or five minutes. Each manuscript’s interval starts with its first unsaved edit. When a save is due, Pretty Writer™ waits briefly for a pause. If you keep typing, it saves between edits. You can keep working throughout.
 
-If a named manuscript changes in another application, Pretty Writer™ preserves that application’s changes. A notice identifies the manuscript and tells you whether Pretty Writer™ saved a recovery draft. Choose **File → Save As** and enter a different filename to keep your own edits. After an unexpected exit, Pretty Writer™ reopens available recovery drafts. Choose **File → Save As** to give a recovered draft a name.
+For a named manuscript, automatic saves update the file you opened. For an untitled manuscript, they keep a recovery draft on this computer. Use **Save** to choose a permanent name and folder.
+
+**Compare with the original.** By default, **Settings → Writing → Make a backup before editing** creates a dated `.bak` copy beside an existing manuscript when you open it. Keep independent backups of the manuscript, its companion files, and any pictures.
+
+Choose **Tools → Compare with startup backup…** to review changed passages. The backup appears on the left and the current manuscript on the right. The comparison is read-only. Use <kbd data-command="backup-next">F3</kbd> and <kbd data-command="backup-previous">Shift+F3</kbd> to move through changes, <kbd data-command="backup-reload">F5</kbd> to refresh the comparison after editing, and <kbd data-command="dialog-close">Escape</kbd> to close it.
+
+**Close a tab, a window, or Pretty Writer™.** If changes are still waiting to be saved, **Unsaved Changes** lists the affected manuscripts.
+
+- **Save and Close** is the default. It saves your latest edits before closing. If you close an untitled tab, choose a filename. If you close a window with **Restore open windows and tabs at startup** on, the dialog lists the untitled manuscripts that will reopen as drafts. If you cancel the filename dialog or a save fails, the manuscript stays open.
+- **Discard and Close** discards only changes since the last successful save. **Edits already saved automatically stay in the named manuscript.** A discarded untitled draft will not reopen. If you edit a manuscript after the dialog opens, Pretty Writer™ keeps it open so you can review the new edits.
+- **Keep Editing** takes you back to the same place with your selection intact. Pressing **Escape** or closing the dialog does the same.
+
+**Keep both versions after a conflict.** If another program changes a manuscript you have open, Pretty Writer™ preserves that program’s changes. A notice identifies the manuscript and says whether Pretty Writer™ saved a recovery draft. Choose **File → Save As…** and enter a different filename to keep your edits too.
+
+**After an unexpected exit**, Pretty Writer™ reopens available recovery drafts at startup. Review each recovered draft and choose **File → Save As…** to give it a name.
 
 ## About the Author
 
@@ -1157,7 +1205,7 @@ LC_ALL=en_US.UTF-8 DICPATH="$resources/dictionaries" PRETTYWRITER_THESAURUS_DIR=
 open "$app"
 ~~~
 
-The [macOS release build](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/.github/workflows/macos.yml) builds each architecture separately, combines both in a universal app, and makes a disk image. The local commands above produce a single native app with an ad hoc signature.
+The [macOS release build](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/.github/workflows/macos.yml) builds each architecture separately, combines both in a universal app, and makes a disk image. The local commands above produce a single native app with an ad hoc signature. On Intel, Homebrew may have to compile some dependencies. The release workflow uses [a snapshot with prebuilt Intel packages](https://github.com/Homebrew/homebrew-core/commit/45664e46330aca20130f0859d9909dec26ae9ae3) on a fresh build machine.
 
 #### Build on Windows
 

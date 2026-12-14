@@ -28,8 +28,24 @@ jobs:
       - name: Install build dependencies
         run: |
           test "$(uname -m)" = "${{ matrix.cpu }}"
-          brew install glib hunspell libarchive pkgconf ninja
-          if [[ $(uname -m) == arm64 ]]; then brew reinstall --force-bottle glib; fi
+          if [[ $(uname -m) == x86_64 ]]; then
+            # Use a snapshot that still has Intel bottles. Otherwise Homebrew
+            # tries to compile the toolchain before it can even install GLib.
+            revision=45664e46330aca20130f0859d9909dec26ae9ae3
+            core="$(brew --repository)/Library/Taps/homebrew/homebrew-core"
+            if [[ ! -d "$core/.git" ]]; then
+              git init "$core"
+              git -C "$core" remote add origin https://github.com/Homebrew/homebrew-core.git
+            fi
+            git -C "$core" fetch --no-tags --depth=1 https://github.com/Homebrew/homebrew-core.git "$revision"
+            git -C "$core" checkout --detach "$revision"
+            export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_FROM_API=1
+            export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+            brew install --force-bottle glib hunspell libarchive pkgconf ninja
+          else
+            brew install glib hunspell libarchive pkgconf ninja
+            brew reinstall --force-bottle glib
+          fi
           python3 -m venv "$RUNNER_TEMP/aqt"
           "$RUNNER_TEMP/aqt/bin/python" -m pip install 'aqtinstall==3.3.0'
           "$RUNNER_TEMP/aqt/bin/aqt" install-qt mac desktop 6.8.3 clang_64 --archives qtbase --outputdir "$RUNNER_TEMP/Qt"
