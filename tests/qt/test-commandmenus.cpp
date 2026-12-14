@@ -584,11 +584,15 @@ void searching()
     CHECK(recent && waitFor([&] { return recent->hasFocus(); }));
     key(recent,Qt::Key_Escape);
     CHECK(!recent->isVisible());
+    w.resumeAfterPopup();
+    CHECK(waitFor([&] { return query->hasFocus(); }));
     query->setText("other");
     key(query,Qt::Key_Down,Qt::AltModifier);
     CHECK(waitFor([&] { return recent->hasFocus(); }));
     key(recent,Qt::Key_Return);
     CHECK(!recent->isVisible() && query->text()=="one");
+    w.resumeAfterPopup();
+    CHECK(waitFor([&] { return query->hasFocus(); }));
     key(query,Qt::Key_Escape);
     CHECK(waitFor([&] { return e->hasFocus(); }));
     Palette(w).execute("pretty-text-format-specification");

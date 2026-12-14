@@ -480,7 +480,10 @@ void auditSpelling(GuiAudit &audit, MainWindow &window)
     dismiss(review);
 
     const auto manuscriptFont = editor->font();
-    const auto restoreFont = qScopeGuard([&] { editor->setFont(manuscriptFont); });
+    const auto restoreFont = qScopeGuard([&] {
+        editor->setFont(manuscriptFont);
+        settle();
+    });
     useLargeManuscriptFont(editor);
     editorFocus(window);
     editor->jumpTo(typo + 1, false);
@@ -505,6 +508,9 @@ void auditSpelling(GuiAudit &audit, MainWindow &window)
         }
     });
     audit.require(opened, "The manuscript context menu was visible");
+    // Let Qt finish processing the popup's dismissal at the original size
+    // before the editor lays out the manuscript again at the normal size.
+    settle();
 }
 
 void auditWritingAids(GuiAudit &audit, MainWindow &window)
@@ -513,18 +519,18 @@ void auditWritingAids(GuiAudit &audit, MainWindow &window)
     if (audit.wantsView("startup-backup")) {
         const auto original = editor->textCursor();
         const int anchor = original.anchor(), caret = original.position();
-        editor->jumpTo(0, false);
-        auto passage = editor->textCursor();
-        passage.movePosition(QTextCursor::EndOfBlock);
-        editor->setTextCursor(passage);
+        const auto first = editor->document()->firstBlock();
+        editor->jumpTo(first.position() + first.length() - 1, false);
         editor->insertLiteral(QStringLiteral(" The dome closes at midnight."));
         const auto restore = qScopeGuard([&] {
             editor->undo();
             editor->selectRange(anchor, caret, false);
         });
+        qInfo() << "Opening the startup comparison after editing the first paragraph";
         action(topMenu(window, "Tools"), "Compare with startup backup…")->trigger();
         auto *dialog = visible<QDialog>(window, "backupComparisonDialog");
         auto *changes = visible<QListWidget>(*dialog, "backupChanges");
+        qInfo() << "Startup comparison shows" << changes->count() << "changed passages";
         audit.require(changes->count() > 0 && changes->currentRow() >= 0,
                       "The startup comparison displays an actual changed passage");
         audit.capture("startup-backup", dialog);
@@ -861,6 +867,7 @@ void auditWindows(GuiAudit &audit, MainWindow &window)
         if (std::none_of(views.cbegin(), views.cend(), [&](const QString &view) {
             return audit.wantsView(view);
         })) return;
+        qInfo().noquote() << "Checking" << views.join(", ");
         try {
             editorFocus(window);
             scenario();
@@ -872,6 +879,9 @@ void auditWindows(GuiAudit &audit, MainWindow &window)
         for (auto *dialog : dialogs) if (dialog->isVisible()) dialog->reject();
         settle();
     };
+    // Compare the freshly opened manuscript with its startup backup before
+    // other scenarios alter the selection, edit companion files or resize text.
+    inspect({"startup-backup", "offline-thesaurus", "today-count"}, [&] { auditWritingAids(audit, window); });
     inspect({"document-menu", "document-menu-edit", "document-menu-navigate", "document-menu-view", "document-menu-window", "macos-menu-bar"},
             [&] { auditMenus(audit, window); });
     inspect({"search-and-replace", "search-modes", "recent-searches"}, [&] { auditSearch(audit, window); });
@@ -893,7 +903,6 @@ void auditWindows(GuiAudit &audit, MainWindow &window)
         inspect(views, [&] { auditSynonyms(audit, window, name); });
     }
     inspect({"spelling", "dictionary", "editor-context-menu", "spelling-menu"}, [&] { auditSpelling(audit, window); });
-    inspect({"offline-thesaurus", "today-count", "startup-backup"}, [&] { auditWritingAids(audit, window); });
     inspect({"symbols", "symbols-emoji"}, [&] { auditSymbols(audit, window); });
     inspect({"name-completion"}, [&] { auditNameCompletion(audit, window); });
     inspect({"file-open", "file-save-as"}, [&] { auditFiles(audit, window); });

@@ -204,12 +204,16 @@ def check(app, run):
         prose = prose.replace("─ The Moon tonight ─", "─ ─ The Moon tonight")
         save_and_check(prose, terminal=False)
         keyboard("key", "--clearmodifiers", "ctrl+Prior")
-        keyboard("key", "--clearmodifiers", "ctrl+shift+F9")
+        # On this Xvfb keymap, asking xdotool for F9 by name also pressed
+        # Alt (Wayland key 56). Use the physical X11 evdev keycodes so only
+        # the requested modifiers reach the editor through Weston.
+        f9, f12 = 75, 96
+        keyboard("key", "--clearmodifiers", f"ctrl+shift+{f9}")
         wait_for("Switch Manuscript View", lambda: last_command() == "switchManuscriptView")
         before_delete = delete_once()
         save_and_check(prose, terminal=False, read_only_since=before_delete)
 
-        keyboard("key", "--clearmodifiers", "shift+F12")
+        keyboard("key", "--clearmodifiers", f"shift+{f12}")
         wait_for("Edit Pretty Text", lambda: last_command() == "editPrettyText")
         delete_once()
         save_and_check(prose[1:], terminal=False)
