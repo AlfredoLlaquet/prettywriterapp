@@ -37,6 +37,8 @@ The next candidate supplies the physical F9 and F12 keys on the virtual X11 keyb
 
 **Candidate 4.** [99ad966](https://github.com/AlfredoLlaquet/prettywriterapp/commit/99ad966e6a6160ba78290573e1d18a6d82e05192) — [49215339913 for desktop installers](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49215339913), [49215336293 for duplicate build skipped by design](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49215336293), [49215336322 for manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49215336322). The release branch selects this exact commit. Read the job results before advancing the public branch.
 
+**Retry for the FreeBSD 14.4 build.** In [run 49215339913](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49215339913), Ubuntu downloaded its package lists. An unrelated Microsoft package repository [returned HTTP 403](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49215339913/job/151404453573). The job stopped before the virtual machine started. Retry the affected job and its dependent installations. If the host still cannot refresh its package lists, restrict the refresh to Ubuntu’s own repositories. The release and manuscript checks remain in progress.
+
 ## Project 6 complete · Right-click menu, Command Palette and FreeBSD delivery · December 13, 2026
 
 ### Release status
