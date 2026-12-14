@@ -102,6 +102,19 @@ QFileDialog *visibleSaveAs(QWidget *window)
     return nullptr;
 }
 
+bool dialogReady(QDialog *dialog)
+{
+    // On Wayland, Qt can show a dialog before the desktop delivers its
+    // first frame and keyboard focus. A writer can answer it only then.
+    const auto *surface = dialog ? dialog->windowHandle() : nullptr;
+    if (!surface || !surface->isExposed()) return false;
+    // The X11 test display has no window manager to activate a modeless
+    // Save As dialog. Cancel is available by mouse as soon as it appears.
+    if (!dialog->isModal() && QGuiApplication::platformName() == "xcb") return true;
+    const auto *focused = QApplication::focusWidget();
+    return dialog->isActiveWindow() && focused && focused->window() == dialog;
+}
+
 void captureWindow(QWidget *window, const QDir &directory, const QString &name)
 {
     window->grab().save(directory.filePath(name + ".png"));
@@ -290,11 +303,21 @@ QString perform(const QJsonObject &s, QWidget *w) {
         source.close();
         QTimer choose;
         choose.setInterval(15);
+        QElapsedTimer opening;
+        opening.start();
+        QString error;
         QObject::connect(&choose,&QTimer::timeout,[&] {
             auto *picker=qobject_cast<QFileDialog *>(QApplication::activeModalWidget());
             if (!picker) return;
             auto *filename=picker->findChild<QLineEdit *>("fileNameEdit");
-            if (!filename) return;
+            if (opening.elapsed() >= 9000) {
+                choose.stop();
+                error = dialogReady(picker) ? "Open as Pretty Text could not select the test manuscript."
+                                            : "The Open as Pretty Text dialog did not receive keyboard focus.";
+                picker->reject();
+                return;
+            }
+            if (!filename || !dialogReady(picker)) return;
             picker->setDirectory(QFileInfo(sibling).absolutePath());
             filename->setText(QFileInfo(sibling).fileName());
             if (picker->selectedFiles()!=QStringList{sibling}) return;
@@ -302,7 +325,8 @@ QString perform(const QJsonObject &s, QWidget *w) {
             static_cast<QDialog *>(picker)->accept();
         });
         choose.start();
-        return perform({{"action","menu"},{"value","File|Open as Pretty Text…"}},w);
+        const auto result = perform({{"action","menu"},{"value","File|Open as Pretty Text…"}},w);
+        return error.isEmpty() ? result : error;
     } else if (op == "backup") {
         const auto error=perform({{"action","menu"},{"value","Tools|Compare with startup backup…"}},w);
         if (!error.isEmpty()) return error;
@@ -455,8 +479,8 @@ QString perform(const QJsonObject &s, QWidget *w) {
         // A named tab may still be saving when the writer confirms closing
         // the group. The untitled tab's chooser opens after that write.
         QFileDialog *chooser = nullptr;
-        if (!waitFor([&] { return (chooser = visibleSaveAs(w)) != nullptr; }, 9000))
-            return "Save Manuscript As did not open.";
+        if (!waitFor([&] { return dialogReady(chooser = visibleSaveAs(w)); }, 9000))
+            return chooser ? "Save Manuscript As did not receive keyboard focus." : "Save Manuscript As did not open.";
         chooser->reject();
     } else return editingAction(s,w,e);
     return {};

@@ -130,10 +130,19 @@ QString interactWithPicture(QWidget *window, QPlainTextEdit *editor, const QJson
     }
 
     QTimer poll;
+    QElapsedTimer opening;
+    opening.start();
     QString problem="The picture dialog did not open.";
     QObject::connect(&poll,&QTimer::timeout,[&] {
         auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
         if (!dialog || !dialog->isVisible()) return;
+        if (!dialogReady(dialog)) {
+            if (opening.elapsed() < 9000) return;
+            poll.stop();
+            problem = "The picture dialog did not receive keyboard focus.";
+            dialog->reject();
+            return;
+        }
         poll.stop();
         auto *source = dialog->findChild<QLineEdit *>("imageAddress");
         const auto choices = dialog->findChildren<QComboBox *>();

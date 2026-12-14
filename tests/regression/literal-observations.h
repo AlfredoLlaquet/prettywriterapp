@@ -121,6 +121,7 @@ QString checkReader(QTextDocument *document, QPlainTextEdit *writer, QTextBrowse
         else help->setTextCursor(selected);
         auto *clipboard = QApplication::clipboard();
         QString error;
+        QString text;
         if (nativeCopy) {
             // On the isolated Plasma X11 desktop, give each copy a real
             // keyboard event and let Qt process the clipboard handoff.
@@ -128,23 +129,33 @@ QString checkReader(QTextDocument *document, QPlainTextEdit *writer, QTextBrowse
             if (!writing) help->setFocus();
             if (!waitFor([&] { return target->hasFocus(); }))
                 return "The reference reader did not receive keyboard focus for Copy.";
-            bool changed = false;
+            // Plasma can take ownership before xdotool exits. Read the
+            // first clipboard update from this program, never an update
+            // from the desktop's clipboard manager or a later shortcut.
+            bool copied = false;
             QProcess keys;
-            QObject::connect(clipboard, &QClipboard::dataChanged, &keys, [&] { changed = true; });
+            QObject::connect(clipboard, &QClipboard::dataChanged, &keys, [&] {
+                if (copied || !clipboard->ownsClipboard()) return;
+                copied = true;
+                text = clipboard->text();
+            });
             keys.start("xdotool", {"key", "--delay", "25", "ctrl+c"});
-            if (!waitFor([&] { return keys.state() == QProcess::NotRunning && changed; }, 3000)
+            if (!waitFor([&] { return keys.state() == QProcess::NotRunning && copied; }, 3000)
                 || keys.exitStatus() != QProcess::NormalExit || keys.exitCode() != 0)
                 error = "X11 did not complete Copy for " + example["name"].toString() + ".";
-        } else if (writing) writer->copy();
-        else help->copy();
-        const auto text = clipboard->text();
+        } else {
+            if (writing) writer->copy();
+            else help->copy();
+            text = clipboard->text();
+        }
         const auto actual = publicationHash(text);
         if (example.contains("opening") && (text != example["opening"].toString() || text.toUcs4().size() != 100))
             error = QString("Expected [%1], copied [%2] (%3 code points).")
                 .arg(example["opening"].toString(),text).arg(text.toUcs4().size());
         copies.append(QJsonObject{{"name", example["name"]}, {"nativeShortcut", nativeCopy},
                                   {"expected", example["bodySha256"]}, {"observed", actual},
-                                  {"ownsClipboard", clipboard->ownsClipboard()}, {"error", error}});
+                                  {"ownsClipboard", clipboard->ownsClipboard()},
+                                  {"clipboardAfterShortcut", publicationHash(clipboard->text())}, {"error", error}});
         output(report, QJsonDocument(copies).toJson());
         if (!error.isEmpty()) return error;
         if(actual!=example["bodySha256"].toString())

@@ -107,7 +107,9 @@ def file_commands():
             step("backup","",state(text,3),wait=True),
             step("menu","File|Save As…",{"text":text,"dirty":True,"saveAsVisible":True},wait=True),
             step("cancel-chooser","",dict(state(text,3),saveAsVisible=False),wait=True),
-            step("open-pretty-source","",{"text":"Source","dirty":False,"tabs":3,"focus":True},wait=True)], BEGIN
+            step("open-pretty-source","",dict(state("Source",6,dirty=False),tabs=3),wait=True),
+            step("type","X",state("SourceX",7),atFocus=True),
+            step("key","Ctrl+Z",dict(state("Source",6),redo=True))], BEGIN
 
 
 def settings():
