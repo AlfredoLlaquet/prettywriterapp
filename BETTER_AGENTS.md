@@ -8,17 +8,19 @@ The latest release is 0.7.0. Work on 0.8.0 is in progress. Created and directed 
 
 **Work on development only.** We started with [the Project 1 handoff](https://github.com/AlfredoLlaquet/prettywriterapp/commit/5128733e667c2d374896e52dd36606bf0ffd3819). Its source and tests match [the revision tested in Project 1](https://github.com/AlfredoLlaquet/prettywriterapp/commit/6823dc6aa935667b956400519dd054e2601fcfe3). Keep the Pretty Text v2 format, the originals in [the manuscript folders](tests/regression/manuscripts) and [their checksums](tests/regression/manuscripts/SHA256SUMS) unchanged. Leave main and the 0.7.0 downloads alone. Project 3 handles release verification and publication after Alfredo authorizes it.
 
-### Work in progress
+### Combined verification in progress
 
-All eight failures reproduced in 0.7.0. The first independent checks of the fixes passed for Markdown, editing and text conversion. The ten Markdown copies now have ten working return links and twenty correct pictures. The Openbox dialog stayed still for twenty openings. All 128 high MacRoman bytes matched Python in both directions. The original thirty checksums passed before testing. No GitHub Actions run has started.
+All eight failures reproduced in 0.7.0. All thirty original checksums passed before testing. In the [first combined build](https://github.com/AlfredoLlaquet/prettywriterapp/commit/236f7ecd1de44e2c837d85dbae5ad838cdf3337b), one test expected the old form of a Markdown anchor. The updated test checks both the identifier and the address that restores the link when Pretty Writer imports the document. All ten return links survived reimport. The short examples cover a repeated heading, a paragraph, emphasis next to punctuation and a main title across a divider.
 
-Before handing off, check internal destinations when Pretty Writer imports its own Markdown, finish the Down key test, and repeat the eleven Project 1 cases and these eight on the combined build. Run the Project 1 commands below plus the new tests in the file map. Record the results, revision and any remaining failures here. FreeBSD with KDE Plasma still needs a native desktop run.
+On X11, the desktop can add window decorations after activating the editor. Qt sometimes reported an obsolete frame while the Copy button stayed put. Read the margins from the native window and wait for placement to settle before measuring the result. The focused tests passed on Linux with Openbox and KWin. No GitHub Actions run has started.
+
+Next run the Project 1 commands below plus the independent readers and desktop tests in the file map. Record the results of all nineteen cases here. FreeBSD with KDE Plasma still needs a native run.
 
 ### Decisions for both projects
 
 - Give the Markdown writer the approved export name and the manuscript path. Resolve each local picture from the manuscript first. Make its address relative to the copy whenever possible. An unrelated picture beside the copy must never replace it. A reader that removes HTML anchors may disable links within the document. Explain both limitations in Help.
 - Use the destination that Pretty Writer already matched, including repeated titles and paragraphs. Use the same Markdown writer for short manuscripts and for passages around tables, dividers and fixed-width blocks. Keep an entire link together while changing the emphasis inside it.
-- Store window placement relative to the frame the desktop actually supplied. Continue a round bullet just like the other list markers. Keep Enter inside a fixed-width block, Down on its last line moves below it, and File → New paragraph appends after the last block.
+- Store window placement relative to the frame the desktop actually supplied. Continue a round bullet just like the other list markers. Enter adds a line inside a fixed-width block. Down on its last line moves below it. File → New paragraph appends after the last block.
 - Use the same MacRoman table in the preview, import and both text exporters. The operating system’s alternative names for MacRoman can give the wrong characters for two bytes even though converting back recovers those bytes. Python provides an independent test reference. Pretty Writer does not need Python to run.
 - Keep the existing rules for type sizes, blank lines, margins, picture gaps and tabs. [Settings](src/qt/preferences.cpp) and [Help](README.md) explain which choices affect exported copies.
 

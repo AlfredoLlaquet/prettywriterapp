@@ -1642,8 +1642,24 @@ void statisticsPlacement(const QString &settingsPath, bool restart)
     editor->loadText("Clock");
     window.activateManuscript(false);
     CHECK(until([&] { return editor->hasFocus(); }));
-    QGuiApplication::sync();
-    const auto editorFrame = window.frameGeometry();
+    // A window manager may activate the editor or its dialog before
+    // decorating and placing it. Measure the settled frame each time.
+    auto settled = [](QWidget *widget) {
+        QGuiApplication::sync();
+        auto *handle = widget->windowHandle();
+        auto frame = handle->frameGeometry();
+        QElapsedTimer unchanged;
+        unchanged.start();
+        CHECK(until([&] {
+            if (frame != handle->frameGeometry()) {
+                frame = handle->frameGeometry();
+                unchanged.restart();
+            }
+            return handle->isExposed() && handle->size() == widget->size() && unchanged.elapsed() >= 60;
+        }));
+    };
+    settled(&window);
+    const auto editorFrame = window.windowHandle()->frameGeometry();
     const auto summary = QStringLiteral("Paragraphs: 1\nTotal words: 1\nAverage words per paragraph: %1")
         .arg(QLocale().toString(1.0, 'f', 2));
     const bool positionsKnown = !QGuiApplication::platformName().startsWith("wayland");
@@ -1653,7 +1669,7 @@ void statisticsPlacement(const QString &settingsPath, bool restart)
         key(Qt::Key_I, Qt::ControlModifier | Qt::ShiftModifier);
         auto *dialog = window.findChild<QDialog *>("statisticsDialog");
         CHECK(dialog && until([&] { return dialog->isActiveWindow() && dialog->windowHandle()->isExposed(); }));
-        QGuiApplication::sync();
+        settled(dialog);
         return dialog;
     };
     auto close = [&] {
@@ -1679,7 +1695,7 @@ void statisticsPlacement(const QString &settingsPath, bool restart)
         for (auto *button : buttons->buttons())
             if (buttons->buttonRole(button) == QDialogButtonBox::ActionRole) copy = qobject_cast<QPushButton *>(button);
         CHECK(copy && copy->isVisible());
-        const auto frame = dialog->frameGeometry().topLeft();
+        const auto frame = dialog->windowHandle()->frameGeometry().topLeft();
         const auto size = dialog->size();
         const auto corner = copy->mapToGlobal(QPoint());
         report(cycle, restart ? "restarted" : "opened", frame, size, corner);
@@ -1688,7 +1704,7 @@ void statisticsPlacement(const QString &settingsPath, bool restart)
             originalCopy = corner;
             originalSize = size;
         }
-        CHECK(window.frameGeometry() == editorFrame);
+        CHECK(window.windowHandle()->frameGeometry() == editorFrame);
         CHECK(size == originalSize);
         if (positionsKnown) steady &= frame == originalFrame && corner == originalCopy;
         QApplication::clipboard()->clear();
@@ -1706,17 +1722,21 @@ void statisticsPlacement(const QString &settingsPath, bool restart)
 
     QPointer<QDialog> moved = open();
     const auto screen = moved->screen()->availableGeometry();
-    moved->resize(originalSize + QSize(50, 20));
+    const auto requested = originalSize + QSize(50, 20);
+    moved->resize(requested);
     moved->move(screen.topLeft() + QPoint(screen.width()/8, screen.height()/8));
-    QGuiApplication::sync();
-    const auto frame = moved->frameGeometry().topLeft();
+    CHECK(until([&] {
+        return moved->size() == requested && moved->windowHandle()->size() == requested &&
+            (!positionsKnown || moved->windowHandle()->frameGeometry().topLeft() != originalFrame);
+    }));
+    settled(moved);
+    const auto frame = moved->windowHandle()->frameGeometry().topLeft();
     const auto size = moved->size();
-    CHECK(size != originalSize && (!positionsKnown || frame != originalFrame));
     moved->hide();
     CHECK(saved().value("size").toSize() == size);
     CHECK(!positionsKnown || saved().value("position").toPoint() == frame);
     CHECK(open() == moved && moved->size() == size);
-    CHECK(!positionsKnown || moved->frameGeometry().topLeft() == frame);
+    CHECK(!positionsKnown || moved->windowHandle()->frameGeometry().topLeft() == frame);
     close();
     prefs.settings().sync();
 }

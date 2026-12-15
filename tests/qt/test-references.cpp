@@ -1,5 +1,6 @@
 #include "documentformats.h"
 #include "documentstore.h"
+#include "formattables.h"
 #include "inlinereferences.h"
 #include "mainwindow.h"
 #include "manuscripteditor.h"
@@ -347,13 +348,15 @@ void markdown(const QTemporaryDir &tmp)
     auto checkTarget = [&](const QString &label, const QString &before, const QString &after) {
         const auto id = prose.section("[" + label + "](#", 1).section(u')', 0, 0);
         CHECK(id.startsWith("PW_"));
-        CHECK(prose.contains(before + "<a id=\"" + id + "\"></a>" + after));
+        CHECK(prose.contains(before + "<a id=\"" + id + "\" data-pretty-address=\""));
+        CHECK(prose.contains("</a>" + after));
     };
     checkTarget("Notes", "## Notes\n\n## ", "*Notes*");
     checkTarget("Read", "\n\n", "**Open** the door");
     const auto imported = importFile(copy, Format::Markdown, {}, &error);
     CHECK(error.isEmpty());
     CHECK(imported.startsWith(InlineReferences::picture(picture, {}).repeated(2)));
+    CHECK(imported.contains("◖Notes◗ (#tit2\"Notes\"[2])\n◖Read◗ (#p\"Open the door\")"));
     ManuscriptEditor reader;
     reader.resize(600, 350);
     reader.loadText(imported);
@@ -369,6 +372,18 @@ void markdown(const QTemporaryDir &tmp)
     // Adding a divider must not switch to a different formatter.
     const auto divided = write(source + u'\n' + PrettyText::rule(PrettyText::DividerStyle::Double));
     CHECK(divided.startsWith(prose) && divided.contains("<hr data-pretty-divider=\"double\""));
+    const auto title = QStringLiteral("◖Back to the harbor◗ (#main\"Sea & sky\")\n")
+        + PrettyText::rule(PrettyText::DividerStyle::Fine) + "\n━ Sea & ◃sky▹ ━";
+    const auto addressed = write(title);
+    same(importFile(copy, Format::Markdown, {}, &error), title);
+    for (const auto *foreign : {"Other.pretty.txt#main&quot;Notes&quot;", "https://example.org",
+                                "#p&quot;Notes&quot;)◖Visit◗ (https://example.org/#p&quot;End&quot;"}) {
+        auto altered = addressed;
+        altered.replace("#main&quot;Sea &amp; sky&quot;", foreign);
+        CHECK(altered != addressed);
+        const auto references = InlineReferences::parse(fromMarkdown(altered, copy));
+        CHECK(references.size() == 1 && references.first().address.startsWith("#PW_"));
+    }
     const auto missing = write("◖◃Gone▹◗ (#tit1\"Absent\")\n● absent picture.png ○");
     CHECK(missing.startsWith("*Gone*\n") && missing.contains("![image](<../absent picture.png>)"));
     CHECK(notice.contains("Absent") && notice.contains("absent picture.png"));

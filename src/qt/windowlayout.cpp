@@ -31,10 +31,19 @@ QList<WindowLayouts *> &controllers()
     return live;
 }
 
+QRect frameOf(const QWidget *window)
+{
+    // QWidget can cache a frame measured before the desktop finished
+    // decorating the window. Ask the native window for the current margins.
+    if (const auto *handle = window->windowHandle())
+        return window->geometry().marginsAdded(handle->frameMargins());
+    return window->frameGeometry();
+}
+
 QVariantMap geometryOf(const QWidget *window)
 {
     const QScreen *screen = window->screen();
-    const auto frame = window->frameGeometry();
+    const auto frame = frameOf(window);
     const auto inside = window->geometry();
     return {{"size", inside.size()}, {"position", frame.topLeft()}, {"frameSize", frame.size()},
             {"clientOffset", inside.topLeft() - frame.topLeft()},
@@ -59,7 +68,7 @@ bool hasFloatingBounds(const QWidget *window)
     if (!window->screen() || (window->windowState() &
         (Qt::WindowMinimized | Qt::WindowMaximized | Qt::WindowFullScreen))) return false;
     const QRect work = window->screen()->availableGeometry();
-    const QRect frame = window->frameGeometry();
+    const QRect frame = frameOf(window);
     // KWin/Krohnkite gives normal windows tile rectangles; Qt's window state
     // alone cannot distinguish them. Include window decorations and allow for
     // compositor gaps and rounding. Wayland does not publish global positions.
@@ -167,8 +176,9 @@ public:
         // compositor. In particular, replaying a sibling's last tile sends
         // X11 a user-position hint and can make KWin vertically maximize it.
         // Older snapshots did not distinguish floating windows from tiles.
-        if (!manuscriptWindow(window) || (!anotherManuscriptIsVisible(window) &&
-            saved.value("floating").toBool()))
+        const bool manuscript = manuscriptWindow(window);
+        placing_ = manuscript || !saved.isEmpty();
+        if (!manuscript || (!anotherManuscriptIsVisible(window) && saved.value("floating").toBool()))
             applyGeometry(window, saved);
         lastGeometry_ = geometryOf(window);
         window->installEventFilter(this);
@@ -233,6 +243,7 @@ public:
         if (!previouslyHidden_) return;
         previouslyHidden_ = false;
         restoreParts();
+        placing_ = true;
         QScopedValueRollback<bool> restoring(applying_, true);
         // Retained tools (for example the bookmark manager) share preferences
         // with windows of the same type opened by a second manuscript.
@@ -264,8 +275,15 @@ protected:
     {
         if (watched != window_ || applying_) return false;
         switch (event->type()) {
+        case QEvent::WindowActivate:
+            placing_ = false;
+            break;
         case QEvent::Resize:
         case QEvent::Move:
+            // The desktop places a new window before handing it the keyboard.
+            // A second manuscript's assigned position must not replace the
+            // writer's floating layout. Keep deliberate moves and resizes.
+            if (placing_ && event->spontaneous()) break;
             if (window_->isVisible() && !(window_->windowState() & (Qt::WindowMinimized | Qt::WindowMaximized | Qt::WindowFullScreen))) {
                 geometryDirty_ = true;
                 timer_.start();
@@ -324,7 +342,7 @@ private:
     QList<LayoutPart *> parts_;
     QSet<LayoutPart *> dirtyParts_;
     QVariantMap lastGeometry_;
-    bool applying_ = false, geometryDirty_ = false, previouslyHidden_ = false;
+    bool applying_ = false, placing_ = false, geometryDirty_ = false, previouslyHidden_ = false;
 };
 
 WindowLayouts::WindowLayouts(QWidget *manuscript, QSettings &settings)

@@ -17,6 +17,7 @@
 #include <QThread>
 #include <QTreeWidget>
 #include <QVBoxLayout>
+#include <QWindow>
 #include <cstdio>
 #include <cstdlib>
 
@@ -42,11 +43,12 @@ void activate(QWidget &window)
     window.activateWindow();
     QElapsedTimer clock;
     clock.start();
-    while (!window.isActiveWindow() && clock.elapsed() < 5000) {
+    auto ready = [&] { return window.isActiveWindow() && window.windowHandle()->isExposed(); };
+    while (!ready() && clock.elapsed() < 5000) {
         events();
         QThread::msleep(2);
     }
-    CHECK(window.isActiveWindow());
+    CHECK(ready());
     QGuiApplication::sync();
 }
 
@@ -100,6 +102,7 @@ struct Bookmarks : QDialog {
         layout->addWidget(table);
         resize(440, 240);
         show();
+        activate(*this);
         events();
     }
     QTreeWidget *table;
@@ -169,7 +172,9 @@ void panelAndColumnLayouts(QSettings &settings)
         columns.earlier->click();
         columns.pixels->setValue(147);
         columns.dialog->close();
+        activate(tool);
         tool.resize(501, 312);
+        QGuiApplication::sync();
         events();
         tool.hide();
         first.hide();
@@ -249,7 +254,7 @@ void floatingAndTiledManuscripts(QSettings &settings)
         CHECK(first.size() == floating); // The first floating manuscript reopens at its saved size.
         // A tiler takes the full height, including decorations. New documents
         // must not inherit its exact requested size or top-left position.
-        const QSize decoration = first.frameGeometry().size() - first.size();
+        const QSize decoration = first.windowHandle()->frameGeometry().size() - first.size();
         first.move(work.topLeft());
         first.resize(work.width()/2 - decoration.width(), work.height() - decoration.height());
         events();
@@ -308,7 +313,7 @@ void unavailableDisplay(QSettings &settings)
         activate(restored);
         CHECK(restored.size() == QSize(410, 210));
         if (!QGuiApplication::platformName().startsWith("wayland"))
-            CHECK(restored.screen()->availableGeometry().contains(restored.frameGeometry()));
+            CHECK(restored.screen()->availableGeometry().contains(restored.windowHandle()->frameGeometry()));
     }
 }
 }

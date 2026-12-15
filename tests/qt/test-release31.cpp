@@ -213,7 +213,8 @@ void offlineHelp(MainWindow &window)
     const auto exportHelp = page->toPlainText();
     check(exportHelp.contains("MacRoman") && exportHelp.contains("Join lines of wrapped prose") &&
           exportHelp.contains("../Pier.png") && exportHelp.contains("HTML anchor") &&
-          exportHelp.contains("tab stops"), "Offline Help covers text conversion, Markdown links and export settings");
+          exportHelp.contains("data-pretty-address") && exportHelp.contains("tab stops"),
+          "Offline Help covers text conversion, Markdown links and export settings");
     filter->setText("Smart lists");
     check(page->toPlainText().contains("• Two") && page->toPlainText().contains("Continue list"),
           "Offline Help explains how to continue a round bullet");

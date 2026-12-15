@@ -158,6 +158,8 @@ A ◂bold▸ and ◃quiet▹ and ◂◃both▹▸.
             pictures(body, copy, expected)
         imported = convert(binary, env, source, copy, importing=True)
         assert re.findall(r"● (.+?) ○", imported) == [p.as_posix() for p in sources], imported
+        assert '◖Second notes◗ (#tit2"Notes"[2])\n◖The bell◗ (#p"Small bell")' in imported
+        assert "◖An◃-other▹ day◗" in imported and "◖The ◃captain’▹s day◗" in imported
 
 
 def main():
@@ -180,6 +182,9 @@ def main():
             copy = copies / (source.parent.name + ".md")
             convert(binary, env, source, copy)
             evidence[copy.name] = {reader: check_manuscript(source, copy, reader) for reader in READERS}
+            reopened = convert(binary, env, source, copy, importing=True)
+            title = evidence[copy.name]["commonmark"]["title"]
+            assert f"━ {title} ━" in reopened and f'(#main"{title}")' in reopened, copy
         assert len(evidence) == 10
         short_examples(binary, env, output / "Examples")
         (output / "evidence.json").write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
