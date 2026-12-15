@@ -27,9 +27,14 @@ The coordinator builds the program and makes one shared export set. The desktop 
 | [web_copies.py](tests/regression/web_copies.py), [markdown.py](tests/regression/markdown.py), [text_encodings.py](tests/regression/text_encodings.py) | Use Firefox, Pandoc, cmark, markdown-it and Python to check the web pages, Markdown, wrapping, table grids, cue sheet, bytes and rejected conversions. |
 | [packagesmoke.cpp](src/qt/packagesmoke.cpp), [test-installed-x11.sh](packaging/unix/test-installed-x11.sh) | Check Statistics, Help, saving a recovered draft and MacRoman in each installed build. Repeat desktop checks under an ordinary FreeBSD Plasma account with both light and dark colors. |
 
-The initial tests on Debian 13 with Qt 6.8.2 passed all 42 CMake checks and 127 installed editing states. The ten writing sessions totaled 14,087 words. Both additional defects passed independent checks. The final comparison, Make tests, package installations, upgrades and release are still pending. Microsoft Word has not been run.
+The Debian 13 build with Qt 6.8.2 passed all 42 CMake checks, the Make checks, eight release checks and 127 installed editing states. The ten writing sessions totaled 14,087 words. Both additional defects passed independent checks. The final package installations, upgrades and publication are pending. Microsoft Word has not been run.
 
 ### Publication record
+
+Both manual workflows started from [024f63c9b67c3528ae4e276adeb6089f9e82b944](https://github.com/AlfredoLlaquet/prettywriterapp/commit/024f63c9b67c3528ae4e276adeb6089f9e82b944). The release branch holds the exact commit from development while we record results here. The verified OpenBSD source archive contains 5,587,528 bytes. Its checksum belongs to that commit, including the copy of this guide packaged with the editor.
+
+- [Manuscript regression tests, run 32](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49674346993) started on December 16, 2026.
+- [Publish desktop installers, run 7](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49674425269) started on the same revision. Check the individual jobs and the publication result before updating the download record and the default branch.
 
 Start [Manuscript regression tests](.github/workflows/regression.yml) on the candidate commit. The workflow lists the exact commands and readers and keeps screenshots, changed manuscripts, printed pages and measurements. Test the packages from the same commit using [Publish desktop installers](.github/workflows/release.yml). It checks for a successful manuscript run on that exact commit before publishing. The full package checks include an upgrade from the verified 0.7.0 OpenBSD package. Keep the candidate branch fixed while jobs run. Record their numbers and links here. If source changes are necessary, repeat the checks with a fresh source checksum. Verify the immutable downloads before advancing the default branch.
 
