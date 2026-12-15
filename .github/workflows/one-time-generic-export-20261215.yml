@@ -1,0 +1,129 @@
+name: One-time Generic export tests | 15 December 2026
+run-name: "Generic export tests | Identify the export choices and settings"
+on:
+  push:
+    branches: ['test-only/generic-export-20261215']
+    paths: ['.github/workflows/one-time-generic-export-20261215.yml']
+permissions:
+  contents: read
+jobs:
+  examine:
+    name: Test Pretty Writer 0.7.0 in Debian 13
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 18
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      LANG: C.UTF-8
+      QT_LINUX_ACCESSIBILITY_ALWAYS_ON: '1'
+      QT_ACCESSIBILITY: '1'
+      QT_QPA_PLATFORM: xcb
+      QT_STYLE_OVERRIDE: Fusion
+    steps:
+      - name: Install tools for the desktop test
+        run: |
+          apt-get -o Acquire::Retries=3 update -qq
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends git ca-certificates python3 qt6-qpa-plugins libkf6syntaxhighlighting6 libglib2.0-0t64 libarchive13t64 libhunspell-1.7-0 hunspell-en-us mythes-en-us poppler-utils libxcb-cursor0 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji libqt6printsupport6 dbus-x11 at-spi2-core python3-pyatspi python3-pil xdotool xclip xauth xvfb openbox zstd > /tmp/install.log
+      - uses: actions/checkout@v4
+        with:
+          ref: baabe830d55195b793c0df3233a20d5429fbe485
+          persist-credentials: false
+      - uses: actions/cache@v4
+        id: application
+        with:
+          path: trial-bin
+          key: export-tests-20261215-deb13-baabe830-v1
+      - name: Prepare the unmodified release once for the desktop tests
+        if: steps.application.outputs.cache-hit != 'true'
+        run: |
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends build-essential cmake ninja-build pkgconf qt6-base-dev libkf6syntaxhighlighting-dev libglib2.0-dev libarchive-dev libhunspell-dev > /tmp/buildtools.log
+          cmake -S . -B /tmp/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG" >/tmp/configuration.log
+          cmake --build /tmp/build --parallel 3 --target prettywriter > /tmp/compile.log
+          mkdir trial-bin
+          cp /tmp/build/prettywriter trial-bin/
+          strip trial-bin/prettywriter
+      - name: Identify the program and record the desktop
+        run: |
+          cat /etc/debian_version
+          uname -m
+          dpkg-query -W libqt6widgets6 libkf6syntaxhighlighting6
+          sha256sum trial-bin/prettywriter
+          QT_QPA_PLATFORM=offscreen trial-bin/prettywriter --version
+          mkdir -p /tmp/proof
+          useradd -m tester
+          chown tester /tmp/proof
+          install -m755 trial-bin/prettywriter /tmp/prettywriter
+          mkdir -p /tmp/desktop
+          cp /tmp/prettywriter /usr/bin/Xvfb /usr/bin/xdotool /tmp/desktop/
+          cp -L /usr/lib/x86_64-linux-gnu/libKF6SyntaxHighlighting.so.6 /usr/lib/x86_64-linux-gnu/libxdo.so.3 /tmp/desktop/
+          tar -C /tmp/desktop -czf /tmp/proof/desktop.tar.gz .
+          sha256sum /tmp/proof/desktop.tar.gz
+      - name: Exercise the application through its windows
+        run: |
+          cat >/tmp/exercise.py <<'PY'
+          import os, time, subprocess, sys
+          from pathlib import Path
+          from PIL import ImageGrab
+          def run(*a):
+              return subprocess.check_output([str(x) for x in a],text=True).strip()
+          def tool(*a):
+              return run('xdotool',*a)
+          def key(*a,delay=.22):
+              tool('key','--delay',32,*a)
+              time.sleep(delay)
+          def click(x,y):
+              tool('mousemove',x,y,'click',1)
+              time.sleep(.15)
+          def shot(name):
+              time.sleep(.18)
+              print(name,tool('getactivewindow','getwindowname'))
+              ImageGrab.grab().save(name+'.png')
+          wm=subprocess.Popen(['openbox'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+          time.sleep(.55)
+          import pyatspi as at
+          def scan(obj,depth=0):
+              try:
+                  if depth>9:return
+                  role=obj.getRoleName()
+                  if role in ('list','table','tree','filler','scroll bar') and obj.childCount>40:return
+                  if role not in ('application','desktop frame') and not obj.getState().contains(at.STATE_VISIBLE):return
+                  if role not in ['filler','panel','viewport','scroll pane','separator','scroll bar','frame','application','desktop frame']:
+                      rect=obj.queryComponent().getExtents(at.DESKTOP_COORDS)
+                      print(role,obj.name[:80],list(rect)[:4])
+                  for child in obj: scan(child,depth+1)
+              except Exception as e:
+                  if depth<2: print('accessible',str(e))
+          def report():
+              for obj in at.Registry.getDesktop(0):
+                  if 'pretty' in obj.name.lower(): scan(obj)
+          case=Path('Test.pretty.txt').absolute()
+          case.write_text('━ Departure ━\n\n─ Port ─\n\nDesk one\tQuay.\n\nA red boat in the harbor.\n')
+          app=subprocess.Popen(['/tmp/prettywriter',str(case)])
+          time.sleep(2.6)
+          shot('open')
+          key('ctrl+comma')
+          shot('writing')
+          report()
+          key('ctrl+Tab')
+          shot('second')
+          report()
+          key('Escape')
+          key('F10')
+          shot('file')
+          key('Escape','Escape')
+          key('ctrl+shift+p')
+          tool('type','Export')
+          shot('command')
+          key('Return')
+          shot('export')
+          report()
+          key('Escape')
+          app.terminate()
+          PY
+          su -s /bin/sh tester -c 'cd /tmp/proof && export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSIBILITY=1 QT_QPA_PLATFORM=xcb QT_STYLE_OVERRIDE=Fusion LANG=C.UTF-8 && dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1200x24 -dpi 96" python3 -u /tmp/exercise.py'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: generic-export-observations
+          path: /tmp/proof
+          retention-days: 3
