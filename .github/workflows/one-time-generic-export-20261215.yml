@@ -1,5 +1,5 @@
 name: One-time Generic export tests | 15 December 2026
-run-name: "Generic export tests | Verify colors, settings, links, tables and text with independent readers"
+run-name: "Generic export tests | Verify exports after typing in the editor and reopen them in readers"
 on:
   push:
     branches: ['test-only/generic-export-20261215']
@@ -344,10 +344,10 @@ jobs:
           for f in sorted(Path('paper').glob('*.pdf')):
               sp.run(['pdftoppm','-scale-to','1200','-singlefile','-png',str(f),str(f.with_suffix(''))],check=True)
               print(f,'darkest and lightest pixels',Image.open(f.with_suffix('.png')).convert('L').getextrema())
-          for key,opt in [('right','50%,>,~'),('left','50%,<,~'),('own','50%,>')]:
-              src=put('Table-'+key,'● ('+opt+') Pier.png ○\n┌───────────┬───────────┐\n│ Apples    │ Pears     │\n└───────────┴───────────┘')
-              capture(key,src,['picture editor']+output(key,[0,1,2,3]))
-              f=Path(key)/(key+'2.pdf')
+          for side,opt in [('right','50%,>,~'),('left','50%,<,~'),('own','50%,>')]:
+              src=put('Table-'+side,'● ('+opt+') Pier.png ○\n┌───────────┬───────────┐\n│ Apples    │ Pears     │\n└───────────┴───────────┘')
+              capture(side,src,['picture editor']+output(side,[0,1,2,3]))
+              f=Path(side)/(side+'2.pdf')
               if f.exists():
                   sp.run(['pdftoppm','-scale-to','1200','-singlefile','-png',str(f),str(f.with_suffix(''))],check=True)
                   print(f,run('pdftotext',f,'-'))
@@ -393,17 +393,22 @@ jobs:
               key('ctrl+q')
               time.sleep(.5)
               if app.poll() is None:app.terminate();app.wait()
+              time.sleep(.4)
               capture('typed-'+label,src,output('received'))
+          capture('percent',put('OnePicture','● (50%,>) Pier.png ○'),output('percent',[0,1,2]))
           print('Office reader',run('libreoffice','--version'))
+          print('Web reader',run('firefox-esr','--version'))
           office=inputs/'office'
           office.mkdir(exist_ok=True)
-          files=[str(f) for n in ('right','own','left','styles','spacing') for f in (inputs/n).glob('*') if f.suffix in ('.docx','.odt') and f.stem not in ['source0','source1','tabs0','tabs1','base0','base1']]
+          files=[str(f) for n in ('right','own','left','styles','spacing','percent') for f in (inputs/n).glob('*') if f.suffix in ('.docx','.odt') and f.stem not in ['source0','source1','tabs0','tabs1','base0','base1']]
           sp.run(['libreoffice','--headless','--convert-to','pdf','--outdir',str(office),*files],timeout=100)
           for sub,target in [('styles','styled3'),('spacing','base3'),('spacing','larger3'),('spacing','blank3'),('right','right3')]:
               src=inputs/sub/(target+'.html')
               try:
                   sp.run(['firefox-esr','--headless','--offline','--window-size','1000,2200','--screenshot',str(src.with_suffix('.browser.png')),src.as_uri()],timeout=30)
               except sp.TimeoutExpired: print('Browser timed out')
+          print("Completed the desktop comparison")
+          for path in sorted(inputs.glob("**/*.pdf")):print(path.relative_to(inputs),path.stat().st_size)
           PY
           su -s /bin/sh tester -c 'cd /tmp/proof && export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSIBILITY=1 QT_QPA_PLATFORM=xcb QT_STYLE_OVERRIDE=Fusion LANG=C.UTF-8 && dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1200x24 -dpi 96" python3 -u /tmp/exercise.py'
       - uses: actions/upload-artifact@v4
