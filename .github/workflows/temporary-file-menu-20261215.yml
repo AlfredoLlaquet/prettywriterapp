@@ -1,25 +1,230 @@
 name: "Temporary Pretty Writer File menu tests of December 15 2026"
-run-name: "File menu tests | Stop the duplicate build for this test branch"
+run-name: "File menu tests | Save names and reopen mixed text"
 on:
   push:
     branches: ['tests/pretty-writer-file-menu-20261215']
     paths: ['.github/workflows/temporary-file-menu-20261215.yml']
-permissions: {}
+permissions:
+  contents: read
 jobs:
-  cancel-duplicate:
+  file-menu:
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    permissions:
-      actions: write
+    container: debian:13
+    timeout-minutes: 14
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      LANG: C.UTF-8
     steps:
-      - name: Stop only the duplicate build triggered by the first File menu test
-        uses: actions/github-script@v8
+      - name: Install desktop and document readers
+        run: |
+          apt-get -o Acquire::Retries=3 update -qq
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends git ca-certificates zstd python3 qt6-qpa-plugins libkf6syntaxhighlighting6 libglib2.0-0t64 libarchive13t64 libhunspell-1.7-0 hunspell-en-us mythes-en-us poppler-utils libxcb-cursor0 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji xauth xvfb openbox xdotool xclip dbus-x11 at-spi2-core python3-pyatspi python3-pil tesseract-ocr-eng tesseract-ocr libqt6printsupport6 libqt6network6 libqt6concurrent6 libqt6xml6 libqt6sql6 libqt6svg6 >/dev/null
+          useradd --create-home --shell /bin/bash writer
+          cat /etc/debian_version
+          dpkg-query -W libqt6core6t64
+      - name: Restore only the installed test copy
+        uses: actions/cache/restore@v4
+        id: application
         with:
-          script: |
-            const target = { ...context.repo, run_id: 49620366663 }
-            const { data: run } = await github.rest.actions.getWorkflowRun(target)
-            if (run.head_sha !== '42739a2ae03653584fd9dcc4025b257a2b45b9c3' || run.head_branch !== 'tests/pretty-writer-file-menu-20261215' || run.path !== '.github/workflows/check.yml') {
-              core.setFailed('Unexpected run. No action was taken.')
-            } else if (['queued','in_progress'].includes(run.status)) {
-              await github.rest.actions.cancelWorkflowRun(target)
-            }
+          path: /opt/pretty
+          key: file-menu-installed-70e6fac088d2e530dd92b06aca447531b13020d2-1
+      - name: Get the documented version
+        if: steps.application.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: 70e6fac088d2e530dd92b06aca447531b13020d2
+          persist-credentials: false
+      - name: Build the application once for these tests
+        if: steps.application.outputs.cache-hit != 'true'
+        run: |
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends build-essential cmake ninja-build pkgconf qt6-base-dev qt6-wayland libkf6syntaxhighlighting-dev libglib2.0-dev libarchive-dev libhunspell-dev >/dev/null
+          cmake -S . -B /tmp/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX=/opt/pretty
+          cmake --build /tmp/build --parallel 4 > /tmp/compile.log 2>&1 || { grep -E '^FAILED:|fatal error:|undefined reference' /tmp/compile.log | cut -c1-120 | head; exit 1; }
+          cmake --install /tmp/build >/dev/null
+      - name: Keep the installed version for the next check
+        if: steps.application.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /opt/pretty
+          key: file-menu-installed-70e6fac088d2e530dd92b06aca447531b13020d2-1
+      - name: Operate the desktop as a regular account
+        run: |
+          ldd /opt/pretty/bin/prettywriter | grep 'not found' || true
+          sha256sum /opt/pretty/bin/prettywriter
+          cd /home/writer
+          cat > examine.py <<'PYTHON'
+          from pathlib import Path
+          import subprocess as sp, time, os, sys, pyatspi as at, shutil, traceback, re, hashlib, zipfile, json
+          from PIL import Image,ImageGrab
+          from xml.etree import ElementTree as ET
+          def run(*a):
+              return sp.check_output(a,stderr=sp.DEVNULL,text=True,timeout=6).strip()
+          def x(*a):
+              return run('xdotool',*map(str,a))
+          def key(*args,t=.125):
+              x('key','--delay','28',*args)
+              time.sleep(t)
+          def click(xpos,ypos,t=.16):
+              x('mousemove',xpos,ypos,'click',1)
+              time.sleep(t)
+          def paste(s):
+              sp.run(['xclip','-i','-selection','clipboard'],input=str(s).encode(),stdout=sp.DEVNULL,stderr=sp.DEVNULL,timeout=3)
+              time.sleep(.045)
+              key('ctrl+v')
+          def replace(s):
+              key('ctrl+a',t=.035)
+              paste(s)
+          def screen(box=None):
+              pic=ImageGrab.grab()
+              if box: pic=pic.crop(box)
+              pic.save('/tmp/desktop.png')
+              print("SCREEN",run('tesseract','/tmp/desktop.png','stdout','--psm','11').replace('\n\n',' | '))
+          def title():
+              try:return x('getwindowfocus','getwindowname')
+              except:return 'No active window'
+          def until(test,timeout=2):
+              stop=time.monotonic()+timeout
+              while time.monotonic()<stop:
+                  try:
+                      obj=test()
+                      if obj:return obj
+                  except Exception:pass
+                  time.sleep(.07)
+              return None
+          def digest(p):
+              return hashlib.sha256(p.read_bytes()).hexdigest()
+          desktop=at.Registry.getDesktop(0)
+          app=None
+          def stop():
+              global app
+              if app and app.poll()==None:
+                  app.terminate()
+                  try:app.wait(timeout=2)
+                  except:app.kill();app.wait()
+              app=None
+          def start(name,*paths,again=False):
+              global app,folder
+              stop()
+              folder=Path('/home/writer')/name
+              folder.mkdir(exist_ok=True)
+              env=dict(os.environ,HOME=str(folder),XDG_CONFIG_HOME=str(folder/'.config'),XDG_DATA_HOME=str(folder/'.local/share'),XDG_CACHE_HOME=str(folder/'.cache'),XDG_STATE_HOME=str(folder/'.local/state'))
+              app=sp.Popen(['/opt/pretty/bin/prettywriter',*map(str,paths)],cwd=folder,env=env,stderr=open('/tmp/pretty-log','w'))
+              if not until(lambda:'Pretty Writer' in title() or app.poll()!=None,4):
+                  print('Startup:',title(),Path('/tmp/pretty-log').read_text()[-400:])
+              time.sleep(.4)
+              if app.poll()!=None:raise RuntimeError(Path('/tmp/pretty-log').read_text()[-450:])
+          def files():
+              return [(f.name,f.stat().st_size) for f in folder.iterdir() if f.is_file()]
+          def case(name,fn):
+              print('\nCASE',name)
+              try:fn()
+              except Exception as e:
+                  print('INCOMPLETE',name,title(),str(e)[:400]);traceback.print_exc(limit=3);screen()
+              finally:stop()
+          def check(name,good,*evidence):
+              print('PASS' if good else 'REVIEW',name,*evidence)
+          def choose(path):
+              replace(path)
+              key('Return',t=.3)
+          def copyall():
+              key('ctrl+a','ctrl+c')
+              return run('xclip','-o','-selection','clipboard')
+          
+          def kids(n):
+              try:return list(n)
+              except:return []
+          def walk(n,depth=0):
+              if depth>12:return
+              try:
+                  shown=n.getState().contains(at.STATE_SHOWING)
+                  if not shown and depth>2:return
+                  if depth>=2 and shown:yield n
+              except Exception:return
+              for c in kids(n):yield from walk(c,depth+1)
+          def rect(n):
+              box=n.queryComponent().getExtents(0)
+              return (box.x,box.y,box.width,box.height)
+          def select(n,t=.18):
+              a,b,w,h=rect(n)
+              assert w>0 and h>0 and a>=0 and b>=0,(n.name,rect(n))
+              click(a+w//2,b+h//2,t=t)
+          def describe(allwins=False):
+              print('DIALOG',title(),[[(c.getRoleName(),c.name) for c in kids(a)] for a in kids(desktop)])
+              for n in list(walk(desktop)):
+                  try:
+                      if not allwins and n.getRoleName() in ['frame','menu bar','tool bar','filler','scroll bar','separator','panel']:continue
+                      val=''
+                      try:val=n.queryText().getText(0,-1)[:130]
+                      except:pass
+                      print(' ',n.getRoleName(),repr(n.name)[:110],rect(n),val)
+                  except:pass
+          def menu(s):
+              keys=['New File','Open','Open as Pretty Text','New paragraph','Save','Save As','Import','Export','Quit']
+              key('alt+f',t=.1)
+              key('Home',*(['Down']*keys.index(s)),'Return',t=.25)
+          def audit_interface():
+              start("options")
+              key('alt+f')
+              describe(True)
+              key('Escape')
+              for s in ['Open','Open as Pretty Text','Import','Export']:
+                  menu(s)
+                  print(s,title())
+                  describe()
+                  screen()
+                  key('Escape')
+              paste('There were two clocks.')
+              menu('Quit')
+              print('QUIT',title());describe()
+          
+          def names():
+              start("names")
+              paste('One paper boat at noon.')
+              for i,base in enumerate(['Harbor','Harbor.v2','Harbor.v2.pretty.txt','Café del Mar v3','Map.txt','Harbor.pretty','Draft.PRETTY.TXT']):
+                  before=set(folder.iterdir())
+                  if i==0:menu('Save')
+                  elif i==1:menu('Save As')
+                  else:key('ctrl+shift+s')
+                  choose(folder/base)
+                  made=sorted(p.name for p in set(folder.iterdir())-before if p.is_file())
+                  print('NAME',base,made,title())
+                  if not made:screen();key('Escape')
+              key('ctrl+End')
+              paste(' Second draft.')
+              key('ctrl+shift+s','Escape')
+              print("CANCEL",title())
+              menu('Save')
+              print('contents',[(p.name,p.read_text()[:70]) for p in folder.iterdir() if p.is_file()])
+          def open_and_save():
+              start('mix')
+              file=folder/'Greta.pretty.txt'
+              initial=b'\xef\xbb\xbf'+ '  Café\tinside  \r\nTwo  words\rThree ♫\nEnds\n\n'.encode()
+              file.write_bytes(initial)
+              menu('Open')
+              choose(file)
+              print('OPEN',title(),files())
+              check('backup of original bytes',any(p.read_bytes()==initial for p in folder.glob('*.bak')))
+              key('ctrl+Home')
+              paste('Map ')
+              key('ctrl+s',t=.35)
+              check('preserved spaces tabs and endings after removing BOM',file.read_bytes()==b'Map '+initial[3:],repr(file.read_bytes()))
+              key('ctrl+F4','ctrl+shift+t',t=.5)
+              print("REOPEN",title(),repr(copyall()))
+              key('ctrl+Home')
+              paste('Keep ')
+              key('ctrl+o')
+              choose(file)
+              print('OPEN AGAIN',title(),repr(copyall()))
+              key('ctrl+F4');describe()
+              key('Escape')
+              print('RETURN',title())
+          
+          case('Get exact commands and filters', audit_interface)
+          case('Names',names)
+          case('Reopen',open_and_save)
+          PYTHON
+          install -o writer -g writer -d -m700 /home/writer/run
+          runuser -u writer -- env HOME=/home/writer QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSIBILITY=1 QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR=/home/writer/run xvfb-run -a -s '-screen 0 1600x1100x24' dbus-run-session -- bash -c 'mkdir -m 700 -p "$XDG_RUNTIME_DIR"; openbox >/dev/null 2>&1 & sleep .45; python3 -u examine.py'
