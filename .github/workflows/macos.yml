@@ -3,9 +3,6 @@ name: macOS build and installer
 on:
   workflow_call:
   workflow_dispatch:
-  pull_request:
-  push:
-    branches: [main, 'appearance/**', 'feature/**']
 
 permissions:
   contents: read

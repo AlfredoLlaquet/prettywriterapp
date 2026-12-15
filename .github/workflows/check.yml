@@ -1,10 +1,16 @@
 name: Build and test
 
 on:
-  push:
-    branches-ignore: ['release/v*']
-  pull_request:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: Which builds and installation tests should run?
+        type: choice
+        default: FreeBSD, OpenBSD and Linux
+        options:
+          - FreeBSD, OpenBSD and Linux
+          - FreeBSD 15 only
+          - Linux Flatpak only
   workflow_call:
     inputs:
       release:
@@ -17,8 +23,6 @@ permissions:
 
 jobs:
   targets:
-    # A release candidate is tested in full by the release branch at the same commit.
-    if: ${{ inputs.release || github.event_name != 'push' || github.ref != 'refs/heads/development' || !contains(github.event.head_commit.message, '[release]') }}
     runs-on: ubuntu-24.04
     outputs:
       full: ${{ steps.scope.outputs.full }}
@@ -27,9 +31,10 @@ jobs:
       install: ${{ steps.scope.outputs.install }}
     steps:
       - id: scope
+        # Only a manual test can narrow the selection. Releases always run all checks.
         env:
-          FREEBSD15_ONLY: ${{ !inputs.release && github.event_name == 'push' && github.ref == 'refs/heads/development' && !contains(github.event.head_commit.message, '[flatpak]') }}
-          FLATPAK_ONLY: ${{ !inputs.release && github.event_name == 'push' && github.ref == 'refs/heads/development' && contains(github.event.head_commit.message, '[flatpak]') }}
+          FREEBSD15_ONLY: ${{ !inputs.release && inputs.scope == 'FreeBSD 15 only' }}
+          FLATPAK_ONLY: ${{ !inputs.release && inputs.scope == 'Linux Flatpak only' }}
         run: |
           python3 - <<'PYTHON'
           import json, os
