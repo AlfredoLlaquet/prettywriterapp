@@ -63,6 +63,7 @@ You can follow a character through a book, find a half-remembered sentence acros
 - [About the Author](#about-the-author)
 - [Nerd Section](#nerd-section)
   - [Source and testing](#source-and-testing)
+  - [Run a GitHub workflow](#run-a-github-workflow)
   - [How the editor works](#how-the-editor-works)
   - [Runtime dependencies and platform support](#runtime-dependencies-and-platform-support)
   - [Plain text file format](#plain-text-file-format)
@@ -1003,6 +1004,17 @@ In 40 generated editing sessions on Linux, the [test driver](https://github.com/
 One earlier build put the caret in the right place after a hyperlink edit, but the next keystroke never reached the manuscript. The [two-link test](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/tests/regression/menu_sessions.py) now edits the first link, types an `X`, undoes just the `X`, saves, and reopens the manuscript. It checks that the caret returns to the end of the edited link and that the second link stays intact.
 
 The [release workflow](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/.github/workflows/release.yml) also tests upgrades on FreeBSD, Linux, macOS, and Windows. Each test starts with an earlier installation and replaces it with the package you can download. The OpenBSD test covered a fresh installation and removal.
+
+### Run a GitHub workflow
+
+Pretty Writer™ maintainers start workflows only when they need a test, a package, or a release. GitHub leaves the workflows idle when you create a branch or tag, push changes, edit documentation, or open a pull request.
+
+Open [Actions](https://github.com/AlfredoLlaquet/prettywriterapp/actions), select a workflow, and click **Run workflow**. Choose the branch and any test options, then click **Run workflow** again to start the run.
+
+- **Build and test** checks FreeBSD, OpenBSD, and Linux by default. Choose **FreeBSD 15 only** or **Linux Flatpak only** for a smaller run.
+- Run **Manuscript regression tests** separately to check changes to editing, saving, importing, or exporting.
+- **OpenBSD ports package**, **macOS build and installer**, and **Windows installer** each build and test a package for one platform.
+- Use **Publish desktop installers** only when the release is ready to go public. This workflow checks the packages for all platforms and publishes the release if the checks pass.
 
 ### How the editor works
 
