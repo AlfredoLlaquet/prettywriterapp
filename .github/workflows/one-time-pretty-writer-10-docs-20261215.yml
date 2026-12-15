@@ -1,22 +1,200 @@
 name: "One time • Pretty Writer • Ten manuscripts • Dec 15, 2026"
-run-name: "Ten manuscripts · Cancel the unrelated test branch build 49609171548"
+run-name: "Ten manuscripts · Check menu selection and the location of saved pictures"
 on:
   push:
     branches: ['tests/pretty-writer-10-docs-20261215']
     paths: ['.github/workflows/one-time-pretty-writer-10-docs-20261215.yml']
 permissions:
-  actions: write
+  contents: read
+  actions: read
 jobs:
-  cancel:
+  writing:
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    container: debian:13
+    timeout-minutes: 18
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      LANG: C.UTF-8
+      QT_LINUX_ACCESSIBILITY_ALWAYS_ON: '1'
+      QT_ACCESSIBILITY: '1'
+      QT_QPA_PLATFORM: xcb
+      XDG_RUNTIME_DIR: /tmp/runtime-writer
+      NO_AT_BRIDGE: '0'
     steps:
-      - name: Stop only the duplicate build on this temporary branch
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Prepare the desktop
         run: |
-          run=repos/AlfredoLlaquet/prettywriterapp/actions/runs/49609171548
-          [[ "$(gh api "$run" --jq .head_sha)" == "b3ea3b573c706c0d53ce0ffd503ecbb1097d5286" ]]
-          if [[ "$(gh api "$run" --jq .status)" != completed ]]; then
-            gh api --method POST "$run/cancel"
-          fi
+          mkdir -m700 "$XDG_RUNTIME_DIR"
+          apt-get -qq update
+          apt-get -qq install --no-install-recommends -y ca-certificates python3 python3-pyatspi python3-pil at-spi2-core dbus-x11 xvfb xauth xdotool xclip openbox qt6-qpa-plugins libkf6syntaxhighlighting6 libglib2.0-0t64 libarchive13t64 libhunspell-1.7-0 hunspell-en-us mythes-en-us libxcb-cursor0 fonts-dejavu-core fonts-noto-core poppler-utils  >/tmp/desktop.log
+          uname -m
+          cat /etc/debian_version
+          dpkg-query -W libqt6core6t64 openbox
+      - uses: actions/download-artifact@v7
+        with:
+          name: ten-documents-installed-program
+          github-token: ${{ github.token }}
+          run-id: 49609171285
+      - name: Check the installed program
+        run: |
+          tar xzf writer-installed.tar.gz -C /tmp
+          echo '715fec20d08a504d8408ebba9b77609ccf7b6769445adfff3f0573263f6a2095  /tmp/desktop/bin/prettywriter' | sha256sum -c -
+      - name: Check the visible interface on a virtual display
+        shell: bash
+        run: |
+          mkdir -p /tmp/pages
+          cat > /tmp/operate.py <<'PYTHON'
+          import subprocess as sp, os, time, io, base64, pyatspi as at, re, sys, hashlib, zipfile, traceback
+          from PIL import ImageGrab, Image, ImageDraw, ImageFont
+          from pathlib import Path
+          wait=time.sleep
+          def run(*a, **k):
+              return sp.check_output(a, **k).decode().strip()
+          def keys(*a, pause=.079):
+              run('xdotool','key','--delay','18',*a)
+              wait(pause)
+          def paste(s):
+              sp.run(['xclip','-i','-selection','clipboard'],input=s.encode(),stdout=sp.DEVNULL,stderr=sp.DEVNULL,check=True)
+              keys('ctrl+v')
+          def typeit(s):
+              run('xdotool','type','--delay','12','--',s)
+              wait(.05)
+          def copy():
+              keys('ctrl+q')
+              return run('xclip','-o','-selection','clipboard',timeout=2)
+          def snapshot(name):
+              wait(.17)
+              pic=ImageGrab.grab()
+              pic=pic.crop((250,100,1350,900))
+              data=io.BytesIO()
+              pic.save(data,'JPEG',quality=78)
+              print("SCREEN",name,run('xdotool','getactivewindow','getwindowname'))
+              print("FRAME",base64.b64encode(data.getvalue()).decode())
+          def click(x,y):
+              run('xdotool','mousemove',str(x),str(y),'click','1')
+              wait(.17)
+          def menu(top,item):
+              print("MENU",top,item)
+              click({'File':289,'Edit':325,'Insert':365,'Table':413,'Format':504,'Tools':626,'Window':670}[top],158)
+              found=False
+              for app in desktop:
+                  def choose(w,d=0):
+                      if d>6: return
+                      if w.getRoleName()=='menu item' and w.name.split('\t')[0].replace('&','')==item:
+                          x,y,width,height=w.queryComponent().getExtents(0)
+                          if x>0 and y>0 and width>0:
+                              click(x+width//2,y+height//2)
+                              return True
+                      if w.getRoleName() in ['application','frame','menu bar','menu item','menu','popup menu','panel','filler','window','unknown']:
+                          for c in w:
+                              if choose(c,d+1): return True
+                  if choose(app):
+                      found=True
+                      break
+              if not found: raise ValueError('Could not locate menu item '+item)
+          def saveas(stem, shortcut=True):
+              if shortcut: keys('ctrl+s',pause=.4)
+              else: menu('File','Save As…')
+              wait(.26)
+              paste(str(Path(stem).absolute()))
+              keys('Return',pause=.48)
+              return Path(stem+'.pretty.txt')
+          def current():
+              return run('xdotool','getactivewindow','getwindowname')
+          def save(p, usemenu=False):
+              if usemenu: menu('File','Save')
+              else: keys('ctrl+s')
+              wait(.22)
+              print("SAVED",p,current(),p.stat().st_size)
+              return p.read_text()
+          def paragraph(s):
+              keys('ctrl+n')
+              paste(s)
+          def title(n):
+              keys('ctrl+shift+k',str(n))
+          def hyperlink(words,address,via=False):
+              paragraph(words)
+              keys('ctrl+shift+Home')
+              if via: menu('Insert','Hyperlink…')
+              else: keys('ctrl+j',pause=.2)
+              paste(address)
+              keys('Return',pause=.22)
+          def insert_table(rows,cols,style=0,via=True):
+              if via: menu('Table','Insert Table…')
+              else: keys('ctrl+shift+y','i',pause=.27)
+              keys('ctrl+a',str(rows),'Tab','ctrl+a',str(cols),'Tab','Home',*(['Down']*style),'Return',pause=.25)
+          def insert_image(filename,check=False):
+              menu('Insert','Image…')
+              wait(.25)
+              paste(str(Path(filename).absolute()))
+              wait(.22)
+              if check: snapshot('Picture preview')
+              keys('Return',pause=.25)
+          def start():
+              global desktop,program
+              desktop=at.Registry.getDesktop(0)
+              program=sp.Popen(['/tmp/desktop/bin/prettywriter'],stdout=sp.DEVNULL,stderr=open('/tmp/program.log','w'))
+              wait(2)
+              print('START',program.poll(),current(),[(w.name,w.childCount) for w in desktop])
+          def trial(f):
+              try:
+                  start()
+                  f()
+              except Exception:
+                  traceback.print_exc()
+                  snapshot('Stopped here')
+                  print('FILES',os.listdir())
+                  raise
+              finally:
+                  program.terminate()
+          def practice():
+              typeit('Route')
+              title('m')
+              p=saveas('Harbor.v2')
+              print("NAME",list(Path('.').glob('*')),p.read_text())
+              paragraph('The long way')
+              keys('ctrl+shift+Home')
+              menu('Format','Bold')
+              keys('Right')
+              paragraph('1. On foot')
+              title(1)
+              paragraph('The steps')
+              title(2)
+              paragraph('An ordinary paragraph.')
+              paragraph('Another landing')
+              title(2)
+              hyperlink('Back to the start','#main"Route"',True)
+              keys('ctrl+n')
+              Image.new('RGB',(310,90),'navy').save('paper.png')
+              insert_image('paper.png',True)
+              snapshot('After insertion')
+              keys('Return')
+              paste('Blue fibers on paper')
+              keys('ctrl+n')
+              insert_table(3,2,2)
+              for i,word in enumerate(['Street','Time','Pine','Seven','Pear','Eight']):
+                  if i: keys('Tab')
+                  paste(word)
+              snapshot('Table complete')
+              paragraph('Have a good walk.')
+              print('FIRST FILE',save(p,True))
+              keys('ctrl+shift+h',pause=.2)
+              snapshot('Divider')
+              keys('Return')
+              paragraph('1. First')
+              keys('Return')
+              typeit('Second')
+              keys('Return')
+              paste('Third')
+              keys('Return','BackSpace')
+              paste('End of the list.')
+              print('LAST FILE',save(p))
+              keys('ctrl+F4',pause=.45)
+              snapshot('Closed the tab')
+              keys('ctrl+o',pause=.37)
+              paste(str(p.absolute()))
+              keys('Return',pause=.54)
+              snapshot('Reopened')
+          trial(practice)
+          PYTHON
+          cd /tmp/pages
+          timeout 360s dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' bash -c 'openbox >/tmp/desktop.out 2>&1 & sleep .45; python3 -u /tmp/operate.py'
