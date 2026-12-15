@@ -1,5 +1,5 @@
 name: "Temporary Pretty Writer File menu tests of December 15 2026"
-run-name: "File menu tests | Compare window focus file contents and converted copies"
+run-name: "File menu tests | Check the selected export format and recover failed saves"
 on:
   push:
     branches: ['tests/pretty-writer-file-menu-20261215']
@@ -242,15 +242,28 @@ jobs:
                   print(p.name,repr(data)[:850])
               check('exported words for '+p.name,all(w in data for w in ['Tidal','scarlet','silver','Revision','Draft','last ferry','Café']) and 'End~of~Manuscript' not in data)
           
+          def focused():
+              return [(n.getRoleName(),n.name) for n in walk(dialogs()[-1]) if n.getState().contains(at.STATE_FOCUSED)]
           def setfilter(index):
               drop=field('combo box')[-1]
-              drop.queryComponent().grabFocus()
-              time.sleep(.08)
-              key('Home',*(['Down']*index),'Return')
+              choices=[n.name for a in kids(drop) for n in kids(a)]
+              target=choices[index]
+              for i in range(10):
+                  if any(r=='combo box' and s==drop.name for r,s in focused()):break
+                  key('Tab',t=.08)
+              else:
+                  print("FALLBACK focus",focused())
+                  a,b,w,h=rect(drop);click(a+w-10,b+h//2)
+                  key('Home',*(['Down']*index),'Return')
+              if field('combo box')[-1].name!=target:
+                  key('Home',*(['Down']*index),t=.16)
               current=field('combo box')[-1].name
-              print('FILTER',index,current)
-              field('text')[-1].queryComponent().grabFocus()
-              time.sleep(.09)
+              print('FILTER',index,current,focused())
+              assert current==target,(current,target)
+              for i in range(10):
+                  if any(r=='text' and 'File name' in s for r,s in focused()):break
+                  key('shift+Tab',t=.08)
+              else:select(field('text')[-1])
               return current
           def saveas(p):
               key('ctrl+shift+s')
@@ -430,50 +443,6 @@ jobs:
                   if dialogs():key('Escape')
                   print('Tab after',title(),repr(copyall()),files())
           
-          def dual():
-              start("otherwindow")
-              p=folder/'Duet.pretty.txt';p.write_text('The boats are at sea.')
-              initial(p)
-              first=x('getactivewindow')
-              key('ctrl+shift+n',t=.5)
-              second=x('getactivewindow')
-              paste('Window two.')
-              print('BEFORE',first,second,title())
-              menu('Open');choose(p)
-              time.sleep(1)
-              print("TARGET",x('getactivewindow'),title(),x('getwindowfocus'),repr(copyall()),windows())
-              key('Right');paste(' NEW')
-              print("MODIFIED",title(),repr(copyall()))
-              x('windowactivate','--sync',first)
-              time.sleep(.25)
-              print("FIRST",title(),repr(copyall()))
-              x('windowactivate','--sync',second)
-              time.sleep(.25)
-              print('SECOND',title(),repr(copyall()))
-          def inspect_open():
-              start('compareOpen')
-              p=folder/'Page.md';p.write_text('# Ship\n\nA **fine** day.\n')
-              key('alt+f')
-              print('DESCRIPTIONS',[(n.name,n.description) for n in visible() if n.getRoleName()=='menu item'][:11])
-              key('Escape')
-              initial(p,True)
-              note('Open as Pretty Text with Markdown')
-              if not dialogs():print('MARKDOWN',title(),repr(copyall()))
-              else:key('Escape')
-              p=folder/'Deck.txt';p.write_bytes('Café de la gare\r\n'.encode('cp1252'))
-              initial(p,True)
-              note('Open as Pretty Text legacy text')
-              if not dialogs():print('CP1252',title(),repr(copyall()))
-              else:key('Escape')
-              p=folder/'Test.pretty.txt';p.write_text('◂Red▸')
-              initial(p,True)
-              note('Open as Pretty Text with native manuscript')
-              print('NATIVE',title(),repr(copyall()))
-              key('ctrl+shift+F9')
-              print('TOGGLED',title(),repr(copyall()))
-              key('Right');paste(' X')
-              print('AFTER PASTE',repr(copyall()),title(),p.read_text())
-          
           def original_bytes():
               start("bytes")
               f=folder/'Greta.pretty.txt'
@@ -522,8 +491,12 @@ jobs:
               key('ctrl+o');choose(f)
               note("Opened legacy encoding")
               if dialogs():
-                  if action=='Cancel':key('Escape')
-                  elif action=='Text':button('Open as text')
+                  if action=='Cancel':
+                      key('Escape')
+                      if dialogs():note('After cancel');key('Escape')
+                  elif action=='Text':
+                      button('Open as text')
+                      if dialogs():button('OK')
                   elif action=='Import':
                       if not button('Import…',True):button('Import')
                       note("conversion")
@@ -551,15 +524,124 @@ jobs:
               key('ctrl+F4','ctrl+shift+t',t=.75)
               check('reopened in full',copyall()==data+' The final leaf.',title())
           
-          case('Two windows',dual)
-          case('Copy from both views',inspect_open)
-          case('Line endings',original_bytes)
-          case('Read-only folder',nonwritable)
-          case('Export formats',export_all)
-          case('Untitled export',export_simple)
-          case('Export choices',print_coverage)
-          case('International imports',formats)
-          case('Source in Windows 1252',lambda:open_unusual('Text'))
+          def wrong_window(by_menu,typed,delay):
+              name=('main' if by_menu else 'shortcut')+str(int(delay*100))
+              start(name)
+              p=folder/'North.pretty.txt';p.write_text('The north wind.')
+              key('ctrl+o');choose(p)
+              first=x('getactivewindow')
+              key('ctrl+shift+n',t=.5)
+              second=x('getactivewindow')
+              if typed:paste("South.")
+              print("BEFORE",first,second,title())
+              if by_menu:menu('Open')
+              else:key('ctrl+o',t=.35)
+              choose(p)
+              time.sleep(delay)
+              print("FOCUS",x('getactivewindow'),title(),x('getwindowfocus'))
+              key('x','y','z')
+              print("WHERE",title(),repr(copyall()))
+              for num in (first,second):
+                  x('windowactivate','--sync',num);time.sleep(.25)
+                  print("WINDOW",num,title(),repr(copyall()))
+          def close_protect():
+              start("unavailable")
+              d=folder/'Desk';d.mkdir()
+              f=d/'Room.pretty.txt';f.write_text('Key.')
+              initial(f)
+              key('ctrl+End');paste(' Window.')
+              d.chmod(0o555)
+              menu('Quit');button('Save and Close')
+              time.sleep(.5)
+              print("SAVE ON QUIT:",app.poll())
+              note("FAILURE")
+              check('still open and preserved',app.poll()==None and f.read_text()=='Key.')
+              if dialogs():key('Escape')
+              d.chmod(0o755)
+              menu('Quit');button('Save and Close')
+              check('retry',until(lambda:app.poll()!=None) and f.read_text()=='Key. Window.',f.read_text())
+          def autosave_restart():
+              start('quit_many')
+              f=folder/'North.pretty.txt';f.write_text('North.')
+              initial(f)
+              key('ctrl+End');paste(' Door.')
+              key('ctrl+shift+n',t=.6)
+              paste('South.')
+              menu('Quit')
+              note('QUIT TWO WINDOWS')
+              button('Save and Close')
+              if dialogs():note('SECOND CONFIRMATION');button('Save and Close')
+              print("RETURN",until(lambda:app.poll()!=None),f.read_text())
+              assert app.poll()!=None
+              start('quit_many')
+              time.sleep(.7)
+              print('WINDOWS',windows(),title())
+              print('CONTENTS', [(n.name,contents(n)) for n in visible() if n.name=='Manuscript' and n.getRoleName()=='text'])
+          
+          def fixed():
+              start("fixed")
+              p=folder/'Village.txt'
+              p.write_text("Harbor\n======\nThe weather forecast is good for a walk and\nwe shall meet at the gate by the square.\n\n1. Take water.\n2. Wear a hat.\n\nFive\nlines\nof\nshort\nverse.")
+              d=save_import(p,8)
+              if d:check('joined wrapped prose only','and we shall' in d.read_text() and '1. Take water.\n2. Wear a hat.' in d.read_text())
+          def legacy():
+              start('migrate')
+              old=folder/'Island.draft.txt'
+              old.write_text('The Island//Crumb 1: Blue: Wide blue water.\nCrumb 2: Green: A green cave.\n')
+              for part,body in [('characters','Marta'),('recurring','Island'),('dictionary','Ferrykeeper')]:
+                  (folder/('Island.draft.'+part+'.txt')).write_text(body+'\n')
+              before={p.name:digest(p) for p in folder.iterdir() if p.is_file()}
+              read_import(old,9)
+              note('After legacy')
+              if dialogs():key('Return',t=.5)
+              print("READ",title(),repr(copyall()))
+              key('ctrl+s',t=.4)
+              if dialogs():
+                  note("proposed name")
+                  key('Return',t=.45)
+              print("NEW",[(f.name,f.read_bytes()[:150]) for f in folder.iterdir() if f.is_file() and f.name not in before])
+              check('legacy originals unchanged',all(digest(folder/n)==v for n,v in before.items()))
+          def tab_cleanup():
+              start('many')
+              for i in range(3):
+                  p=folder/('Port'+str(i)+'.pretty.txt');p.write_text('Stop '+str(i))
+                  key('ctrl+o');choose(p)
+              key('ctrl+shift+Tab')
+              print("ACTIVE",title())
+              menu('Quit')
+              assert until(lambda:app.poll()!=None)
+              (folder/'Port1.pretty.txt').unlink()
+              start('many')
+              time.sleep(.5)
+              note('Missing at restart')
+              if dialogs():key('Escape')
+              note('Remaining windows')
+              print("ONE",title(),repr(copyall()))
+              key('ctrl+Tab')
+              print("TWO",title(),repr(copyall()))
+          def identical():
+              start('two_folders')
+              for index,name in enumerate(['Summer','Spring']):
+                  d=folder/name;d.mkdir()
+                  f=d/'Day.pretty.txt';f.write_text(name)
+                  key('ctrl+o');choose(f)
+                  key('ctrl+End');paste(str(index))
+              key('ctrl+s',t=.4)
+              check('no confusion for identical names in two folders', (folder/'Spring/Day.pretty.txt').read_text()=='Spring1' and (folder/'Summer/Day.pretty.txt').read_text()=='Summer')
+              key('ctrl+Tab','ctrl+s',t=.5)
+              check('saved other folder', (folder/'Spring/Day.pretty.txt').read_text()=='Spring1' and (folder/'Summer/Day.pretty.txt').read_text()=='Summer0')
+          
+          case('Export and independent readers',export_all)
+          case('Text export options',print_coverage)
+          case('Open as original',lambda:open_unusual('Text'))
+          case('Cancel original',lambda:open_unusual('Cancel'))
+          case('Import instead',lambda:open_unusual('Import'))
+          case('Proof of window focus',lambda:wrong_window(False,False,1.5))
+          case('Quit with a failed save',close_protect)
+          case('Fixed text',fixed)
+          case('Crumb Writer',legacy)
+          case('Same name in different folders',identical)
+          case('Long manuscript',large)
           PYTHON
           install -o writer -g writer -d -m700 /home/writer/run
           runuser -u writer -- env HOME=/home/writer QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSIBILITY=1 QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR=/home/writer/run xvfb-run -a -s '-screen 0 1600x1100x24' dbus-run-session -- bash -c 'mkdir -m 700 -p "$XDG_RUNTIME_DIR"; openbox >/dev/null 2>&1 & sleep .45; python3 -u examine.py'
