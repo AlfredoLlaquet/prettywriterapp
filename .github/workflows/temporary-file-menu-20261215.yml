@@ -1,5 +1,5 @@
 name: "Temporary Pretty Writer File menu tests of December 15 2026"
-run-name: "File menu tests | Repeat window and document transfers with IceWM"
+run-name: "File menu tests | Isolate the shortest picture and name reproductions"
 on:
   push:
     branches: ['tests/pretty-writer-file-menu-20261215']
@@ -21,7 +21,7 @@ jobs:
       - name: Install desktop and document readers
         run: |
           apt-get -o Acquire::Retries=3 update -qq
-          apt-get -o Acquire::Retries=3 install -y --no-install-recommends git ca-certificates zstd python3 qt6-qpa-plugins libkf6syntaxhighlighting6 libglib2.0-0t64 libarchive13t64 libhunspell-1.7-0 hunspell-en-us mythes-en-us poppler-utils libxcb-cursor0 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji xauth xvfb icewm cmark openbox xdotool xclip dbus-x11 at-spi2-core python3-pyatspi python3-pil tesseract-ocr-eng tesseract-ocr libqt6printsupport6 libqt6network6 libqt6concurrent6 libqt6xml6 libqt6sql6 libqt6svg6 >/dev/null
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends git ca-certificates zstd python3 qt6-qpa-plugins libkf6syntaxhighlighting6 libglib2.0-0t64 libarchive13t64 libhunspell-1.7-0 hunspell-en-us mythes-en-us poppler-utils libxcb-cursor0 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji xauth xvfb openbox xdotool xclip dbus-x11 at-spi2-core python3-pyatspi python3-pil tesseract-ocr-eng tesseract-ocr libqt6printsupport6 libqt6network6 libqt6concurrent6 libqt6xml6 libqt6sql6 libqt6svg6 >/dev/null
           useradd --create-home --shell /bin/bash writer
           cat /etc/debian_version
           dpkg-query -W libqt6core6t64
@@ -470,96 +470,6 @@ jobs:
               read_import(out)
               print('RESULT',repr(copyall()))
           
-          def wrong_window(by_menu,typed,delay):
-              name=('main' if by_menu else 'shortcut')+str(int(delay*100))
-              start(name)
-              p=folder/'North.pretty.txt';p.write_text('The north wind.')
-              key('ctrl+o');choose(p)
-              first=x('getactivewindow')
-              key('ctrl+shift+n',t=.5)
-              second=x('getactivewindow')
-              if typed:paste("South.")
-              print("BEFORE",first,second,title())
-              if by_menu:menu('Open')
-              else:key('ctrl+o',t=.35)
-              choose(p)
-              time.sleep(delay)
-              print("FOCUS",x('getactivewindow'),title(),x('getwindowfocus'))
-              key('x','y','z')
-              print("WHERE",title(),repr(copyall()))
-              for num in (first,second):
-                  x('windowactivate','--sync',num);time.sleep(.25)
-                  print("WINDOW",num,title(),repr(copyall()))
-          def close_protect():
-              start("unavailable")
-              d=folder/'Desk';d.mkdir()
-              f=d/'Room.pretty.txt';f.write_text('Key.')
-              initial(f)
-              key('ctrl+End');paste(' Window.')
-              d.chmod(0o555)
-              menu('Quit');button('Save and Close')
-              time.sleep(.5)
-              print("SAVE ON QUIT:",app.poll())
-              note("FAILURE")
-              check('still open and preserved',app.poll()==None and f.read_text()=='Key.')
-              if dialogs():key('Escape')
-              d.chmod(0o755)
-              menu('Quit');button('Save and Close')
-              check('retry',until(lambda:app.poll()!=None) and f.read_text()=='Key. Window.',f.read_text())
-          def autosave_restart():
-              start('quit_many')
-              f=folder/'North.pretty.txt';f.write_text('North.')
-              initial(f)
-              key('ctrl+End');paste(' Door.')
-              key('ctrl+shift+n',t=.6)
-              paste('South.')
-              menu('Quit')
-              note('QUIT TWO WINDOWS')
-              button('Save and Close')
-              if dialogs():note('SECOND CONFIRMATION');button('Save and Close')
-              print("RETURN",until(lambda:app.poll()!=None),f.read_text())
-              assert app.poll()!=None
-              start('quit_many')
-              time.sleep(.7)
-              print('WINDOWS',windows(),title())
-              print('CONTENTS', [(n.name,contents(n)) for n in visible() if n.name=='Manuscript' and n.getRoleName()=='text'])
-          
-          def same_window():
-              start("single")
-              f=folder/'North.pretty.txt';f.write_text('The north wind.')
-              initial(f)
-              key('ctrl+t',t=.35)
-              paste('South wind.')
-              initial(f)
-              time.sleep(.6)
-              key('x','y','z')
-              print("SINGLE",title(),repr(copyall()))
-              key('ctrl+Tab')
-              print("OTHER TAB",title(),repr(copyall()))
-          def cross_window():
-              start("cross")
-              f=folder/'North.pretty.txt';f.write_text('The north wind.')
-              initial(f)
-              first=x('getactivewindow')
-              key('ctrl+t',t=.35);paste('Other tab of first window.')
-              key('ctrl+shift+n',t=.6)
-              second=x('getactivewindow')
-              paste('South wind.')
-              print('BEFORE',first,second,title())
-              initial(f)
-              time.sleep(.8)
-              key('x','y','z')
-              print("KEYBOARD",x('getactivewindow'),title(),repr(copyall()))
-              for num in (first,second):
-                  x('windowactivate','--sync',num);time.sleep(.35)
-                  print("WINDOW",num,title(),repr(copyall()))
-          def alternate():
-              print(run('dpkg-query','-W','icewm'))
-              case("Reactivate in one window",same_window)
-              case('Other window using the menu',lambda:wrong_window(True,True,1))
-              case('Other window using ctrl o',lambda:wrong_window(False,False,1.5))
-              case('Other window with a second tab',cross_window)
-          
           from io import BytesIO
           def picture_summary(path):
               if not path.exists():return 'absent'
@@ -606,64 +516,62 @@ jobs:
               print('AFTER',stamp,picture_summary(out),files())
               check('image round trip '+stamp,picture_summary(out)==[['word/media/image1.png',(90,40),(191,30,40)]])
           
-          def same_dictionary():
-              start("dictionary")
-              a=folder/'North.pretty.txt';b=folder/'South.pretty.txt'
-              a.write_text('The north wind.')
-              b.write_text('The south wind.')
-              (folder/'South.pretty.recurring.txt').write_text('Penguins\n')
-              initial(a)
-              saveas(b);button('Yes')
-              notices('Before closing')
-              key('ctrl+F4',t=.5)
-              initial(b)
-              notices('After reopening')
-              print("B",b.read_text(),(folder/'South.pretty.recurring.txt').read_text() if (folder/'South.pretty.recurring.txt').exists() else 'none')
-          def compare_stale():
-              start("different_folder")
-              d=folder/'Room';d.mkdir()
-              f=d/'No.pretty.txt';f.write_text('One')
+          def transfer(i):
+              ext=['docx','odt'][i]
+              start("from"+ext)
+              Image.new('RGB',(90,40),(191,30,40)).save(folder/'image.png')
+              f=folder/'Only.pretty.txt';f.write_text('● image.png ○')
               initial(f)
-              d.chmod(0o555);key('ctrl+End');paste(' Two')
-              key('ctrl+s',t=.65)
-              notices('WARNING')
-              saveas(folder/'Safe.pretty.txt')
-              time.sleep(.8)
-              notices('New location')
-              print('SAVED',f.read_text(),(folder/'Safe.pretty.txt').read_text(),list(folder.rglob('drafts/*.txt')))
-          def legacy_minimal():
-              start('older')
-              older=folder/'Old.txt'
-              text='A garden//Crumb 1: Garden: Birds arrive.'
-              older.write_text(text)
-              (folder/'Old.txt.characters').write_text('Finch\n')
-              (folder/'Old.txt.recurring').write_text('Garden\n')
-              (folder/'Old.txt.dictionary').write_text('Wirebird\n')
-              read_import(older,9)
-              notices('Import summary')
-              key('ctrl+s',t=.5);key('Return',t=.5)
-              print("Companion values",[(p.name,p.read_text()) for p in folder.iterdir() if p.is_file()])
-          def edited_file():
-              start('abandon')
-              p=folder/'Draft.pretty.txt';p.write_text('My words.')
-              initial(p)
-              key('ctrl+End');paste(' More.')
-              p.write_text('Outside edit.')
-              key('ctrl+s',t=.55)
-              notices('Conflict before retry')
-              saveas(folder/'Restored.pretty.txt')
-              time.sleep(1)
-              notices('Conflict after retry')
-              print("RECOVERY",p.read_text(),(folder/'Restored.pretty.txt').read_text(),list(folder.rglob('drafts/*.txt')))
-          
-          alternate()
-          case('Minimum recurring data overlap',same_dictionary)
-          case('Simplest legacy',legacy_minimal)
-          case('New path after failure',compare_stale)
-          case('Save after conflict',edited_file)
-          for fmt in [0,1]:
-              for condition in ['absent','different','same']:
-                  case('Picture transfer '+str(fmt)+' '+condition,lambda:moving(fmt,condition))
+              office=folder/('Mail.'+ext)
+              make_export(i,office)
+              print("SOURCE",ext,picture_summary(office))
+              sent=office.read_bytes()
+              (folder/'image.png').rename(folder/'moved.png')
+              for test in ('different','absent','same'):
+                  start('to'+ext+test)
+                  inbox=folder/'Inbox';inbox.mkdir()
+                  doc=inbox/office.name;doc.write_bytes(sent)
+                  if test=='different':Image.new('RGB',(45,60),(20,38,195)).save(inbox/'image.png')
+                  if test=='same':Image.new('RGB',(90,40),(191,30,40)).save(inbox/'image.png')
+                  read_import(doc)
+                  print('AFTER IMPORT',ext,test,title(),[(n.name) for n in visible() if n.getRoleName()=='label' and ('Import' in n.name or 'image' in n.name)],list(inbox.iterdir()))
+                  dest=inbox/'Before.docx'
+                  menu('Export')
+                  default=field('combo box')[-1].name
+                  if not default.startswith("Word"):setfilter(0)
+                  choose(dest)
+                  print('BEFORE SAVE',ext,test,default,picture_summary(dest),title())
+                  if dialogs():note('Response');key('Escape')
+                  saveas(inbox/'Saved.pretty.txt')
+                  dest=inbox/'After.docx'
+                  menu('Export')
+                  if not field('combo box')[-1].name.startswith("Word"):setfilter(0)
+                  choose(dest)
+                  print('AFTER SAVE',ext,test,repr((inbox/'Saved.pretty.txt').read_text()),picture_summary(dest),title())
+                  check('incoming preserved',doc.read_bytes()==sent)
+          def extension_minimum():
+              start("naming")
+              paste('Blue')
+              menu('Save As')
+              print("NAME SUGGESTION",field('combo box')[-1].name,[contents(n) for n in field('text')])
+              choose('Book.v2')
+              print('NAME',title(),files())
+              check('saved words',any(p.read_bytes()==b'Blue' for p in folder.iterdir() if p.is_file()))
+          def old_link():
+              start('Term')
+              dest=folder/'Ship.pretty.txt'
+              (folder/'Ship.pretty.recurring.txt').write_text('Anchor\n')
+              paste('New story')
+              menu('Save As');choose(dest)
+              notices('Before reopening orphan companion')
+              print('ON DISK',files())
+              if dest.exists():
+                  key('ctrl+F4');initial(dest)
+                  notices('After reopening orphan companion')
+          case('Only picture from Word',lambda:transfer(0))
+          case('Only picture from OpenDocument',lambda:transfer(1))
+          case('Name through the menu',extension_minimum)
+          case('Prior companion without a manuscript',old_link)
           PYTHON
           install -o writer -g writer -d -m700 /home/writer/run
-          runuser -u writer -- env HOME=/home/writer QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSIBILITY=1 QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR=/home/writer/run xvfb-run -a -s '-screen 0 1600x1100x24' dbus-run-session -- bash -c 'mkdir -m 700 -p "$XDG_RUNTIME_DIR"; icewm >/dev/null 2>&1 & sleep 1; python3 -u examine.py'
+          runuser -u writer -- env HOME=/home/writer QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSIBILITY=1 QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR=/home/writer/run xvfb-run -a -s '-screen 0 1600x1100x24' dbus-run-session -- bash -c 'mkdir -m 700 -p "$XDG_RUNTIME_DIR"; openbox >/dev/null 2>&1 & sleep .45; python3 -u examine.py'
