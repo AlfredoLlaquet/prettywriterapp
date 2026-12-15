@@ -1,5 +1,5 @@
 name: "One time • Pretty Writer • Ten manuscripts • Dec 15, 2026"
-run-name: "Ten manuscripts · Document 5 · A Radio Play for a Rainy Kitchen · Check Ctrl+N and File menu after a final fixed-width line"
+run-name: "Ten manuscripts · Document 6 · One Window and Twelve Pencils"
 on:
   push:
     branches: ['tests/pretty-writer-10-docs-20261215']
@@ -192,9 +192,9 @@ jobs:
               else: keys('ctrl+b' if style=='Bold' else 'ctrl+k')
               keys('Right')
           
-          number=5
-          case={"file":"05-Rainy-Kitchen","heads":[4,13,32],"sub":[5,9,14,23,33],"bullets":["Metal tray on a folded cloth","Two spoons, a mug and a tea towel","One wooden chair with a short speaking part"],"numbers":["Bring in the rain at the left edge of the tray.","Let the clock strike twice.","Hold the train until the porter has called."],"bulletTitle":"The property cupboard","numberTitle":"The opening three cues","tableTitle":"Parts for the first reading","table":[["Voice","Position","Object"],["Ada","At the sink","Saucer"],["Stationmaster","By the door","Bell"],["Porter","In the hall","Slipper"],["Weather","At the table","Tray"]],"charts":[["Our first rehearsal",[["Finding the sounds",12],["Reading the parts",9],["Listening back",6]],"min","#206963"],["Pauses on the rehearsal clock",[["After the train",4],["After the question",2],["Before the last line",5]],"sec","#705683"]],"caption":["We spent longer on the rain than on the entire trip to Wren.","The listener in the hall asked us to leave the last five seconds clear."],"web":["Radio collections at the Internet Archive","https://archive.org/details/radioprograms"],"internal":"Back to the kitchen","last":"The next train leaves as soon as the dishes are done."}
-          prose="A Radio Play for a Rainy Kitchen\nHow to give a railway station a convincing roof\nA listener wrote to ask where we had found the beautiful old station in our production of The Last Umbrella. I sent her a photograph of the kitchen sink. To the left of the sink she could see the cheese grater that played the part of the ticket window. Just visible in the lower right corner was the back end of the express to Wren, a wooden chair on two folded towels.\n\nHere is a play you can put on with three readers, a person in charge of the weather and somebody willing to sit on the other side of a closed door for a quarter of an hour. Give that last person a pencil. The notes made on the far side of the door are the most useful part of rehearsal.\n1. Build the station\nThe roof and the clock\nSet a metal tray on a folded cloth. Tap the underside with the pads of three fingers. Let the fingers fall at slightly different times. Move the hand slowly from the center to the rim and back. The change in pitch makes a passing shower travel down the platform. Try a wooden board in place of the tray. Our listener thought the board sounded like a visitor being very polite about knocking.\n\nFor the station clock use two teaspoons and an empty mug. Tap the handle of the mug with the first spoon and the lip with the second. Leave a breath between the two sounds. Put the spoons down on a tea towel. One of our early performances ended with the clock falling downstairs, an event that took the actors completely by surprise.\n\nGive the weather a chair and a little space of its own. The person making rain needs to see the person playing the stationmaster. Agree on a signal for the last drop. A raised eyebrow worked for us until our stationmaster got a new pair of glasses. Now he raises his hand.\nThe sound of a long way off\nPut a reader in the hall with the door half open. Have her say the name of the train just once, as if she were telling it to somebody beside her. Ask her to say it again from the far end of the hall. Listen for the point at which the words become hard to make out. Mark the floor there with a bedroom slipper.\n\nIn the play the train comes closer each time the porter calls. The porter starts at the slipper and takes two steps toward the kitchen after every call. An actual walk gives the voice a little bounce. A reader standing in one spot can get almost the same effect by shifting from one foot to the other, provided the floorboards cooperate.\n\nThe express itself is quite small. Pull a wooden chair a short distance across two towels. The towels make a soft rush of air. Let a spoon roll once across the tray at the end of the rush. Give the sound room to die away before the first line of dialogue. A listener needs a moment to get off the train.\n2. The Last Umbrella\nThe first arrival\nRain crosses the roof from left to right. The clock strikes twice. A porter calls Wren from the far end of the passage. We hear the train slow down and come to a stop. A little bell rings.\n\nADA. I am here to collect an umbrella. It came in on the train from Wren yesterday afternoon. A green one with a silver duck for a handle.\n\nSTATIONMASTER. We have the duck. He arrived on the two fifteen. The umbrella took the four o’clock train back to Wren.\n\nADA. How did the two of them get separated?\n\nSTATIONMASTER. A gentleman in the white carriage borrowed the duck to stir his tea. The lady opposite put the umbrella up when the roof began to leak. At Wren she stepped off with the umbrella still up. The gentleman brought us the duck in a saucer.\n\nThe porter calls again, two steps closer. The rain stops. Ada picks up the saucer. A teaspoon makes a small circle on a plate.\n\nADA. He looks pleased with himself. Has anybody given him any bread?\n\nSTATIONMASTER. Two passengers and a boy from the bakery. I have had to ask them to stop. There are crumbs in the ticket machine.\nThe second arrival\nThe bell rings again. The porter steps into the kitchen and closes the door. A single drop of rain falls on the tray.\n\nPORTER. A lady at Wren sent this along for the owner of the duck. She says the umbrella has a very good memory and will find its way home when the weather clears.\n\nADA. It is a return ticket. Where does a duck keep a return ticket?\n\nSTATIONMASTER. Under his wing, I expect. He seems to be holding it out for you.\n\nPORTER. The train goes in a minute. I can put him in the luggage rack if he travels better looking out.\n\nADA. He will sit beside me. Two tickets to Wren, please. And a paper bag for the crumbs.\n\nThe chair slides away. The rain starts again at the far end of the tray. After a short pause the stationmaster opens an umbrella. The little bell rings once more.\n\nSTATIONMASTER. Well, hello. You just missed him.\n3. Listen through the door\nA rehearsal with a pencil\nAsk the listener to draw the station. A rectangle for the platform and a dot for each speaker will do. If all the dots are in the same corner, move one of the readers into the hall. If the listener draws two trains, shorten the scrape of the chair and leave a longer pause after it. We discovered an entire second platform this way.\n\nRead the last scene again with the listener in the kitchen. Ask what gave the umbrella away. Our first listener recognized the quick snap of the catch before the cloth opened. Our second thought the stationmaster had unfolded a deck chair and settled down for a nap. We kept the catch and gave the cloth a little shake.\n\nThen change places. There is a peculiar pleasure in sitting alone on the stairs while four people in your kitchen bring a train into a station. For a moment the stairs become a footbridge. Just as the train pulls out, a perfectly ordinary kettle begins to boil and the whole railway closes for tea."
+          number=6
+          case={"file":"06-Window-Sketches","heads":[4,13,22],"sub":[5,9,14,18,23,27],"bullets":["A postcard or a small rectangle of stiff paper","Two pencils that claim to be the same color","A chair that will be in the same place tomorrow"],"numbers":["Stand the pencil upright in front of the glass.","Mark the apparent width with your thumb.","Compare that distance with the width of the shutter."],"bulletTitle":"A starter kit for a small view","numberTitle":"Three moves for measuring by eye","tableTitle":"Two mornings on one sheet","table":[["Day","First impression","Second look"],["Monday","A generous window","A shutter beside it"],["Tuesday","Two olive pencils","Two shades of green"]],"charts":[["Minutes at the window",[["Monday",14],["Tuesday",19],["Wednesday",30],["Thursday",9]],"min","#14616c"],["Pencil marks for the tree",[["Leftmost point",1],["Rightmost point",1],["Dark leaves",6]],"marks","#696d32"]],"caption":["Wednesday included a drawing at breakfast and another at noon.","The pale green band fills the distance between the two outer marks."],"web":["Browse the drawing collection at the Metropolitan Museum of Art","https://www.metmuseum.org/art/collection"],"internal":"Look out the window again","last":"Monday begins with a blue stripe."}
+          prose="One Window and Twelve Pencils\nA week of drawing the same view at different hours\nFrom my desk I can see a chimney, a slice of sky, the third floor of a house painted the color of apricots and a piece of tree that belongs to somebody else. I have drawn the view often enough to know how many bricks there are between the two kitchen windows. Yesterday I discovered a balcony.\n\nThe balcony had been there all winter. A bedspread hanging from the rail had persuaded me that I was looking at a striped awning. The day somebody took the bedspread in I gained about six square feet of architecture. That small windfall paid for a week of looking out the window with a box of colored pencils.\n1. Monday and Tuesday\nGive the view a frame\nTake a sheet of paper and draw a rectangle about as big as a postcard. Set a chair where you can leave it for a few days. Look for an object near each edge of the view that will tell you when you have moved your head. I have a chip in the paint on the left and a brass catch on the right. When the catch covers the drainpipe, I am in the right place.\n\nPut a dot on the paper where the top of the chimney belongs. Put another at the far end of the roof. Before joining the dots, draw the piece of sky above the roof with the side of a pale pencil. Stop when you reach the dots. A roof appears along the bottom of the blue. Mine came out at a much steeper angle than the roof I had drawn from memory.\n\nI spent the last two minutes of Monday putting in the windows. The third one was too wide. I wrote that in the margin and left the drawing alone. A mistake makes an excellent appointment for the following morning. I sat down on Tuesday already knowing exactly where I wanted to look.\nAn argument with a window\nThe window had a shutter folded back against the wall. The shutter was painted the same dark bottle green as the frame. From my chair the two widths added up to one generous window. I held a pencil upright at arm’s length and marked the apparent width of the glass with my thumb. I could fit that width into the dark shape almost twice.\n\nOn Tuesday I gave the shutter a pencil of its own. I drew four short horizontal lines halfway down the green shape to suggest the slats. Four were enough. When I added a fifth the shutter began to look like a radiator. I rubbed the fifth one out and put the pencil away before I could change my mind.\n\nAt the bottom of the page I made a small patch of each color I had used. Under each patch I wrote the name printed on the barrel. Two of the pencils claimed to be olive. One made an excellent shadow on the apricot wall. The other was the precise color of a pea that had spent too long in a saucepan.\n2. Wednesday through Friday\nThe traveling triangle\nOn Wednesday I drew at breakfast. A triangle of sunlight had landed on the wall between the windows. Its point touched the handle of the green shutter. At noon I traced the outline of the first drawing onto another sheet and sat down again. The point was now halfway across the drainpipe.\n\nFor the third drawing I left the wall white and shaded everything around the triangle. That was the first picture of the week in which the sun looked bright. It used the duller of the two olive pencils, a piece of violet and a little brown. The yellow pencil spent the whole afternoon on the table with nothing to do.\n\nOn Thursday a cloud parked itself over the neighborhood. I put the three drawings side by side and tried to find the point of the triangle on the wall. The handle was there. The drainpipe was there. The two objects looked unexpectedly far apart without the patch of light to join them.\nThe day the tree took over\nFriday was windy. I tried to follow the end of one branch with a pencil. The line went up, came down, curled round a chimney pot and came back across itself. It looked like the signature of a mayor signing a document on a bus. I turned the paper over and tried a different way.\n\nFor one minute I watched the farthest point the branch reached on the left. I marked that spot. I did the same on the right. Then I put a pale wash of green between the two marks with the side of the pencil. A few dark leaves in the middle were enough to give the branch somewhere to rest.\n\nWhen I showed the picture to the owner of the tree, she recognized a particular fork above the wall. She told me a pair of sparrows had built a nest there in April. We each went to our own windows and waved. From my side she was about the size of the eraser on the back of a pencil.\n3. The weekend\nWhat the bedspread hid\nSaturday was washing day. I was busy with the chimney pots when a pair of hands lifted the striped awning into the air, folded it twice and carried it indoors. Five thin iron bars appeared against the wall. There was a chair behind the bars and a flowerpot on the chair. A red geranium was conducting a very small private concert in the wind.\n\nI drew the bars first. They came out much too heavy. On a second sheet I drew the four pieces of wall between the bars and left a strip of paper for each bar. The result was a delicate railing I could almost see through. I let the geranium lean over the top and gave it the last of the red pencil.\n\nOn Sunday I put all seven sheets on the kitchen table. My first impulse was to make a clean drawing with the right number of windows, the right roof and the new balcony. Instead I chose a detail from each sheet and drew those seven details in a row along the bottom of a fresh page.\nA place to begin again\nThe row starts with a chimney and ends with a small empty chair. Between the two there is a shutter, a triangle, a drainpipe, a fork in a tree and a flower. I wrote the day under each one. The rest of the sheet is still empty.\n\nThe bedspread went back up on Monday. Now I can see the exact place where the top rail makes a little ridge in the stripes. I have sharpened the blue pencil. There is a whole morning in that ridge."
           def write_book():
               paragraphs=[v for v in prose.strip().split('\n') if v.strip()]
               stem=case['file']
@@ -209,6 +209,19 @@ jobs:
               def picture_at(k):
                   keys('ctrl+n')
                   insert_image(pictures[k])
+                  if k==0:
+                      with_picture=save(p)
+                      keys('Delete')
+                      without_picture=save(p)
+                      print('REMOVED REFERENCE',pictures[k] not in without_picture,'PNG STILL THERE',Path(pictures[k]).is_file())
+                      keys('ctrl+z')
+                      print('UNDO PICTURE',save(p)==with_picture)
+                      snapshot('Image selection restored')
+                  else:
+                      before=save(p)
+                      menu('Insert','Edit Image…')
+                      keys('Escape',pause=.26)
+                      print('CANCEL IMAGE EDIT',save(p)==before)
                   keys('Return')
                   paste(case['caption'][k])
               i=2
@@ -259,23 +272,7 @@ jobs:
                           keys('ctrl+n','ctrl+shift+h',pause=.25)
                           keys('Return',pause=.23)
                   i+=1
-              paragraph('Cue sheet for the sound crew')
-              title(2)
-              paragraph('Clock     Player            Sound')
-              keys('ctrl+n',pause=.13)
-              paste('Keep the clock running through the last sound.')
-              keys('ctrl+Up','ctrl+shift+k','b',pause=.3)
-              keys('Return',pause=.24)
-              keys('End')
-              for cue in ['00:00     Weather           A slow shower','00:06     Stationmaster     Two notes','00:10     Porter            Wren','00:14     Weather           Train arrives']:
-                  keys('Return')
-                  paste(cue)
-              keys('ctrl+shift+k','c')
-              print('COPY BLOCK',repr(run('xclip','-o','-selection','clipboard',timeout=2)))
-              snapshot('Fixed width rehearsal plan')
-              keys('ctrl+Page_Down',pause=.23)
-              print('CUE FOOT',repr(save(p)[-410:]))
-              print('AFTER BLOCK',copy())
+              
               hyperlink(*case['web'],via=number%2==1)
               hyperlink(case['internal'],'#main"'+paragraphs[0]+'"',via=number%2==0)
               paragraph(case['last'])
@@ -294,33 +291,17 @@ jobs:
               keys('ctrl+z')
               print('AFTER UNDO',copy())
               again=save(p)
-              
+              run('xdotool','getactivewindow','windowsize','%1','840','665')
+              wait(.4)
+              keys('ctrl+Page_Up','ctrl+Down','ctrl+Down','ctrl+Down','ctrl+Down',pause=.3)
+              snapshot('Small window')
+              print('SMALL WINDOW',save(p)==text)
               print('IDENTICAL AFTER REOPEN AND UNDO',text==again)
               missing=[s[:42] for s in paragraphs+case['bullets']+case['numbers']+case['caption']+case['web']+[case['last'],case['internal']]+sum(case['table'],[]) if s not in again]
               print('MISSING',missing)
               print('ALL HEADINGS AND IMAGES',[s for s in again.splitlines() if s.startswith(('━ ','─ ','●','◖'))])
               finish(p,pictures)
-              keys('ctrl+t',pause=.27)
-              typeit('Clock')
-              keys('ctrl+shift+k','b',pause=.35)
-              keys('Return',pause=.28)
-              keys('ctrl+n')
-              paste('Caption')
-              snapshot('Just after Ctrl+N from final block')
-              q=saveas('CueTest')
-              print('MINIMAL BLOCK',repr(q.read_text()))
-              keys('ctrl+shift+k','c')
-              print('COPY AFTER CTRL N',repr(run('xclip','-o','-selection','clipboard',timeout=2)))
-              keys('Down','Down','Down')
-              typeit('After')
-              print('DOWN THREE',repr(save(q)[-210:]))
-              keys('ctrl+t',pause=.24)
-              typeit('Clock')
-              keys('ctrl+shift+k','b',pause=.36)
-              keys('Return',pause=.23)
-              menu('File','New paragraph')
-              typeit('Caption')
-              print('MENU TEST',repr(saveas('MenuTest').read_text()[-210:]))
+              
           trial(write_book)
           PYTHON
           cd /tmp/pages
