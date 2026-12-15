@@ -1,5 +1,5 @@
 name: "Temporary Pretty Writer File menu tests of December 15 2026"
-run-name: "File menu tests | Confirm the file dialogs and read-only folder warning"
+run-name: "File menu tests | Open modes companions and exit choices"
 on:
   push:
     branches: ['tests/pretty-writer-file-menu-20261215']
@@ -114,7 +114,7 @@ jobs:
               app=sp.Popen(['/opt/pretty/bin/prettywriter',*map(str,paths)],cwd=folder,env=env,stderr=open('/tmp/pretty-log','w'))
               if not until(lambda:'Pretty Writer' in title() or app.poll()!=None,4):
                   print('Startup:',title(),Path('/tmp/pretty-log').read_text()[-400:])
-              time.sleep(.4)
+              time.sleep(.56)
               if app.poll()!=None:raise RuntimeError(Path('/tmp/pretty-log').read_text()[-450:])
           def files():
               return [(f.name,f.stat().st_size) for f in folder.iterdir() if f.is_file()]
@@ -127,6 +127,7 @@ jobs:
           def check(name,good,*evidence):
               print('PASS' if good else 'REVIEW',name,*evidence)
           def choose(path):
+              assert any(q in title() for q in ['Open','Save','Import','Export']),title()
               replace(path)
               key('Return',t=.3)
           def copyall():
@@ -165,9 +166,10 @@ jobs:
               keys=['New File','Open','Open as Pretty Text','New paragraph','Save','Save As','Import','Export','Quit']
               index=keys.index(s if s!='New crumb' else 'New paragraph')
               x('mousemove',1500,1000)
-              key('alt+f',t=.18)
+              assert not dialogs(),(s,title())
+              key('alt+f',t=.14)
               key(*(['Down']*(index+1)),t=.05)
-              key('Return',t=.32)
+              key('Return',t=.27)
               expected={'Open':'Open Manuscript','Open as Pretty Text':'Open','Save As':'Save Manuscript As','Import':'Import a document','Export':'Export a copy'}
               if s in expected and not title().startswith(expected[s]):raise ValueError((s,title()))
           
@@ -180,7 +182,9 @@ jobs:
           def button(label,optional=False):
               for n in reversed(visible()):
                   if 'button' in n.getRoleName() and n.name.replace('&','').strip().lower()==label.lower():
-                      select(n,t=.32);return True
+                      try:n.queryAction().doAction(0)
+                      except:select(n)
+                      time.sleep(.28);return True
               if not optional:raise ValueError((label,buttons()))
               return False
           def dialogs():
@@ -209,131 +213,235 @@ jobs:
               menu('Quit')
               note('QUIT')
           
-          def names():
-              start("names")
-              paste('One paper boat at noon.')
-              for i,base in enumerate(['Harbor','Harbor.v2','Harbor.v2.pretty.txt','Café del Mar v3','Map.txt','Harbor.pretty','Draft.PRETTY.TXT']):
-                  before=set(folder.iterdir())
-                  if i==0:key('ctrl+s')
-                  elif i==1:key('ctrl+shift+s')
-                  else:key('ctrl+shift+s')
-                  assert 'Save Manuscript' in title(),title()
-                  choose(base)
-                  made=sorted(p.name for p in set(folder.iterdir())-before if p.is_file())
-                  print('NAME',base,made,title())
-                  if not made:screen();key('Escape')
-              key('ctrl+End')
-              paste(' Second draft.')
-              key('ctrl+shift+s','Escape')
-              print("CANCEL",title())
-              menu('Save')
-              print('contents',[(p.name,p.read_text()[:70]) for p in folder.iterdir() if p.is_file()])
-          def open_and_save():
-              start('mix')
-              file=folder/'Greta.pretty.txt'
-              initial=b'\xef\xbb\xbf'+ '  Café\tinside  \r\nTwo  words\rThree ♫\nEnds\n\n'.encode()
-              file.write_bytes(initial)
-              menu('Open')
-              choose(file)
-              print('OPEN',title(),files())
-              check('backup of original bytes',any(p.read_bytes()==initial for p in folder.glob('*.bak')))
-              key('ctrl+Home')
-              paste('Map ')
-              key('ctrl+s',t=.35)
-              check('preserved spaces tabs and endings after removing BOM',file.read_bytes()==b'Map '+initial[3:],repr(file.read_bytes()))
-              key('ctrl+F4','ctrl+shift+t',t=.5)
-              print("REOPEN",title(),repr(copyall()))
-              key('ctrl+Home')
-              paste('Keep ')
-              key('ctrl+o')
-              choose(file)
-              print('OPEN AGAIN',title(),repr(copyall()))
-              key('ctrl+F4');note('close revision')
-              key('Escape')
-              print('RETURN',title())
+          def fixture():
+              body=('━ The Tidal Clock ━\n─ First harbor ─\n─ ─ The little boat\nA ◂scarlet▸ balloon over a ◃silver▹ clock. Read ◖the log◗ (https://example.org/tides).\n'
+                  +'─'*100+'\n1. Find the buoy.\n2. Look for its twin.\n● harbor light.png ○\n'
+                  +'┌─────────┬──────────┐\n│ Passage │ Revision │\n├─────────┼──────────┤\n│ Harbor  │ Draft    │\n└─────────┴──────────┘\n'
+                  +'The last ferry leaves at dusk. On the way across the bay the pilot feeds the gulls. Café con leche.')
+              Image.new('RGB',(90,40),(189,67,61)).save(folder/'harbor light.png')
+              f=folder/'Log.pretty.txt'
+              f.write_text(body)
+              return f
+          def initial(path,raw=False):
+              menu('Open as Pretty Text' if raw else 'Open')
+              choose(path)
+          def export_log(p):
+              data=''
+              if p.suffix in ('.docx','.odt'):
+                  with zipfile.ZipFile(p) as z:
+                      xml='word/document.xml' if p.suffix=='.docx' else 'content.xml'
+                      tree=ET.fromstring(z.read(xml))
+                      names=[a.tag.split('}')[-1] for a in tree.iter()]
+                      print('Office',p.name,'text',repr(''.join(tree.itertext()).strip())[:380],'features',[(n,names.count(n)) for n in ('p','tbl','tc','b','i','hyperlink','drawing','table','table-cell','a','image','h','span','list') if n in names], 'media', [x for x in z.namelist() if '/media/' in x or 'Pictures/' in x])
+                      data=''.join(tree.itertext())
+              elif p.suffix=='.pdf':
+                  data=run('pdftotext',str(p),'-')
+                  print('PDF',repr(data)[:500],run('pdfimages','-list',str(p))[-175:])
+              else:
+                  data=p.read_text()
+                  print(p.name,repr(data)[:850])
+              check('exported words for '+p.name,all(w in data for w in ['Tidal','scarlet','silver','Revision','Draft','last ferry','Café']) and 'End~of~Manuscript' not in data)
           
-          def newfiles():
-              start("blank")
-              paste('Green')
-              menu('New File')
-              print("New",title())
-              menu('Save')
-              blank=folder/'Empty.pretty.txt'
-              choose(blank)
-              check('empty file',blank.exists() and not blank.read_bytes(),files(),title())
-              paste('Second')
-              key('ctrl+Tab')
-              check('switch to unsaved tab',copyall()=='Green',title())
+          def setfilter(index):
+              drop=field('combo box')[-1]
+              drop.queryComponent().grabFocus()
+              time.sleep(.08)
+              key('Home',*(['Down']*index),'Return')
+              current=field('combo box')[-1].name
+              print('FILTER',index,current)
+              field('text')[-1].queryComponent().grabFocus()
+              time.sleep(.09)
+              return current
+          def saveas(p):
+              key('ctrl+shift+s')
+              assert 'Save Manuscript As' in title(),title()
+              choose(p)
+          def make_export(i,out,options=False):
+              menu('Export')
+              assert 'Export a copy' in title(),title()
+              current=setfilter(i)
+              choose(out)
+              if dialogs():
+                  note("Export options")
+                  if not options:key('Return',t=.5)
+              print('EXPORTED',title(),[p.name for p in folder.iterdir() if p.name.startswith(out.name)])
+              return current
+          def raw_view():
+              start("raw")
+              p=folder/'Ink.pretty.txt'
+              p.write_text('━ Trip ━\nA ◂bold▸ and ◃calm▹ harbor.')
+              orig=digest(p)
+              initial(p,True)
+              check("Pretty Text visible",copyall()==p.read_text(),title())
               key('Right','ctrl+End')
-              menu('New paragraph')
-              paste('Blue')
-              key('ctrl+s')
-              first=folder/'First.pretty.txt'
-              choose(first)
-              print("PARAGRAPH",first.read_bytes(),title())
-              key('ctrl+Tab','ctrl+s',t=.35)
-              check("only active file saved",blank.read_bytes()==b'Second' and b'Second' not in first.read_bytes(),files())
-              key('ctrl+o')
-              choose(first)
-              print("SAME WINDOW",title(),repr(copyall()))
-              key('ctrl+shift+n',t=.5)
-              print("New window",title())
-              paste('Third')
-              key('ctrl+o')
-              choose(first)
-              print('SECOND WINDOW',title(),repr(copyall()),windows())
-          def overwrite():
-              start('collision')
-              file=folder/'Rain.pretty.txt'
-              file.write_text('The rain arrived at ten.')
-              key('ctrl+o');choose(file)
-              assert 'Rain.pretty.txt' in title()
+              paste(' Should be blocked')
+              print("READONLY",title(),repr(copyall()))
+              check("source unmodified",digest(p)==orig and copyall()==p.read_text())
+              key('ctrl+shift+F9')
+              print("Writing View",title(),repr(copyall()))
+              key('Right','ctrl+End');paste(' Last.')
+              initial(p,True)
+              print("Same path as Pretty Text",title(),repr(copyall()))
+              key('ctrl+s',t=.4)
+              check("save original markup",p.read_text()=='━ Trip ━\nA ◂bold▸ and ◃calm▹ harbor. Last.',repr(p.read_text()))
+          def crumbs():
+              start("crumb")
+              p=folder/'Clock.pretty.txt'
+              p.write_text("Small clocks//Tick 1: Summer: Six bells.\nTick 2: Winter: Two bells.")
+              initial(p)
+              key('alt+f')
+              print('CRUMB MENU',[n.name for n in visible() if n.getRoleName()=='menu item'])
+              key('Escape')
+              menu('New crumb')
+              paste('Twelve bells.')
+              menu('Save')
+              print('CRUMB',repr(p.read_text()))
+              key('ctrl+n')
+              paste('Midnight.')
+              key('ctrl+s',t=.32)
+              print('NEXT',repr(p.read_text()))
+          def companions():
+              start("companions")
+              f=folder/'River.pretty.txt'
+              f.write_text('Ada found the Almanach by the river.')
+              samples={'characters':'Ada\n','dictionary':'Almanach\n','recurring':'River\n'}
+              for part,body in samples.items():(folder/('River.pretty.'+part+'.txt')).write_text(body)
+              initial(f)
+              key('ctrl+shift+b');note('bookmark')
+              if dialogs():
+                  paste('Morning')
+                  key('Return',t=.32)
+              if dialogs():note('after bookmark');key('Escape')
+              key('ctrl+s',t=.4)
+              before={p.name:digest(p) for p in folder.glob('River.pretty.*') if not p.name.endswith('.bak')}
+              d=folder/'Second folder'
+              d.mkdir()
+              saveas(d/'River.v2.pretty.txt')
+              print('COMPANIONS',sorted(before),[(p.name,p.read_text()[:180]) for p in d.iterdir() if p.is_file()],title())
+              key('ctrl+End');paste(' End.')
+              menu('Save')
+              check('separate from original',all(digest(folder/n)==v for n,v in before.items()) and (d/'River.v2.pretty.txt').read_text().endswith(' End.'))
+          
+          def choices():
+              start("filters")
+              paste('The little boat.')
+              for s in ['Import','Export','Open as Pretty Text','Open']:
+                  start('choice'+s.replace(' ',''))
+                  menu(s)
+                  print(s,title(),[(n.name,rect(n)) for n in field('combo box')])
+                  drop=field('combo box')[-1]
+                  print('Choices', [t.name for a in kids(drop) for t in kids(a)], [n.name for n in field('list item')])
+                  key('Escape')
+          def names_again():
+              for index,name in enumerate(['Trip','Trip.v2','Trip.v2.pretty.txt']):
+                  start('extension'+str(index))
+                  paste("Salt")
+                  key('ctrl+s',t=.35)
+                  print('Suggested',title(),[contents(n) for n in field('text')],field('combo box')[-1].name)
+                  choose(name)
+                  print('Result',name,title(),files())
+                  assert (folder/name).exists() or (folder/(name+'.pretty.txt')).exists()
+                  key('ctrl+F4');key('ctrl+o',t=.38)
+                  print('Visible in Open',[n.name for n in field('table cell')])
+                  key('Escape')
+          def buttons_and_backup():
+              start('moved')
+              a=folder/'Slip.pretty.txt'
+              a.write_text("A tiller.")
+              key('ctrl+o');choose(a)
+              key('ctrl+End');paste(' A mast.')
+              a.unlink()
+              key('ctrl+s',t=.4)
+              note('Deleted the active file outside')
+              print("DELETION",files(),a.read_text() if a.exists() else 'absent')
+              key('Escape')
+              saveas(folder/'Other.pretty.txt')
+              check('save after file removed',(folder/'Other.pretty.txt').read_text()=='A tiller. A mast.')
+          def competing_names():
+              start("duplicates")
+              f=folder/'Rain.pretty.txt'
+              f.write_text('The rain arrived at ten.')
+              key('ctrl+o');choose(f)
               key('ctrl+End');paste(' So did Jo.')
               key('ctrl+t')
               paste('The sun rose at six.')
-              key('ctrl+shift+s');choose(file)
-              note("Active file replacement")
-              button('Yes',optional=True)
+              saveas(f)
+              note("Duplicate")
+              button('Yes')
               note('After accepting overwrite')
-              print('ON DISK',file.read_text(),windows())
-              key('Escape')
+              print('ON DISK',f.read_text(),windows())
+              if dialogs():key('Escape')
+              if dialogs():key('Escape')
+              print("Second",title(),repr(copyall()))
               key('ctrl+Tab')
-              print("Back",title(),repr(copyall()))
-          def conflict():
-              start('outside')
-              f=folder/'Song.pretty.txt'
-              f.write_text('Verse one.')
-              key('ctrl+o');choose(f)
-              key('ctrl+End');paste(' Verse two.')
-              f.write_text('Version from the second writer.')
-              key('ctrl+s',t=.6)
-              note("External edit")
-              check('protected outside text',f.read_text()=='Version from the second writer.',files())
-              key('Escape')
-              key('ctrl+shift+s');choose(folder/'Duet.pretty.txt')
-              check('saved both versions',(folder/'Duet.pretty.txt').read_text()=='Verse one. Verse two.' and f.read_text()=='Version from the second writer.')
-          def denied():
-              start('permissions')
-              d=folder/'Room'
-              d.mkdir()
-              f=d/'No.pretty.txt'
-              f.write_text('Original')
-              key('ctrl+o');choose(f)
-              key('ctrl+End');paste(' and new.')
-              d.chmod(0o555)
-              key('ctrl+s',t=.45)
-              note("Denied file save")
-              check('unwritable file preserved',f.read_text()=='Original')
-              key('Escape')
-              key('ctrl+shift+s');choose(folder/'Yes.pretty.txt')
-              check('save elsewhere after failure',(folder/'Yes.pretty.txt').read_text()=='Original and new.')
+              print("First",title(),repr(copyall()))
           
-          case('Filters and quit',discover)
-          case('Names',names)
-          case('Reopen',open_and_save)
-          case('Tabs',newfiles)
-          case('Save failure',denied)
-          case('Active tab protection',overwrite)
+          def quit_choices(discard=False):
+              name="discard" if discard else "save"
+              start(name)
+              f=folder/'North.pretty.txt';f.write_text('The north wind.')
+              initial(f)
+              key('ctrl+End');paste(' Chilly.')
+              menu('New File')
+              paste('Keep the south wind.')
+              key('ctrl+Home','ctrl+shift+Right')
+              menu('Quit')
+              note('QUIT multiple')
+              button('Keep Editing')
+              key('ctrl+c')
+              print("KEPT selection",repr(run('xclip','-o','-selection','clipboard')),title())
+              menu('Quit')
+              button('Discard and Close' if discard else 'Save and Close')
+              until(lambda:app.poll()!=None,3)
+              print("EXIT",app.poll(),title(),f.read_text(),files())
+              assert app.poll()!=None
+              check('saved named' if not discard else 'discard named', f.read_text()==('The north wind.' if discard else 'The north wind. Chilly.'))
+              start(name,again=True)
+              time.sleep(.45)
+              note('RESTORED')
+              print('Active',title(),repr(copyall()))
+              key('ctrl+Tab')
+              print('Next',title(),repr(copyall()))
+          def close_cancel():
+              start("cancel_name")
+              paste('A line by a bird.')
+              key('ctrl+F4');note('CLOSE TAB')
+              button('Save and Close')
+              note('NAME')
+              key('Escape')
+              check('cancel while closing',app.poll()==None and copyall()=='A line by a bird.',title())
+          def cancel_paths():
+              start('cancel')
+              paste('Blue clock')
+              for s in ['Open','Open as Pretty Text','Import','Export','Save','Save As','Quit']:
+                  key('ctrl+Home','ctrl+shift+Right')
+                  menu(s)
+                  print('CANCEL',s,title())
+                  key('Escape','ctrl+c')
+                  print('selection',repr(run('xclip','-o','-selection','clipboard')),title(),files())
+              check('text after all cancellations',copyall()=='Blue clock' and not files())
+          
+          def several():
+              start('window')
+              p=folder/'Duet.pretty.txt';p.write_text('The boats are at sea.')
+              key('ctrl+o');choose(p)
+              key('ctrl+shift+n',t=.6)
+              note('SECOND WINDOW BEFORE')
+              key('ctrl+o',t=.3);choose(p)
+              time.sleep(.7)
+              note('SECOND WINDOW AFTER')
+              print("READ",title(),repr(copyall()),windows())
+          case('Extensions with fresh profiles',names_again)
+          case('Document formats',choices)
+          case('Already open in another window',several)
+          case('Pretty Text',raw_view)
+          case('Crumb mode',crumbs)
+          case('Companion files',companions)
+          case('Delete in another editor',buttons_and_backup)
+          case('Quit with saved edits',quit_choices)
+          case('Quit with discarded edits',lambda:quit_choices(True))
+          case('Cancellation',cancel_paths)
+          case('Closing an unnamed tab',close_cancel)
           PYTHON
           install -o writer -g writer -d -m700 /home/writer/run
           runuser -u writer -- env HOME=/home/writer QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSIBILITY=1 QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR=/home/writer/run xvfb-run -a -s '-screen 0 1600x1100x24' dbus-run-session -- bash -c 'mkdir -m 700 -p "$XDG_RUNTIME_DIR"; openbox >/dev/null 2>&1 & sleep .45; python3 -u examine.py'
