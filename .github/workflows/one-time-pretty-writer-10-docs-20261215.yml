@@ -1,5 +1,5 @@
 name: "One time • Pretty Writer • Ten manuscripts • Dec 15, 2026"
-run-name: "Ten manuscripts · Open ten saved copies in new folders and verify their pictures and counts"
+run-name: "Ten manuscripts · Check the position of Manuscript Statistics after reopening it"
 on:
   push:
     branches: ['tests/pretty-writer-10-docs-20261215']
@@ -204,68 +204,50 @@ jobs:
           ["09-Tabletop-Orchard.pretty.txt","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",["934b3375b4bf1f76a46b6354cb37eb1fa7f329143b5a9132724142d4124427fc","45ace75c3ad487d0c3ffb004af573d752019acbc7fcb36d113d49c6ce0ac9adf","6bf40d9aa218f135dab922bcea217936f2ee2aa3cdabe264683a44659320caf8"],[["Fruit needed to fill all six orders once",[["Apples",6],["Pears",5],["Plums",5]],"pieces","#a3453b"],["Tuesday morning in the shared orchard",[["Apples",2],["Pears",4],["Plums",4]],"pieces","#56703e"]]],
           ["10-Museum-Catalog.pretty.txt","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",["7a52d5405d66fc90f61d89d50d178c734f6a9636928d7c54c9062efebc40e3ec","98c323eb453286c18d16d696df26063dafae42423462b565e5551edde17273fb","50bfa86015bf72fa097859eb3042d87ce14d31165f38bf5b4903121a996840aa"],[["Featured objects on the tour",[["Landing",1],["Small journeys",2],["Useful accidents",2],["Last room",1]],"","#237070"],["Three drawings of the road to the kitchen",[["Original road",1],["Routes on tracing paper",2]],"","#8b5138"]]]
           ]
-          def statistics(index):
-              keys('ctrl+shift+i',pause=.39)
+          
+          def location():
+              return run('xdotool','getactivewindow','getwindowgeometry','--shell').splitlines()
+          def stats(i, getcount=False):
+              keys('ctrl+shift+i',pause=.34)
               assert 'Statistics' in current(),current()
-              pic=ImageGrab.grab().crop((560,320,1040,615))
-              data=io.BytesIO()
-              pic.save(data,'JPEG',quality=84)
-              print('FRAME',base64.b64encode(data.getvalue()).decode())
-              click(889,576)
-              try: print('STATISTICS',index,repr(run('xclip','-o','-selection','clipboard',timeout=2)[:210]))
-              except Exception: print('READ STATISTICS IMAGE',index)
-              if 'Statistics' in current(): keys('Escape',pause=.26)
-          def fresh():
+              print('STATISTICS LOCATION',i,location())
+              if getcount or i==1 or i==2 or i==19:
+                  found=0
+                  def button(w,depth=0):
+                      if depth>9:return None
+                      if 'button' in w.getRoleName() and w.name.replace('&','')=='Copy':
+                          x,y,width,height=w.queryComponent().getExtents(0)
+                          if width>0 and x>0 and y>0:return x+width//2,y+height//2
+                      for c in w:
+                          result=button(c,depth+1)
+                          if result:return result
+                  pos=button(desktop)
+                  print('COPY BUTTON',i,pos)
+                  if pos:
+                      click(*pos)
+                      print('CLIPBOARD',i,repr(run('xclip','-o','-selection','clipboard',timeout=2)[:180]))
+              if 'Statistics' in current():keys('Escape',pause=.21)
+          def simple():
               import gzip
-              for i,(name,compressed,digests,plots) in enumerate(books,1):
-                  parent=Path('Relocated books')/('Volume '+str(i))
-                  parent.mkdir(parents=True,exist_ok=True)
-                  manuscript=parent/name
+              typeit('Clock')
+              print('EDITOR',location())
+              for i in range(1,20):
+                  stats(i)
+                  if i in (2,18): print('EDITOR',location())
+              for i in (8,9,10):
+                  name,compressed,digests,plots=books[i-1]
+                  manuscript=Path(name)
                   manuscript.write_bytes(gzip.decompress(base64.b64decode(compressed)))
                   s=manuscript.read_text()
-                  files=[manuscript]
                   for filename,plot in zip(re.findall(r'^● (.+?) ○$',s,re.M),plots):
-                      chart(parent/filename,*plot)
-                      files.append(parent/filename)
-                  assert [hashlib.sha256(path.read_bytes()).hexdigest() for path in files]==digests
-                  print('RELOCATED',i,name,'All three SHA-256 digests verified')
+                      chart(Path(filename),*plot)
                   keys('ctrl+o',pause=.43)
                   paste(str(manuscript.absolute()))
-                  keys('Return',pause=.65)
-                  print('OPEN',current())
+                  keys('Return',pause=.62)
                   assert name.split('.')[0] in current()
-                  keys('ctrl+Page_Up',pause=.25)
-                  statistics(i)
-                  for k,filename in enumerate(files[1:]):
-                      line=next(j for j,v in enumerate(s.splitlines(),1) if filename.name in v)
-                      keys('ctrl+l',pause=.14)
-                      keys('ctrl+a')
-                      typeit(str(line))
-                      keys('Return',pause=.36)
-                      shot=ImageGrab.grab().crop((410,215,1100,840)).convert('RGB')
-                      colors=shot.getcolors(maxcolors=1000000)
-                      expected=tuple(bytes.fromhex(plots[k][3].lstrip('#')))
-                      count=sum(n for n,clr in colors if clr==expected)
-                      print('COLOR CHECK',i,k+1,expected,count)
-                      if count<300: snapshot('Picture '+str(i)+' '+str(k+1))
-                  assert s==manuscript.read_text()
-              keys('ctrl+Page_Up','ctrl+r',pause=.3)
-              paste('violet.*watering can')
-              wait(1.3)
-              snapshot('Pattern entered')
-              keys('Return',pause=.65)
-              snapshot('After Enter')
-              keys('Escape')
-              print('REGEX FOUND',copy()[-270:])
-              keys('ctrl+t',pause=.38)
-              typeit('Clock')
-              keys('ctrl+shift+k','b',pause=.38)
-              keys('Return',pause=.24)
-              keys('ctrl+n')
-              typeit('Caption')
-              keys('ctrl+shift+k','c')
-              print('FINAL BLOCK',repr(run('xclip','-o','-selection','clipboard',timeout=2)))
-          trial(fresh)
+                  print('REOPEN',current())
+                  stats(i,True)
+          trial(simple)
           PYTHON
           cd /tmp/pages
           timeout 360s dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' bash -c 'openbox >/tmp/desktop.out 2>&1 & sleep .45; python3 -u /tmp/operate.py'
