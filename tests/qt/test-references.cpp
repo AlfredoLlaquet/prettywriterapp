@@ -287,6 +287,18 @@ void renderingAndExport(const QTemporaryDir& tmp)
     editor.loadText("● missing picture.png ○");
     QApplication::processEvents();
     same(DocumentFormats::fromRichText(*DocumentFormats::formattedDocument(&editor)),"● missing picture.png ○");
+    // An explicitly linked file next to the document has a different
+    // relative address in Word and OpenDocument.
+    for (auto format : {DocumentFormats::Format::Docx, DocumentFormats::Format::Odt}) {
+        const bool odt = format == DocumentFormats::Format::Odt;
+        const auto path = tmp.filePath(odt ? "Linked.odt" : "Linked.docx");
+        CHECK(DocumentFormats::exportFile(path, format, {}, &editor, &error));
+        if (odt) CHECK(member(path, "content.xml").contains("xlink:href=\"../missing%20picture.png\""));
+        else CHECK(member(path, "word/_rels/document.xml.rels").contains("Target=\"missing%20picture.png\""));
+        QString notice;
+        same(DocumentFormats::importFile(path, format, {}, &error, &notice), "● " + tmp.filePath("missing picture.png") + " ○");
+        CHECK(error.isEmpty() && notice.isEmpty());
+    }
 }
 
 void waitFor(const std::function<bool()> &finished)
@@ -368,7 +380,7 @@ void pictureTransfers(const QTemporaryDir &tmp)
         const auto png = member(sent, format == Format::Docx ? "word/media/image1.png" : "Pictures/image1.png");
         samePixels(QImage::fromData(png), red);
         for (auto neighbor : {QStringLiteral("absent"), QStringLiteral("red"), QStringLiteral("blue")}) {
-            QDir inbox(tmp.filePath(name + " " + neighbor));
+            QDir inbox(tmp.filePath(name + " #1 50% " + neighbor));
             CHECK(inbox.mkpath("Elsewhere"));
             const auto received = inbox.filePath(name);
             const auto nearby = inbox.filePath("image.png");

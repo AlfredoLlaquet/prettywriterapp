@@ -208,6 +208,13 @@ public:
             }
         } else {
             const QString source = localPath(cw_file_path(file));
+            // The storage layer follows a file link, but the companion names
+            // would be based on the link itself. Reject links that appeared
+            // after the writer selected a name, too.
+            if (request.operation == Operation::SaveAs && QFileInfo(request.destination).isSymLink()) {
+                result.error = QObject::tr("%1 is a symbolic link. Choose a new name to keep the manuscript and its companion files together.").arg(request.destination);
+                return result;
+            }
             const bool copying = request.operation == Operation::SaveAs
                 && !ManuscriptPath::same(source, request.destination);
             const QString target = copying ? request.destination : source;
@@ -257,10 +264,9 @@ public:
             }
 
             if (transaction) {
-                if (result.ok)
-                    result.ok = FormatCompanion::finish(target, &result.error);
-                else
-                    QFile::remove(target + ".companions-pending"); // The guarded writer refused publication.
+                const auto state = result.ok ? FormatCompanion::Completion::Published
+                                             : FormatCompanion::Completion::Refused;
+                if (!FormatCompanion::finish(target, &result.error, state)) result.ok = false;
             }
             result.companionsPublished = result.ok && transaction;
             if (result.ok && copy) {
@@ -271,7 +277,8 @@ public:
                 cw_draft_remove(&draft);
             } else if (error) {
                 result.canceled = g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED);
-                result.error = takeError(error);
+                const auto reason = takeError(error);
+                result.error = result.error.isEmpty() ? reason : reason + u' ' + result.error;
             }
         }
         return result;
@@ -548,7 +555,11 @@ public:
         if (reportFailure && closing != Closing::Discarding && owner->onError) {
             const QString target = request.operation == Operation::SaveAs ? request.destination : name;
             const QString label = target.isEmpty() && owner->documentLabel ? owner->documentLabel() : target;
-            owner->onError(QObject::tr("%1: %2").arg(label.isEmpty() ? QObject::tr("Untitled") : label, result.error));
+            if (!target.isEmpty() && result.error.contains(target))
+                owner->onError(result.error);
+            else
+                owner->onError(QObject::tr("Pretty Writer could not save %1. %2")
+                                   .arg(label.isEmpty() ? QObject::tr("Untitled") : label, result.error));
         }
         pump();
     }

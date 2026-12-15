@@ -256,12 +256,16 @@ QString picturePart(const QString &address, bool odt)
     return part;
 }
 
-QString linkedPicture(const QString &address, const QString &archive)
+QString linkedPicture(const QString &address, const QString &archive, bool odt)
 {
     if (address.isEmpty()) return {};
     const QUrl url(address);
     if (!url.isRelative() || address.startsWith("www.", Qt::CaseInsensitive)) return address;
-    return QDir::cleanPath(QFileInfo(archive).absoluteDir().absoluteFilePath(url.path()));
+    // In OpenDocument the first ".." leaves the package. Word's external
+    // relationships already start in the folder containing the document.
+    const QFileInfo source(archive);
+    const auto base = odt ? QDir(source.absoluteFilePath()) : source.absoluteDir();
+    return QDir::cleanPath(base.absoluteFilePath(url.path()));
 }
 
 QString extractPicture(OfficeStyles &styles, const QString &part)
@@ -272,7 +276,7 @@ QString extractPicture(OfficeStyles &styles, const QString &part)
     return styles.extractedPictures.value(part);
 }
 
-QString pictureAddress(const QDomElement &node, const QDomElement &image, OfficeStyles &styles, bool odt)
+QString pictureAddress(const QDomElement &image, OfficeStyles &styles, bool odt)
 {
     // The writer's old address may point to a different file on this computer.
     // Only an explicit external link can refer outside the archive.
@@ -284,13 +288,12 @@ QString pictureAddress(const QDomElement &node, const QDomElement &image, Office
         } else {
             const auto href = attr(image, "href");
             const auto part = picturePart(href, true);
-            if (part.isEmpty() || (node.attribute("pw:linked") == "true" && !styles.assets.contains(part)))
-                return linkedPicture(href, styles.inputPath);
+            if (part.isEmpty()) return linkedPicture(href, styles.inputPath, true);
             file = extractPicture(styles, part);
         }
     } else {
         const auto id = attr(image, "embed");
-        if (id.isEmpty()) return linkedPicture(styles.linkedPictures.value(attr(image, "link")), styles.inputPath);
+        if (id.isEmpty()) return linkedPicture(styles.linkedPictures.value(attr(image, "link")), styles.inputPath, false);
         file = extractPicture(styles, styles.embeddedPictures.value(id));
     }
     if (!file.isEmpty()) ++styles.picturesSaved;
@@ -336,7 +339,7 @@ void readOfficeImage(const QDomElement &node, QTextCursor &cursor, OfficeStyles 
         if (image.isNull() && local(element) == (odt ? "image" : "blip")) image = element;
     });
     if (image.isNull() && !node.hasAttribute("pw:address")) return;
-    auto address = pictureAddress(node, image, styles, odt);
+    auto address = pictureAddress(image, styles, odt);
     if (address.isEmpty()) {
         // A non-file address keeps the placeholder unavailable even after a
         // Save As next to a different picture with the same original name.
@@ -706,7 +709,10 @@ bool writeDocx(QIODevice *target, const QTextDocument &document, QString *error)
             const auto run = it.fragment();
             if (!run.isValid()) continue;
             const auto format = run.charFormat();
-            if (format.isImageFormat()) { media.image(xml,format.toImageFormat(),block); continue; }
+            if (format.isImageFormat()) {
+                for (int i = 0; i < run.length(); ++i) media.image(xml, format.toImageFormat(), block);
+                continue;
+            }
             if (!format.anchorHref().isEmpty()) {
                 xml.writeStartElement("w:hyperlink");
                 if (format.anchorHref().startsWith("#PW_")) xml.writeAttribute("w:anchor",format.anchorHref().mid(1));
@@ -965,7 +971,10 @@ bool writeOdt(QIODevice *output, const QTextDocument &doc, QString *error)
             const auto run = it.fragment();
             if (!run.isValid()) continue;
             const auto format = run.charFormat();
-            if (format.isImageFormat()) { media.image(xml,format.toImageFormat(),block); continue; }
+            if (format.isImageFormat()) {
+                for (int i = 0; i < run.length(); ++i) media.image(xml, format.toImageFormat(), block);
+                continue;
+            }
             if (!format.anchorHref().isEmpty()) {
                 xml.writeStartElement("text:a");
                 xml.writeAttribute("xlink:type","simple");

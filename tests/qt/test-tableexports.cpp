@@ -16,7 +16,6 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTextTable>
-#include <QUrl>
 #include <cstdio>
 #include <cstdlib>
 
@@ -99,7 +98,8 @@ void checkTablePosition(const QTemporaryDir& directory)
             ReferenceFormats::preparePdf(*document, 640);
             document->setPageSize({640, 970});
             auto* layout = document->documentLayout();
-            const auto top = layout->frameBoundingRect(const_cast<QTextTable*>(table)).top() - table->format().cellPadding();
+            const auto cell = table->cellAt(0, 0).firstCursorPosition().block();
+            const auto top = layout->blockBoundingRect(cell).top() - table->format().cellPadding();
             qreal bottom = 0;
             for (auto* frame : document->rootFrame()->childFrames()) {
                 if (frame == table) break;

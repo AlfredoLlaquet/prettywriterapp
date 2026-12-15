@@ -79,7 +79,7 @@ You can follow a character through a book, find a half-remembered sentence acros
 
 ## Install
 
-This guide describes the changes planned for Pretty Writer™ 0.8.0. The downloads below still include the [guide for version 0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/README.md).
+This guide covers the changes in the development version of Pretty Writer™ 0.8.0. The [guide for version 0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/README.md) describes the downloads below.
 
 Select your system in the first column to read the installation instructions. Each link in the last column downloads a package or installer from [Pretty Writer™ 0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.7.0). If you already have Pretty Writer™, see [Update](#update).
 
@@ -247,7 +247,7 @@ Your writing is in one manuscript. Pretty Writer™ keeps your lists, bookmarks,
 
 For someone who just wants to read the text, send `Harbor.v2.pretty.txt`. For a move or a backup, include all the companion files you have. **Save As** copies the companion data under the new manuscript name.
 
-**Before replacing a manuscript**, check the folder and the full name in the confirmation. If the new name already has companion files or an unfinished save, Pretty Writer™ lists the files and suggests an unused name. Accept the suggestion, enter a different name, or cancel. This keeps another manuscript’s lists, bookmarks, and dictionary out of your copy.
+**Before replacing a manuscript**, check the folder and the full name in the confirmation. If the new name already has companion files or an unfinished save, Pretty Writer™ lists the files and suggests an unused name. Accept the suggestion, enter a different name, or cancel. This keeps another manuscript’s lists, bookmarks, and dictionary out of your copy. **Save As** also suggests a new name if you select a symbolic link to a file. The link and the manuscript it points to can have different sets of companion files.
 
 **Pictures and linked files need separate attention.** The manuscript stores their addresses. If a picture is at `images/Harbor at dawn.jpg`, copy the `images` folder alongside the manuscript. After saving to a different folder or moving to another computer, check that the pictures appear and the links still open.
 
@@ -297,7 +297,9 @@ Choose **Word document** and enter `Plan.v2` to create `Plan.v2.docx`. If you en
 
 Word, OpenDocument, HTML, and PDF exports preserve your writing font and size, title font and levels, emphasis, dividers, named links, and pictures. You get the same formatting from either view. Keep the pictures available during export. HTML refers to the picture files. Word, OpenDocument, and PDF can include the pictures themselves.
 
-PDF copies use dark text on white paper even when you write in Dark mode. The pictures keep their colors. In PDF and OpenDocument copies, a table immediately after a wrapped picture starts below the picture. A picture alone in a paragraph keeps its alignment and occupies its own line in the copy. Your manuscript keeps the wrapping option you chose.
+PDF copies use dark text on white paper even when you write in Dark mode. The pictures keep their colors. If you set a picture’s width to 50% in your manuscript, the OpenDocument copy shows the picture at half the width between the page margins or half the available width inside its table cell. The height adjusts to keep the picture’s proportions.
+
+In PDF and OpenDocument copies, a table immediately after a wrapped picture starts below the picture. A picture alone in a paragraph keeps its alignment and occupies its own line in the copy. Your manuscript keeps the wrapping option you chose.
 
 To see the same fonts in an editable copy, install those fonts on the computer where you’ll open it. If a font won’t allow Pretty Writer™ to include it in a PDF, change the writing font under **Settings → Writing** or the title font under **Settings → Generic mode**.
 

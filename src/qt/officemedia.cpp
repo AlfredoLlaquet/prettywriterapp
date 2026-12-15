@@ -26,6 +26,16 @@ QString styleKey(const ImageOptions& o, bool onLine)
 {
     return onLine ? QStringLiteral("inline") : position(o.position) + u'/' + wrap(o);
 }
+
+QString linkedPictureTarget(const QString &address, bool odt)
+{
+    if (QDir::isAbsolutePath(address)) return QUrl::fromLocalFile(address).toString(QUrl::FullyEncoded);
+    if (address.startsWith("www.", Qt::CaseInsensitive)) return "https://" + address;
+    if (!QUrl(address).isRelative()) return address;
+    QUrl relative;
+    relative.setPath((odt ? QStringLiteral("../") : QString()) + QDir::fromNativeSeparators(address));
+    return relative.toString(QUrl::FullyEncoded);
+}
 const auto drawingNs = QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/");
 void element(QXmlStreamWriter& xml, const QString& tag, std::initializer_list<QPair<QString,QString>> attrs)
 {
@@ -117,7 +127,6 @@ void Writer::image(QXmlStreamWriter& xml, const QTextImageFormat& img, const QTe
         xml.writeStartElement("draw:frame");
         xml.writeAttribute("pw:address",src);
         xml.writeAttribute("pw:options",o.notation());
-        if (name.isEmpty()) xml.writeAttribute("pw:linked","true");
         xml.writeAttribute("draw:name","Picture"+id);
         const bool onLine = ReferenceFormats::isPictureParagraph(block);
         xml.writeAttribute("draw:style-name",styles_.value(styleKey(o, onLine)));
@@ -130,7 +139,7 @@ void Writer::image(QXmlStreamWriter& xml, const QTextImageFormat& img, const QTe
         const auto size = ReferenceFormats::pictureSize(document_, img, available);
         xml.writeAttribute("svg:width",QString::number(size.width()/96.,'f',5)+"in");
         xml.writeAttribute("svg:height",QString::number(size.height()/96.,'f',5)+"in");
-        element(xml,"draw:image",{{"xlink:href",name.isEmpty()?src:QStringLiteral("Pictures/")+name},
+        element(xml,"draw:image",{{"xlink:href",name.isEmpty()?linkedPictureTarget(src, true):QStringLiteral("Pictures/")+name},
                 {"xlink:type","simple"},{"xlink:show","embed"},{"xlink:actuate","onLoad"}});
         xml.writeTextElement("svg:title",src);
         xml.writeEndElement();
@@ -169,7 +178,7 @@ void Writer::image(QXmlStreamWriter& xml, const QTextImageFormat& img, const QTe
     xml.writeEndElement();
     xml.writeStartElement("pic:blipFill");
     if (name.isEmpty()) {
-        auto& external = externalPictures_[src];
+        auto& external = externalPictures_[linkedPictureTarget(src, false)];
         if (external.isEmpty()) external = QStringLiteral("externalImage%1").arg(externalPictures_.size());
         element(xml,"a:blip",{{"r:link",external}});
     } else element(xml,"a:blip",{{"r:embed",name.section('.',0,0)}});

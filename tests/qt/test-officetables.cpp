@@ -145,7 +145,7 @@ void cellPictures(bool odt)
     require(red.save(folder.filePath("North/image.png")) && blue.save(folder.filePath("South/image.png")),
             "Write two different pictures with the same filename");
     auto table = *PrettyTable::Table::create(1, 2, 64, PrettyTable::Border::Fine);
-    table.rows[0][0] = "A ● (25%,>,~) North/image.png ○ then ● (60x20,|,-) North/image.png ○.";
+    table.rows[0][0] = "A ● (25%,>,~) North/image.png ○● (25%,>,~) North/image.png ○ then ● (60x20,|,-) North/image.png ○.";
     table.rows[0][1] = "◖Map◗ (https://example.org/map) ● South/image.png ○";
     ManuscriptEditor writer;
     writer.setManuscriptFile(folder.filePath("Harbor.pretty.txt"));
@@ -175,7 +175,7 @@ void cellPictures(bool odt)
 
     const auto cells = readCells();
     const auto left = InlineReferences::parse(cells[0]), right = InlineReferences::parse(cells[1]);
-    require(left.size() == 2 && right.size() == 2, "Keep the three pictures and the link in their cells");
+    require(left.size() == 3 && right.size() == 2, "Keep both adjacent pictures, the other pictures and the link in their cells");
     const auto redFile = left.first().address, blueFile = right.last().address;
     require(cells[0] == QString(table.rows[0][0]).replace("North/image.png", redFile)
             && cells[1] == QString(table.rows[0][1]).replace("South/image.png", blueFile),
@@ -199,7 +199,7 @@ void cellPictures(bool odt)
         writeParts(path, parts);
         const auto partial = readCells();
         const auto missing = InlineReferences::parse(partial[0]);
-        require(notice.contains("Placeholders") && missing.size() == 2 && partial[1] == cells[1],
+        require(notice.contains("Placeholders") && missing.size() == 3 && partial[1] == cells[1],
                 "A damaged or missing picture leaves all other pictures and links intact");
         require(!InlineReferences::resolve(missing.first().address, path).isLocalFile() &&
                 !InlineReferences::resolve(missing.last().address, path).isLocalFile(),

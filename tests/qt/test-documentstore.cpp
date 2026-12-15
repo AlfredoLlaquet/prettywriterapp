@@ -286,11 +286,16 @@ void laterRecoveryKeepsCurrentCompanions(const QString &path)
         CHECK(contents(draft) == "second local revision" && contents(companion) == names);
         CHECK(contents(path) == "external manuscript" && f.published.size() == 2);
     }
+    f.store.save();
+    WAIT_FOR(f.store, f.error, !f.store.isSaving());
+    CHECK(warnings.size() == 3 && warnings.last().contains("edits are still open"));
+    CHECK(warnings.last().contains("Save As") && !warnings.last().contains("Your edits are in the recovery draft"));
+    CHECK(contents(draft) == "second local revision" && contents(path) == "external manuscript");
     lock.unlock();
     names += "Joana\n";
     f.edit("recovery works again");
     WAIT_FOR(f.store, f.error, f.published.size() == 3 && !f.store.isSaving());
-    CHECK(warnings.size() == 2 && contents(path) == "external manuscript");
+    CHECK(warnings.size() == 3 && contents(path) == "external manuscript");
     CHECK(contents(draft) == f.text.toUtf8() && contents(companion) == names);
 }
 
@@ -475,6 +480,19 @@ void copyCollisions(const QTemporaryDir &tmp)
         }
     }
 
+#ifndef Q_OS_WIN
+    // A link created after choosing a free name cannot redirect the text
+    // to another manuscript while leaving companions beside the link.
+    writer.error.clear();
+    writer.store.save();
+    writer.store.saveAs(orphan, false);
+    CHECK(QFile::link(target, orphan));
+    WAIT_FOR(writer.store, writer.error, !writer.store.isSaving());
+    CHECK(writer.error.contains(orphan) && writer.error.contains("symbolic link"));
+    CHECK(writer.store.path() == source && contents(target) == "South" && QFileInfo(orphan).isSymLink());
+    CHECK(QFile::remove(orphan));
+#endif
+
     // An earlier interrupted transaction belongs to the destination. A
     // different manuscript's Save As must not finish it or erase its record.
     CHECK(FormatCompanion::stage(target, "Replacement", {}, true, &writer.error));
@@ -528,10 +546,16 @@ void interruptedCopy(const QTemporaryDir &tmp)
     writeFile(path, "Earlier destination");
     CHECK(FormatCompanion::stage(path, "Copy", captured, true, &error));
     const auto record = contents(journal);
+    writeFile(received, "Another dictionary");
+    CHECK(!FormatCompanion::recover(path, &error) && error.contains(received));
+    CHECK(!FormatCompanion::finish(path, &error, FormatCompanion::Completion::Refused));
+    CHECK(contents(journal) == record && contents(received) == "Another dictionary");
+    CHECK(QFile::remove(received));
     writeFile(unexpected, "Someone else's bookmarks");
     // Interruption before or after replacing the manuscript must preserve
     // both the recovery record and any new file the writer did not approve.
     CHECK(!FormatCompanion::recover(path, &error) && error.contains(unexpected));
+    CHECK(!FormatCompanion::finish(path, &error, FormatCompanion::Completion::Refused));
     CHECK(contents(journal) == record && !QFile::exists(received));
     writeFile(path, "Copy");
     CHECK(!FormatCompanion::finish(path, &error));
@@ -545,6 +569,12 @@ void interruptedCopy(const QTemporaryDir &tmp)
     CHECK(FormatCompanion::recover(path, &error) && contents(received) == "Seasalt\n");
     CHECK(contents(path) == "Copy" && !QFile::exists(journal));
     CHECK(FormatCompanion::recover(path, &error));
+    // When the previous and proposed text are identical, refusing to write
+    // must not turn a failed Save As into a successful companion transfer.
+    CHECK(QFile::remove(received));
+    CHECK(FormatCompanion::stage(path, "Copy", captured, true, &error));
+    CHECK(FormatCompanion::finish(path, &error, FormatCompanion::Completion::Refused));
+    CHECK(!QFile::exists(received) && !QFile::exists(journal));
 }
 
 void paragraphSnapshotDuringSave(const QString& path)
@@ -721,6 +751,8 @@ int main(int argc, char **argv)
     CHECK(work.isValid());
     qputenv("XDG_DATA_HOME", QFile::encodeName(work.filePath("private-data")));
     QCoreApplication application(argc, argv);
+    const auto unknown = ManuscriptPath::lockError("Unsure.pretty.txt", QLockFile::UnknownError);
+    CHECK(unknown.contains("Unsure.pretty.txt") && unknown.contains("did not report why"));
     oneSecondTargetUsesQuietTimeAndRemainsBounded();
     blockedWriterAndSecondManuscript(work, false);
     blockedWriterAndSecondManuscript(work, true);

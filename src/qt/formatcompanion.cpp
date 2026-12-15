@@ -242,7 +242,7 @@ bool FormatCompanion::stage(const QString& path, const QByteArray& text,
     return installNew(path + ".companions-pending", QJsonDocument(record).toJson(), error);
 }
 
-bool FormatCompanion::finish(const QString& path, QString* error)
+bool FormatCompanion::finish(const QString& path, QString* error, Completion state)
 {
     const QString journal = path + ".companions-pending";
     if (!QFileInfo::exists(journal)) return true;
@@ -255,6 +255,7 @@ bool FormatCompanion::finish(const QString& path, QString* error)
         return fail(error, QObject::tr("Invalid conversion record for %1. Its files were preserved.").arg(path));
 
     const QJsonValue current = manuscript ? QJsonValue(QString::fromLatin1(digest(*manuscript))) : QJsonValue(QJsonValue::Null);
+    const bool install = state != Completion::Refused && current == record.value("after");
     const auto changes = record.value("companions").toObject();
     const bool fresh = record.value("newCompanions").toBool() || record.value("newManuscript").toBool();
     std::vector<std::unique_ptr<QLockFile>> locks;
@@ -267,7 +268,9 @@ bool FormatCompanion::finish(const QString& path, QString* error)
     QStringList absent;
     if (fresh) {
         for (const auto &suffix : allowedSuffixes) {
-            if (changes.contains(suffix)) continue;
+            // Before the new manuscript reaches disk, none of its companion
+            // files could have been installed, including those in the record.
+            if (install && changes.contains(suffix)) continue;
             const QString file = ManuscriptPath::companion(path, suffix);
             if (!lockMember(file)) return false;
             absent.append(file);
@@ -282,7 +285,7 @@ bool FormatCompanion::finish(const QString& path, QString* error)
         return true;
     };
     if (!stillAbsent()) return false;
-    if (current == record.value("after")) {
+    if (install) {
         // Check every companion before publishing any remaining part. On
         // restart, an already installed file will contain the saved bytes.
         QVector<QPair<QString, QByteArray>> pending;
@@ -297,17 +300,17 @@ bool FormatCompanion::finish(const QString& path, QString* error)
             if (!lockMember(file)) return false;
             std::optional<QByteArray> disk;
             if (!readOptional(file, disk, error)) return false;
-            if (disk == data.decoded) continue;
+            if (disk == data.decoded && (!fresh || state == Completion::Recover)) continue;
             if (fingerprint(disk) != previous)
-                return fail(error, QObject::tr("%1 changed during conversion. Its contents and recovery record were preserved.").arg(file));
+                return fail(error, QObject::tr("%1 changed during the save. Pretty Writer kept that file and the recovery record.").arg(file));
             pending.append({file, std::move(data.decoded)});
         }
         for (const auto& change : pending) {
             if (fresh ? !installNew(change.first, change.second, error)
                       : !write(change.first, change.second, error)) return false;
         }
-    } else if (current != record.value("before"))
-        return fail(error, QObject::tr("The manuscript changed during conversion. Its recovery record was preserved."));
+    } else if (state == Completion::Published || (state == Completion::Recover && current != record.value("before")))
+        return fail(error, QObject::tr("%1 changed during the save. Pretty Writer kept the recovery record.").arg(path));
     if (!stillAbsent()) return false;
     return QFile::remove(journal) || fail(error, QObject::tr("Could not clear the completed conversion record for %1.").arg(path));
 }

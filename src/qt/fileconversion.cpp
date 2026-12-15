@@ -70,7 +70,7 @@ const Choice *chooseFile(QWidget *owner, bool saving, QString *path, bool* infer
             for (const auto &entry : choices) {
                 if (!entry.output || picker.selectedNameFilter() != entry.label) continue;
                 const auto name = exportName(entry, entered, message);
-                if (isOpen(name))
+                if (isOpen && isOpen(name))
                     *message = QObject::tr("%1 is open in Pretty Writer. Choose another filename.").arg(name);
                 return name;
             }

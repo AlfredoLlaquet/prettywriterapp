@@ -158,10 +158,9 @@ QFileDialog *fileChooser(MainWindow &window, const QString &command)
     if (command.isEmpty()) key(Qt::Key_O, Qt::ControlModifier);
     else fileCommand(window, command);
     auto *dialog = window.editor()->findChild<QFileDialog *>();
-    if (!dialog || !until([&] { return dialog->isActiveWindow(); })) {
-        qWarning() << "File dialog did not activate" << command << window.path() << dialog << QApplication::activeWindow();
-        CHECK(false);
-    }
+    CHECK(dialog);
+    dialog->activateWindow(); // A headless X server can have no window manager.
+    CHECK(until([&] { return dialog->isActiveWindow(); }));
     return dialog;
 }
 
@@ -224,6 +223,7 @@ void testExportDialog(const QTemporaryDir &tmp)
         QTimer::singleShot(20, &window, [&] {
             auto *picker = qobject_cast<QFileDialog *>(QApplication::activeModalWidget());
             CHECK(picker);
+            picker->activateWindow();
             picker->selectNameFilter(pdf ? "PDF document (*.pdf)" : "Word document (*.docx)");
             picker->setDirectory(tmp.path());
             enterName(picker, pdf ? "Pages.docx" : "Book.pdf", false);
@@ -304,6 +304,16 @@ void testTypedSaveNames(const QTemporaryDir &tmp)
     write(south, "Southern seas.");
     write(list, "Penguins\n");
     write(marks, R"({"version":2,"bookmarks":[]})");
+#ifndef Q_OS_WIN
+    const auto link = tmp.filePath("Link.pretty.txt");
+    CHECK(QFile::link(south, link));
+    dialog = fileChooser(window, "Save As…");
+    enterName(dialog, "Link", true);
+    CHECK(dialog->isVisible() && dialog->selectedFiles() == QStringList{tmp.filePath("Link (2).pretty.txt")});
+    CHECK(dialog->findChild<QLabel *>("destinationNotice")->text().contains("symbolic link"));
+    dialog->reject();
+    CHECK(QFileInfo(link).isSymLink() && read(south) == "Southern seas." && read(list) == "Penguins\n");
+#endif
     dialog = fileChooser(window, "Save As…");
     enterName(dialog, "South", true);
     CHECK(dialog->isVisible() && dialog->selectedFiles() == QStringList{next});
@@ -373,6 +383,14 @@ void testOpenDialogFocus(const QTemporaryDir &tmp)
     cancel->reject();
     CHECK(until([&] { return other->hasFocus(); }));
     CHECK(other->textCursor().selectedText() == "igh");
+    const auto unfinished = tmp.filePath("Unfinished.pretty.txt");
+    write(unfinished, "Keep these bytes.");
+    write(unfinished + ".companions-pending", "A damaged recovery record");
+    auto *fail = fileChooser(second, "Open…");
+    enterName(fail, unfinished, true);
+    CHECK(until([&] { return other->hasFocus(); }));
+    CHECK(other->textCursor().selectedText() == "igh" && second.path() == otherName);
+    CHECK(read(unfinished) == "Keep these bytes.");
     const auto third = tmp.filePath("Last.pretty.txt");
     write(third, "Evening.");
     auto *multiple = fileChooser(second, "Open…");
@@ -538,6 +556,8 @@ void testManuscriptPaths(const QTemporaryDir &tmp)
     key(Qt::Key_S, Qt::ControlModifier | Qt::ShiftModifier);
     auto *chooserA = first->findChild<QFileDialog *>();
     CHECK(chooserA);
+    chooserA->activateWindow();
+    CHECK(until([&] { return chooserA->isActiveWindow(); }));
     CHECK(window.openDocumentInTab(sourceB));
     second->insertLiteral(" pending B.");
     CHECK(until([&] { return second->hasFocus(); }));
@@ -1046,7 +1066,7 @@ void testMentionCommands(const QTemporaryDir &tmp)
     genreSearch->setText("moongl");
     key(Qt::Key_Return, Qt::ControlModifier);
     auto *results = window.findChild<QTableView *>("synonymMatches");
-    CHECK(results && until([&] { return results->isVisible() && results->model()->rowCount() == 2; }));
+    CHECK(results && until([&] { return results->hasFocus() && results->model()->rowCount() == 2; }));
     key(Qt::Key_Return);
     CHECK(editor->textCursor().selectedText() == "Moonglass");
     // Deleting the first-line separator switches modes in the same editor.
@@ -1314,6 +1334,8 @@ void testWritingTools(const QTemporaryDir &tmp)
     CHECK(figure("statisticsWords") == "12");
     CHECK(figure("statisticsAverage") == QLocale().toString(6.0, 'f', 2));
 
+    stats->activateWindow();
+    CHECK(until([&] { return stats->isActiveWindow(); }));
     window.activateManuscript(false);
     CHECK(until([&] { return ed->hasFocus(); }));
     key(Qt::Key_P, Qt::ControlModifier);

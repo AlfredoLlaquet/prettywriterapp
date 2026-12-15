@@ -442,6 +442,10 @@ void ManuscriptSession::chooseFile(bool saving)
                 *message = tr("%1 is already open in Pretty Writer. Choose another filename.").arg(name);
                 return name;
             }
+            if (QFileInfo(name).isSymLink()) {
+                *message = tr("%1 is a symbolic link. Choose a new name to keep the manuscript and its companion files together.").arg(name);
+                return unusedManuscriptPath(name, available);
+            }
             if (!ManuscriptPath::same(path(), name)) {
                 const auto occupied = FormatCompanion::occupiedMembers(name, !suggestedImportPath_.isEmpty());
                 if (!occupied.isEmpty()) {

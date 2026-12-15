@@ -246,7 +246,8 @@ QString fromBlock(const QTextBlock& block, bool markdown)
             // Foreign rich text can put an actual picture immediately after a
             // literal backslash. A space preserves both when converting to v2.
             if (out.endsWith(u'\\')) out += u' ';
-            out += picture(imageSource(img),options(img));
+            // Qt can group consecutive identical pictures into one fragment.
+            out += picture(imageSource(img), options(img)).repeated(run.length());
             address.clear();
             continue;
         }

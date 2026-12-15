@@ -63,6 +63,7 @@ private:
                 grid->addWidget(notice_, grid->rowCount(), 0, 1, grid->columnCount());
         }
         notice_->setText(message);
+        notice_->show();
     }
 
     QLabel *notice_ = nullptr;

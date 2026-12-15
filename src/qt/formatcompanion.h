@@ -33,6 +33,9 @@ QStringList occupiedMembers(const QString &path, bool includeManuscript);
 bool canCarry(const QString& source, const QVector<Sidecar>& captured, bool copying, QString* error);
 bool stage(const QString& path, const QByteArray& text,
     const QVector<Sidecar>& companions, bool copying, QString* error, bool requireUnused = false);
-bool finish(const QString& path, QString* error);
+// Recovery can resume a partly installed copy. A refusal must never
+// install a companion, even if the old and new manuscripts are identical.
+enum class Completion { Recover, Published, Refused };
+bool finish(const QString& path, QString* error, Completion state = Completion::Recover);
 bool recover(const QString& path, QString* error);
 }
