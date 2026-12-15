@@ -4,6 +4,12 @@ In this file, the agents must maintain the change history, record the decisions 
 
 Version 0.7.0. All six projects passed verification on FreeBSD 15 amd64. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
 
+## Pretty Writer™ 0.8.0, Project 1 in progress · December 15, 2026
+
+We started from [9ccd947](https://github.com/AlfredoLlaquet/prettywriterapp/commit/9ccd9479ea86b2b63d6a910c99466598568efbf1). The program and test sources match version 0.7.0. This first of three projects keeps Pretty Text v2 and leaves the public release at 0.7.0. Project 3 covers release testing and publication.
+
+The ten manuscripts and twenty pictures are ready. The archive contained 282,056 bytes of originals. All twenty pictures opened and each manuscript named both pictures in its folder. We recorded and verified a SHA-256 checksum for every original. The next steps are to reproduce and repair six problems with opening and saving, one with imported pictures and four with PDF and OpenDocument layout. Run the affected tests together, then import an illustrated Word document with a table, save under a new name, reopen and inspect both exports. No project build or desktop check has run yet.
+
 ## Run GitHub workflows only when needed · December 15, 2026
 
 A push for a single export test also started a full build. All six workflows now wait for a manual request. GitHub no longer starts a run when someone creates a branch or tag, changes a document, pushes code, or opens or updates a pull request. We restored the README for visitors and moved the instructions for maintainers to [GitHub workflows](#github-workflows).
@@ -420,6 +426,7 @@ The paths below belong to the current checkout. The [Crumb Writer source map at 
 
 Each entry gives the file’s role. Paired headers and implementations share a row. When adding or moving files, compare these paths with the output of `git ls-files` from the repository root.
 
+- [Ten illustrated test manuscripts](#ten-illustrated-test-manuscripts)
 - [Project 6 command and verification files](#project-6-command-and-verification-files)
 - [Project 5 rendering and appearance files](#project-5-rendering-and-appearance-files)
 - [Project 4 writing area and picture files](#project-4-writing-area-and-picture-files)
@@ -438,6 +445,10 @@ Each entry gives the file’s role. Paired headers and implementations share a r
 - [Navigation, search and writing tools](#navigation-search-and-writing-tools)
 - [Tests and desktop fixtures](#tests-and-desktop-fixtures)
 - [Vendored MyThes engine](#vendored-mythes-engine)
+
+### Ten illustrated test manuscripts
+
+Each numbered folder under [tests/regression/manuscripts](tests/regression/manuscripts) contains a Pretty Text manuscript and its two PNG pictures. The [checksum list](tests/regression/manuscripts/SHA256SUMS) names all 30 originals. From that folder run `sha256sum --check SHA256SUMS` before and after each series of tests. Copy the complete folders into a temporary directory before opening, editing or exporting any manuscript. Keeping the pictures beside the manuscript preserves its relative picture addresses.
 
 ### Project 6 command and verification files
 

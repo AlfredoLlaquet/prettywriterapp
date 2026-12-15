@@ -1,0 +1,90 @@
+
+━ The Orchard on the Dining Table ━
+◃A game of planning a harvest for two people▹
+We invented this game on a train with twenty minutes to spare, a paper bag full of fruit and a pencil that belonged to the lady across the aisle. By the time we arrived at our station she had won twice. She took her pencil back and gave us a piece of extremely useful advice about pears.
+
+You and a neighbor have adjoining orchards. Each morning you can pick fruit from one row or save that row for a larger crop tomorrow. Each evening the baker comes along to buy a particular mixture of fruit for a pie. The trick is to have the right fruit on the right evening without leaving half the orchard on the kitchen table.
+● 09-Tabletop-Orchard-1.png ○
+Both players can fill the same order on the same day.
+
+─ 1. Make the pieces ─
+
+─ ─ 1.1. The orchard and the baskets
+Draw a rectangle and divide it into six long strips. Write Apples on the first two, Pears on the next two and Plums on the last two. Give each strip four spaces big enough for a button. Put one button on each strip. The buttons count the fruit waiting to be picked. A strip with four buttons is full.
+
+The two players share the six strips. Each player needs a sheet of paper with three circles labeled with the names of the fruit. The circles are your private baskets. When you pick fruit, move all the buttons on the chosen strip into your basket for that fruit. Clear labels let you use ordinary buttons of any color. We once played with forty identical white beans and had no trouble telling a plum from a pear.
+
+A saucer beside the board holds the spare buttons. Start with about forty. If you run short, trade five buttons from one basket for a slip of paper with a five on it. Put the buttons back in the saucer. Trade the slip back whenever you need to spend part of it. The saucer is a supply of counters and has no bearing on the score.
+
+─ ─ 1.2. Six orders from the baker
+Cut six small cards. Copy the orders from the table onto them. Each card names the fruit the baker needs for one pie. Put the cards face up in a row in the order shown. The first card belongs to Monday and the last to Saturday. The whole week is visible from the start. Give both players a moment to study the menu before the first move.
+
+Set out a pencil and a score sheet. Make a column for each player and a line for each day. Leave room at the bottom for a final count of spare fruit. Choose a first player for Monday. The other player gets the first move on Tuesday. Keep alternating so that each player starts three mornings.
+
+For the first game, let each player put a single button into any one of their own baskets. This is the fruit left over from last week. You can decide secretly by writing a letter on a bit of paper, then show your choices together. Both players are allowed to choose the same fruit.
+◂What belongs on the table▸
+- A shared orchard with two strips of each fruit
+
+- Two basket sheets and a pencil
+
+- Six order cards and a saucer of spare counters
+
+◂Setting up on Sunday evening▸
+1. Put one button on each of the six strips.
+
+2. Each player chooses one piece of fruit for a private basket.
+
+3. Lay the orders out in weekday order and choose the first player.
+
+─ ─ ─ 1.2.1. The baker’s orders for one week
+┌────────────────────────┬────────────────────────┬────────────────────────┬───────────────────────┐
+│ ◂Day▸                  │ ◂Apples▸               │ ◂Pears▸                │ ◂Plums▸               │
+├────────────────────────┼────────────────────────┼────────────────────────┼───────────────────────┤
+│ Monday                 │ 1                      │ 1                      │ 0                     │
+├────────────────────────┼────────────────────────┼────────────────────────┼───────────────────────┤
+│ Tuesday                │ 0                      │ 0                      │ 2                     │
+├────────────────────────┼────────────────────────┼────────────────────────┼───────────────────────┤
+│ Wednesday              │ 2                      │ 1                      │ 0                     │
+├────────────────────────┼────────────────────────┼────────────────────────┼───────────────────────┤
+│ Thursday               │ 0                      │ 2                      │ 1                     │
+├────────────────────────┼────────────────────────┼────────────────────────┼───────────────────────┤
+│ Friday                 │ 2                      │ 0                      │ 1                     │
+├────────────────────────┼────────────────────────┼────────────────────────┼───────────────────────┤
+│ Saturday               │ 1                      │ 1                      │ 1                     │
+└────────────────────────┴────────────────────────┴────────────────────────┴───────────────────────┘
+
+─ 2. Play one day ─
+
+─ ─ 2.1. The two morning turns
+On your turn choose any strip that has at least one button. Take every button on it and put the harvest into the matching basket. You get one turn each morning. You can choose a strip your neighbor picked yesterday provided it has grown some more fruit. A strip your neighbor has just emptied has to wait until nightfall.
+
+Here is a Monday morning. Ana started with a pear in her basket. She takes an apple from one of the two apple strips. Ben started with a plum. He takes the other apple. Both apple strips are now empty. Nobody has touched the pears or the plums. Look at the first card before moving on to the evening.
+
+On Monday the baker wants one apple and one pear. Ana has both. She moves those two buttons from her baskets to the saucer and writes three points on her score sheet. Ben has an apple and a plum. He keeps both for Tuesday and writes a zero. The order card goes to the bottom of the box.
+
+─ ─ 2.2. The evening sale
+Each player may fill the order once. If you both have the required fruit, you can both sell a pie. If you would prefer to keep the fruit for a later order, you can pass. The baker pays three points for a complete order. Spare fruit stays in your baskets until you spend it or the week ends.
+
+When both players have decided, add one button to every strip that has fewer than four. A bare strip gets one. A strip with three gets its fourth. A full strip stays full. Leave the fruit in the private baskets alone. Turn the next card crosswise to show that tomorrow has arrived and pass the first move to the other player.
+
+At the start of Tuesday in our example, each apple strip has one button and each of the other four strips has two. Ben moves first. The card calls for two plums. He already has one. He could take two more, sell a pie and keep a plum. He could also look at Wednesday’s order before deciding. The lady on the train looked all the way ahead to Friday.
+● 09-Tabletop-Orchard-2.png ○
+Each bar counts the buttons in both strips of one fruit.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+
+─ 3. At the end of the week ─
+
+─ ─ 3.1. An extra point for the pantry
+After the Saturday sale, count the fruit in your baskets. Give yourself one point for each complete set of an apple, a pear and a plum. A piece of fruit can belong to only one set. If you finish with four apples, two pears and three plums, you have two sets and two extra points. Any remaining fruit is yours to eat on the way home.
+
+Add the pantry points to the six daily scores. The higher score wins. A tie gives each player the right to choose the first order in the next game. Put the two chosen cards face up at the front of the row in the order you agree on. Shuffle the other four and lay them out behind the first two.
+
+If you play a second week, try reversing the order of the cards. The first morning may pass without a sale. That gives the players a reason to consider which fruit will be scarce in two days. The trees near the edge of the board become strangely interesting when both players have been staring at the same pair of apple strips.
+
+─ ─ 3.2. The advice about pears
+The lady with the pencil told us to count the pears in the other basket before picking any of our own. I spent the next game doing exactly that. At the end of the week she had enough apples to supply a boarding school and I had a lovely collection of pears.
+
+We still play on trains. The board folds into quarters and the order cards fit into an envelope. We have replaced the buttons with pencil marks for journeys with a lot of bends. Every so often a passenger across the aisle leans forward to see what the baker wants on Thursday.
+◖Browse other tabletop games at BoardGameGeek◗ (https://boardgamegeek.com/)
+◖Set out the orchard again◗ (#main"The Orchard on the Dining Table")
+Put the pencil back in the envelope before you leave the train.
