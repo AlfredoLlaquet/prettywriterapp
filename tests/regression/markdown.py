@@ -12,6 +12,8 @@ from xml.etree import ElementTree as ET
 
 from PIL import Image
 
+from formats import test_illustrated_transfer
+
 ORIGINALS = Path(__file__).parent / "manuscripts"
 READERS = ("commonmark", "gfm", "markdown-it")
 MARKDOWN = "Markdown (*.md *.markdown)"
@@ -187,6 +189,13 @@ def main():
             assert f"━ {title} ━" in reopened and f'(#main"{title}")' in reopened, copy
         assert len(evidence) == 10
         short_examples(binary, env, output / "Examples")
+        # Follow an embedded Word picture through import, Save As and a new
+        # Markdown folder containing a different picture with the same name.
+        copy, picture = test_illustrated_transfer(binary, output / "Transfer", env)
+        original = pixels(picture)
+        assert original != pixels(copy.parent / picture.name)
+        for reader in READERS:
+            pictures(rendered(copy, reader), copy, {picture: original})
         (output / "evidence.json").write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     finally:
         verify_originals()

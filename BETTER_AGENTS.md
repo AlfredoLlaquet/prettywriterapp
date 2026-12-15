@@ -6,15 +6,62 @@ The latest release is 0.7.0. Work on 0.8.0 is in progress. Created and directed 
 
 ## Pretty Writer™ 0.8.0, Project 2 · December 15, 2026
 
-**Work on development only.** We started with [the Project 1 handoff](https://github.com/AlfredoLlaquet/prettywriterapp/commit/5128733e667c2d374896e52dd36606bf0ffd3819). Its source and tests match [the revision tested in Project 1](https://github.com/AlfredoLlaquet/prettywriterapp/commit/6823dc6aa935667b956400519dd054e2601fcfe3). Keep the Pretty Text v2 format, the originals in [the manuscript folders](tests/regression/manuscripts) and [their checksums](tests/regression/manuscripts/SHA256SUMS) unchanged. Leave main and the 0.7.0 downloads alone. Project 3 handles release verification and publication after Alfredo authorizes it.
+**Keep the changes on `development`.** We started with [the Project 1 handoff](https://github.com/AlfredoLlaquet/prettywriterapp/commit/5128733e667c2d374896e52dd36606bf0ffd3819). Its source and tests match [the revision tested in Project 1](https://github.com/AlfredoLlaquet/prettywriterapp/commit/6823dc6aa935667b956400519dd054e2601fcfe3). Preserve the Pretty Text v2 format, the originals in [the manuscript folders](tests/regression/manuscripts) and [their checksums](tests/regression/manuscripts/SHA256SUMS). Keep `main` and the 0.7.0 downloads unchanged. Project 3 handles release verification and publication after Alfredo authorizes it.
 
-### Combined verification in progress
+### Where Project 3 starts
 
-All eight failures reproduced in 0.7.0. All thirty original checksums passed before testing. In the [first combined build](https://github.com/AlfredoLlaquet/prettywriterapp/commit/236f7ecd1de44e2c837d85dbae5ad838cdf3337b), one test expected the old form of a Markdown anchor. The updated test checks both the identifier and the address that restores the link when Pretty Writer imports the document. All ten return links survived reimport. The short examples cover a repeated heading, a paragraph, emphasis next to punctuation and a main title across a divider.
+Start on `development`. We tested [c9923f4](https://github.com/AlfredoLlaquet/prettywriterapp/commit/c9923f4642d15ae991e6e17e6ac4e226d37c5f76). The next commit updates this record and two Python tests. We reran both scripts against the same executable. The regular format test can now use a bundled picture without installing Pillow. The independent Markdown readers also open the copy made from an imported Word document. All ten Markdown files and their recorded results were identical across both runs.
 
-On X11, the desktop can add window decorations after activating the editor. Qt sometimes reported an obsolete frame while the Copy button stayed put. Read the margins from the native window and wait for placement to settle before measuring the result. The focused tests passed on Linux with Openbox and KWin. No GitHub Actions run has started.
+**All 19 findings passed on Linux.** The first eleven rows below repeat Project 1. We also reproduced each of the remaining eight failures on 0.7.0 before testing the changes. Two core test programs and all 38 Qt test programs passed. No Linux failure remains open. The Office table test deliberately supplies two damaged pictures, which produce two image decoding errors.
 
-Next run the Project 1 commands below plus the independent readers and desktop tests in the file map. Record the results of all nineteen cases here. FreeBSD with KDE Plasma still needs a native run.
+| Finding | What passed on the combined build |
+| --- | --- |
+| 1. Manuscript names | Save and Save As kept the complete name, including a period in the title. The default Open dialog listed the new manuscripts. Cancel preserved the files. |
+| 2. Companion files | Existing lists, bookmarks, dictionaries and unfinished saves blocked conflicting names. The storage tests checked hard links, symbolic links and recovery. |
+| 3. Export names | File → Export created the expected files for all 16 names across seven formats. The dialog checked the corrected destination before replacing a file. |
+| 4. Keyboard focus | In all four combinations of Open or Ctrl+O and a blank or occupied tab, only the selected manuscript received the next three letters. |
+| 5. Save failures | The permission and lock tests kept the original document and the edits. The writer received a separate explanation for each failure. |
+| 6. Retrying a save | After a successful retry the draft and failure notice disappeared. Unrelated notices and edits made while saving survived. |
+| 7. Imported pictures | Word and OpenDocument imports retained embedded pictures, including in cells, with no neighboring file, a matching file or a different one of the same name. The Word transfer also passed after Save As, reopening and export to PDF, OpenDocument and Markdown. |
+| 8. PDF colors | All 30 copies matched their respective references pixel for pixel in the two editor views and five color settings. Each Museum copy had seven pages. |
+| 9. OpenDocument picture size | We inspected the stored dimensions and measured pictures in LibreOffice’s printed pages. Percentage widths and proportions stayed within the 1% tolerance, including in a cell. |
+| 10. PDF table placement | In 26 PDF cases we checked pictures, borders, cell text and page breaks. Tables following wrapped pictures cleared the pictures. |
+| 11. OpenDocument table placement | The corresponding 26 LibreOffice printouts passed the same checks. We also checked that the cells remained editable. |
+| 12. Markdown picture folders · Tester 02, finding 5 | In 0.7.0 a blue 45 × 60 picture beside the copy replaced a red 90 × 40 original. All three readers now show the original pixels beside the manuscript, in an empty subfolder and in a subfolder with unrelated namesakes. The readers also selected the extracted Word picture over an unrelated picture beside the Markdown copy. |
+| 13. Markdown destinations · Tester 03, finding 5 | In 0.7.0 all ten web links worked and all ten return links failed. All twenty now have the intended destinations. We checked the rendered title, the second of two Notes headings and a paragraph. Pretty Writer restored the local links on import. An unresolved link kept its wording and produced a warning. |
+| 14. Markdown picture names · Tester 03, finding 6 | All twenty pictures matched the originals. The short cases covered spaces, accents, parentheses, a literal number sign, a literal percent escape and a missing picture. Pretty Writer reopened the correct `deck view.png` and displayed it in the editor. |
+| 15. Markdown emphasis · Tester 03, finding 7 | All three readers showed the 30 intended bold and italic phrases outside the literal tables. We checked linked words, headings, partial emphasis inside one link, combined styles and punctuation. |
+| 16. Manuscript Statistics · Tester 01, finding 2 | Openbox moved the old dialog up 198 pixels in ten openings. On the combined build the frame and Copy button stayed still through twenty Ctrl+Shift+I and Esc cycles on each of Openbox and KWin. Copy returned the correct counts for Clock. The hidden dialog reopened in place. A fresh process restored the deliberate move and resize. FreeBSD with KDE Plasma is pending. |
+| 17. Round bullets · Tester 01, finding 3 | Enter, typing, paste and Continue list preserved one round bullet, including in cells. We checked indentation, dismissal, Undo, a replacement for a number, other markers, disabled suggestions and literal text. Saving an unaccepted suggestion left it out of the manuscript. |
+| 18. Prose below a block · Tester 01, finding 4 | File → New paragraph and Ctrl+N worked from inside the final block and earlier prose, with and without a final newline. The linked caption survived saving and reopening. Copy Block Contents returned only Clock. Undo, Redo, Down, Enter and New crumb passed. |
+| 19. MacRoman · Tester 03, finding 8 | In 0.7.0 even A failed. Plain text and Fixed-width text now write A as hexadecimal 41 and Café as 43 61 66 8E. Python agreed on all 128 high bytes in both directions, all 16 choices and a custom ISO-8859-2 entry. Preview, Open and Import agreed. Failed conversions preserved the old files. |
+
+**Settings and Help.** We compared 56 exports. The body and title fonts and all three actual blank-line heights reached Word, OpenDocument, PDF and HTML. Changing Pretty Text size from 12 to 21 points affected fixed-width blocks in the first three. HTML kept the chosen font without specifying that size. The extra paragraph margin, tab width, writing width, picture gap, smart lists and smart punctuation left the existing text and exports unchanged. The installed smoke test and the Help tests passed. The [manual](README.md) and offline Help cover these settings, missing pictures, moving the Markdown copy, retaining the anchors for reimport, list suggestions and the three ways to add prose around a block.
+
+**Desktop evidence.** With a 1600 × 1200 display, Openbox kept the outer corner at (558, 444) and Copy at (849, 664). KWin with Breeze kept them at (558, 425) and (841, 651). Both restored the resized 530 × 260 dialog at its measured position after restart. The two desktop audits inspected 300 images and took 2,309 contrast measurements with no failures. The full window suite passed with Openbox, bare X11 and Qt’s offscreen display. Four installed editing scenarios checked 106 states. All eight release asset tests passed.
+
+**What changed during verification.** The [first build](https://github.com/AlfredoLlaquet/prettywriterapp/commit/236f7ecd1de44e2c837d85dbae5ad838cdf3337b) exposed a test that recognized only an empty anchor with an identifier. The updated test checks the original manuscript address as well. A second check rejects a forged address that would turn a local jump into a file or web link. On X11, Qt could report an obsolete frame while the Copy button stayed put. Read margins from the native window and wait for desktop placement to settle before measuring the frame. The final tests compare both positions and the saved values.
+
+### How to repeat Project 2
+
+Use the [Project 1 commands](#how-to-repeat-the-checks) below on a Linux test desktop. We used an ordinary account on Debian 13 with Qt 6.8.2, GLib 2.84.4, Python 3.13, Openbox, KWin 6.3.6 with Breeze, Poppler, Pillow, LibreOfficeDev 26.8, Pandoc 3.1.11.1 and markdown-it 3.0.0. We ran Pandoc twice, once in CommonMark mode and once in GitHub Flavored Markdown mode. We also used the markdown-it command. On Debian the last command comes with python3-markdown-it. The application does not need these readers.
+
+Run the additional commands in the same shell after the Project 1 tests. Each desktop audit needs its own X display. The Statistics test replaces the clipboard on that display. The KWin command needs KWin for X11 and the Breeze style. Run the tests on temporary copies. All 30 original checksums passed before and after the combined tests.
+
+```sh
+set -e
+make -j4 tests/qt/test-gui-audit
+python3 tests/regression/markdown.py ./tests/qt/test-formats-regression "$results/markdown"
+xvfb-run -a python3 tests/regression/text_encodings.py ./tests/qt/test-interchange
+xvfb-run -a python3 tests/regression/export_settings.py ./tests/qt/test-formats-regression "$results/settings"
+xvfb-run -a -s "-screen 0 1600x1200x24" dbus-run-session -- sh tests/gui-audit-x11.sh openbox ./tests/qt/test-gui-audit "$results/openbox"
+QT_STYLE_OVERRIDE=Breeze xvfb-run -a -s "-screen 0 1600x1200x24" dbus-run-session -- sh tests/gui-audit-x11.sh kwin_x11 ./tests/qt/test-gui-audit "$results/kwin"
+(cd tests/regression/manuscripts && sha256sum --check SHA256SUMS)
+```
+
+[The Markdown test](tests/regression/markdown.py) writes the ten copies in `$results/markdown/copies`, the working manuscripts and pictures in `$results/markdown/manuscripts` and the rendered titles, destinations, emphasized phrases and pixel checksums in `$results/markdown/evidence.json`. Keep the copies and the picture folders at the same relative paths. Each desktop audit writes `statistics.log` in its output folder. The test environment here used separate authenticated local X displays because it did not provide Unix sockets. We also used a private local D-Bus session for KWin.
+
+**Pending for Project 3.** All runs were local. There are no GitHub Actions run numbers. This environment has no FreeBSD guest, and the GitHub integration could not start a manual workflow. Run [Build and test](https://github.com/AlfredoLlaquet/prettywriterapp/actions/workflows/check.yml) on development for FreeBSD 15 with Plasma and inspect the Statistics log and the desktop results. [Manuscript regression tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/workflows/regression.yml) now includes the three additional Python checks. Record run links when launched. Microsoft Word itself, other operating systems, the ten complete writing sessions, all 70 exports and package upgrades remain for Project 3. Check installed Help and shortcuts on each target desktop. Publish only after authorization.
 
 ### Decisions for both projects
 

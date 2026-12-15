@@ -282,12 +282,13 @@ def test_illustrated_transfer(binary, work, env):
                 assert book.read(link) == image
     assert incoming.read_bytes() == word.read_bytes() and picture.read_bytes() == image
     # A same-named picture beside the Markdown copy must never take over.
-    from PIL import Image
     folder = work / "Copies"
     folder.mkdir()
     neighbor = folder / picture.name
-    Image.new("RGB", (45, 60), "blue").save(neighbor)
-    original_neighbor = neighbor.read_bytes()
+    # Use a bundled picture so the standard CTest suite needs no image library.
+    original_neighbor = (Path(__file__).resolve().parents[2] / "data/prettywriter-mascot.png").read_bytes()
+    assert original_neighbor != image
+    neighbor.write_bytes(original_neighbor)
     markdown = folder / "Market.markdown"
     assert run("export", saved_file, "md", markdown).rstrip("\n") == imported
     address = "../Receiver/Market.images/" + picture.name
@@ -296,6 +297,7 @@ def test_illustrated_transfer(binary, work, env):
     assert str(picture) in run("import", saved_file, "md", markdown)
     assert neighbor.read_bytes() == original_neighbor and picture.read_bytes() == image
     print("Word import, Save As, reopening, PDF, OpenDocument and Markdown passed.", flush=True)
+    return markdown, picture
 
 
 def test_markdown_warnings(binary, work, env):
