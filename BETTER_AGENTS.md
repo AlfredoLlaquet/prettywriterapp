@@ -4,19 +4,76 @@ In this file, the agents must maintain the change history, record the decisions 
 
 The latest release is 0.7.0. Work on 0.8.0 is in progress. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
 
-## Pretty Writer™ 0.8.0, Project 1 in progress · December 15, 2026
+## Pretty Writer™ 0.8.0, Project 1 · December 15, 2026
 
-We started from [9ccd947](https://github.com/AlfredoLlaquet/prettywriterapp/commit/9ccd9479ea86b2b63d6a910c99466598568efbf1). The program and test sources match version 0.7.0. This first of three projects keeps Pretty Text v2 and leaves the public release at 0.7.0. Project 3 covers release testing and publication.
+**Start Project 2 on `development`.** [6823dc6](https://github.com/AlfredoLlaquet/prettywriterapp/commit/6823dc6aa935667b956400519dd054e2601fcfe3) is the combined revision we tested. The commit immediately after it updates this record only. Both branches started at [9ccd947](https://github.com/AlfredoLlaquet/prettywriterapp/commit/9ccd9479ea86b2b63d6a910c99466598568efbf1). The application and tests there matched [0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/tree/v0.7.0). We reproduced the eleven problems on 0.7.0 and kept Pretty Text v2 unchanged.
 
-[The test collection](https://github.com/AlfredoLlaquet/prettywriterapp/commit/a0ea044ca2dcf19cc8faef7b65d508e30a8d76a6) contains 282,056 bytes of originals. All twenty pictures opened and each manuscript named both pictures in its folder. The 30 checksums matched.
+Keep `main` at the starting revision throughout Projects 1 and 2. Project 3 verifies all 19 repairs, the ten writing sessions, the 70 exports and the packages. After Alfredo authorizes publication, verify the release and its downloads, update the download links, remove the development notice from the installation guide, then fast-forward `main`. Version 0.7.0 remains the public release.
 
-The first combined tests on Debian 13 with Qt 6.8.2 and Openbox passed all 31 previous format cases, 16 checks of filenames exported from an untitled tab, and an illustrated Word import followed by Save As, reopening, PDF and OpenDocument export. We also used a Word file created with python-docx. Both rendered pages showed the original red picture above four readable table cells. A blue picture beside the received document and the document itself were unchanged. The six red picture transfers passed with both formats before saving and after reopening. Run `python3 tests/regression/formats.py ./tests/qt/test-formats-regression /tmp/prettywriter-formats` on a test desktop to repeat the combined format checks.
+### Results for the eleven findings
 
-**Verification in progress.** The combined application on [caec251](https://github.com/AlfredoLlaquet/prettywriterapp/commit/caec25195945032aa5783f0124c49c7b43037556) passed the six picture transfers, 48 format cases, 30 color and view comparisons, 52 printed page checks, all four Openbox keyboard trials, 106 checks of installed file and closing behavior and eight release asset tests. The full suite passed the File menu tests but a writing area test inspected a line before the display had finished resizing. We reproduced the timing problem and added a display synchronization step. Ten consecutive runs now pass.
+Tester 01’s first report and Tester 02’s fourth report describe the same Save As error. The table counts that repair once.
 
-A new test showed that Save As could treat a different hard link to the current manuscript as an ordinary Save. Open still recognizes the same file under either name, but Save As now checks the companion files beside the chosen name and replaces only that name. The new storage test failed before the change and passed afterward.
+| Finding | What we verified on the combined build |
+| --- | --- |
+| 1. Manuscript names | The first Save and Save As produced `Sample.pretty.txt` and `Harbor.v2.pretty.txt`. The default Open dialog listed both. A full path or an existing mixed-case ending worked. Enter and the Save button agreed. Cancel left the files intact. Replacing `Plan.v2.pretty.txt` left `Plan.v2` untouched. Regular Save retained an older filename. |
+| 2. Companion files | Characters, Recurring, bookmarks, dictionary entries and an unfinished save each prevented a copy from taking over another manuscript’s data. South kept “Penguins” and its bookmarks. The suggested `South (2).pretty.txt` had neither. An unexpected file appearing during a save survived alongside the recovery record. After removal of the conflict, recovery could finish. Crumb Writer imports still require an unused name. |
+| 3. Export names | Independent readers opened all seven formats from an unsaved tab. The 16 names included `Plan`, `Plan.v2`, `.htm` and `.markdown`. The dialogs proposed `Book.docx` for Word and `Pages.pdf` for PDF when the entered extension contradicted the format. They checked the corrected name for open files and replacement. Cancel preserved both files and the untitled edits. |
+| 4. Keyboard focus | In 0.7.0 the Open dialog returned the keyboard to its original window after selecting another window’s tab. We now finish the dialog before activating the last successful selection. In all four desktop trials, typing `xyz` reached only the selected manuscript. We used the File menu and Ctrl+O from a blank tab and from a tab with prose. We also checked multiple selections, identical names in different folders, cancellation, failure, closing the tab and switching away. |
+| 5. Save failures | With an ordinary account, removing folder write permission left the original bytes intact, kept the tab open and put the new text in a named recovery draft. Another process holding the lock produced a distinct warning. We checked the message for an unknown cause. When the draft was locked too, the earlier draft stayed intact and the warning explained how to save the open edits elsewhere. |
+| 6. Retrying a save | A draft alone left the warning visible. Restoring permission and saving removed the draft, unsaved mark and warning. They stayed clear after six seconds and a tab switch. Another notice survived. Edits made during a write stayed unsaved. After an outside edit, Save As kept the two versions separate. |
+| 7. Imported pictures | For each of Word and OpenDocument, we transferred only the document. We tried no nearby picture, a matching red picture and an unrelated blue 45 × 60 picture with the same name. All six cases retained the red 90 × 40 picture in the editor and every pixel in Word exports before saving, after draft recovery, after reopening and after Save As elsewhere. The originals and neighboring pictures stayed intact. We checked drawings in cells, repeated pictures, name collisions, genuine external links, damaged pictures and unwritable folders. Both Import and Open showed a warning and kept the text when extraction failed. |
+| 8. PDF colors | The darkest “Reading” pixel in Light, Dark and Light again changed from 36, 242 and 36 to 0, 0 and 0, where 255 is white. In both views, all seven pages of *The Museum of Things Found in Books* matched pixel for pixel across five color settings. The smaller examples cover titles, links, tables, fixed-width text, picture colors and missing-picture labels. |
+| 9. OpenDocument picture size | A 240 × 96 picture measured about 3.16 times as wide as it was high in 0.7.0. The ratios in the LibreOffice printout were 2.5016 at 25% width, 2.5003 at 50% and 2.4989 in a cell. Width and proportions stayed within 1% of the requested values. The tests also checked original size, explicit dimensions and preservation of the percentage on reimport. |
+| 10. PDF table placement | In the right-aligned example the table top moved from 60 to 155.25 points from the page top, level with the picture’s lower edge. Both “Apples” and “Pears” and the cell borders were visible. We checked each alignment, text beside the picture, a picture alone, a picture in a cell and a table moving to the next page. |
+| 11. OpenDocument table placement | In the corresponding LibreOffice printout the table started at 153.35 points, below the picture’s lower edge at 153 points. The same placement and page-break tests passed. The cells stayed editable and the manuscript retained its wrapping choice. |
 
-Rebuild the latest commit on development. Run `make check`, the installed file and closing scenarios, the independent format checks above and `python3 tests/regression/page_layout.py ./tests/qt/test-tableexports /tmp/prettywriter-pages`. Repeat the window test with Openbox and check the original checksums. Record the combined commit and remaining tasks for Project 2 here. All tests are local. Keep main unchanged until Project 3 verifies the authorized release and downloads.
+**Two filenames for one file.** Open checks file identity to avoid opening a second copy in another tab. Save As checks the name to replace. Two hard links can point to the same manuscript but have different companion files. The new storage test failed when Save As updated the open name instead of checking the selected name. It now confirms that a conflicting list blocks replacement and that, once the list is removed, only the chosen name changes. For a symbolic link to a file, Save As suggests an unused name so the manuscript and lists stay together. A directory reached through a symbolic link still works.
+
+### Information for Project 2
+
+**Use the approved export destination.** In [fileconversion.cpp](src/qt/fileconversion.cpp), `chooseFile` applies the selected format to the whole name. [SaveDestinationDialog](src/qt/savedestination.h) updates the focused filename field and checks Qt’s selected path before asking about replacement. `MainWindow::exportDocument` passes that approved `destination` to [DocumentFormats::exportFile](src/qt/documentformats.cpp) as `path`. Pass `path` to the Markdown writer in [formattables.cpp](src/qt/formattables.cpp). The current `tableMarkdown(*doc)` call does not tell the writer where the copy will be saved.
+
+**Locate the picture before writing its Markdown address.** [The Office importer](src/qt/officeformats.cpp) reads the drawing’s embedded data before considering a genuine external link. [OfficeMedia::extract](src/qt/officemedia.cpp) puts the bytes of a picture from `Harbor.docx` in `Harbor.images` beside the received document. The name contains the SHA-256 digest and image extension. If an existing file has different contents, the importer tries a numbered name and leaves the existing file alone.
+
+Use [ReferenceFormats::imageSource](src/qt/referenceformats.cpp) to read the address and [InlineReferences::resolve](src/qt/inlinereferences.cpp) with `editor->manuscriptFile()` to resolve it. A newly imported, untitled manuscript already contains the full path, or a file URL if the path would interfere with Pretty Text punctuation. For local pictures, calculate the Markdown address relative to the folder containing the approved export. Keep genuine web addresses. An unavailable picture is a placeholder. Never look for a substitute beside the export. To recover pictures lost in 0.7.0, import the intact Word or OpenDocument original again.
+
+Use temporary copies of [the ten manuscripts and their twenty pictures](tests/regression/manuscripts). All 282,056 bytes matched the original archive. We opened all twenty pictures and checked all [30 SHA-256 digests](tests/regression/manuscripts/SHA256SUMS) before and after the tests. Keep each whole numbered folder together. The archive, reports and generated copies are outside the repository.
+
+### How to repeat the checks
+
+We used Debian 13, Qt 6.8.2, X11, Openbox, Poppler, Pillow, DejaVu fonts and LibreOfficeDev 26.8. The desktop tests ran under an ordinary account. Run the following commands at the repository root on a Linux test desktop with the build dependencies installed. The temporary folder keeps test exports and the test installation outside the checkout. The commands stop at the first failure.
+
+```sh
+set -e
+results=$(mktemp -d)
+echo "$results"
+(cd tests/regression/manuscripts && sha256sum --check SHA256SUMS)
+make -j4 prettywriter
+xvfb-run -a make -j4 check
+./tests/qt/test-window
+QT_QPA_PLATFORM=offscreen ./tests/qt/test-window
+python3 tests/regression/formats.py ./tests/qt/test-formats-regression "$results/formats"
+python3 tests/regression/page_layout.py ./tests/qt/test-tableexports "$results/pages"
+python3 tests/test-release-assets.py
+make install PREFIX="$results/installation"
+sh tests/installed-editing.sh build "$results/driver"
+program="$results/installation/bin/prettywriter"
+xvfb-run -a "$program" --smoke-test
+for scenario in file-commands closing stale-confirmation application-close
+do
+    xvfb-run -a python3 "$results/driver/run.py" "$program" "$results/installed" --case "$scenario"
+done
+(cd tests/regression/manuscripts && sha256sum --check SHA256SUMS)
+```
+
+**Combined results.** Both core test programs and all 38 Qt test programs passed. The two image decoding errors printed during the Office table tests come from intentionally damaged pictures. The four installed scenarios checked 106 states. All eight release asset tests passed. The format checks covered 31 existing cases, 16 names and one illustrated import through Save As and export. The page checks compared 30 PDF copies and measured 26 direct PDFs and 26 OpenDocument copies printed by LibreOffice. We inspected all seven Museum pages. For a table on a red picture, the page test measures black ink in the red channel so a red rectangle cannot pass as a letter or a border.
+
+**Independent checks.** We also used desktop keystrokes to test all four two-window combinations on the installed program. The default Open dialog listed both newly named manuscripts. We waited 6.2 seconds after retrying a failed save, switched tabs, and checked the warning again. For a separate Word document created with python-docx, we imported a red picture and four fruit names, selected Save As in another folder and entered `Market.v2`. New processes opened `Market.v2.pretty.txt` and wrote PDF and OpenDocument copies. We rendered both and checked the heading, prose, red picture, all four cell labels and the last sentence. The OpenDocument table contained four editable cells. The original document and the unrelated blue picture beside it remained byte-identical. LibreOffice-generated Word and OpenDocument documents with pictures in paragraphs and table cells also passed.
+
+**Timing and coverage.** The first full run exposed a test that assumed a dialog already had the keyboard. We now wait for the intended window before sending a key. An older window test also timed out once under concurrent load. We repeated the complete window suite on its own with Openbox, without a window manager and using Qt’s offscreen display. A writing area test sometimes read the line layout before the display processed a resize. Ten consecutive runs passed after synchronizing with the display. The final clean build passed the full suite. There are no outstanding Project 1 failures.
+
+Follow desktop used simulated light and dark Qt palettes. We did not run Microsoft Word itself or test other operating systems in this session. No GitHub Actions run was started for Project 1. All six workflows remain manual. Project 2 covers the remaining eight findings in Markdown, editing and MacRoman conversion. Repeat the checks above on the combined build before Project 3.
 
 ## Run GitHub workflows only when needed · December 15, 2026
 
