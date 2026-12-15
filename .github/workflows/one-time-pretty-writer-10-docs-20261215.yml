@@ -1,5 +1,5 @@
 name: "One time • Pretty Writer • Ten manuscripts • Dec 15, 2026"
-run-name: "Ten manuscripts · Document 1 · Port Lark on Foot · Check the first chapter and compare bullet markers"
+run-name: "Ten manuscripts · Document 2 · The Borrowed Tuesday"
 on:
   push:
     branches: ['tests/pretty-writer-10-docs-20261215']
@@ -67,7 +67,8 @@ jobs:
               pic=ImageGrab.grab()
               pic=pic.crop((250,100,1350,900))
               data=io.BytesIO()
-              pic.save(data,'JPEG',quality=78)
+              pic.thumbnail((910,670))
+              pic.save(data,'JPEG',quality=68)
               print("SCREEN",name,run('xdotool','getactivewindow','getwindowname'))
               print("FRAME",base64.b64encode(data.getvalue()).decode())
           def click(x,y):
@@ -185,9 +186,9 @@ jobs:
               else: keys('ctrl+b' if style=='Bold' else 'ctrl+k')
               keys('Right')
           
-          number=1
-          case={"file":"01-Port-Lark","label":"Harbor","heads":[4,13,22],"sub":[5,9,14,18,23],"bullets":["The pink ticket stub from the crossing","A pencil to trace the roofline from the boat","An envelope for the postcard and the button"],"numbers":["Walk through the market before the stalls close.","Check the chalkboard and buy your ticket.","Leave the chair at the stern free for its owner."],"bulletTitle":"Three things to keep in your pocket","numberTitle":"The short version of the walk","tableTitle":"Where to pause","table":[["Place","Look for"],["Parcel door","The white circle"],["Fish hall","A clock at twelve twenty"],["Sail loft","Hanging sail patterns"],["Third boat shed","A painted kettle"]],"charts":[["Walking time between stops",[["Station to market",25],["Market to ferry",10],["Sheds to gardens",15],["Gardens to station",20]],"min","#14646b"],["Time to spend at each stop",[["Market",40],["Boat sheds",60],["Gardens",30]],"min","#b0512c"]],"caption":["Allow another ten minutes to cross the harbor.","These estimates leave time for lunch at the last shed."],"web":["OpenStreetMap for planning a real walk","https://www.openstreetmap.org/"],"internal":"Back to the beginning of the walk","last":"Leave four minutes for the station clock."}
-          prose="Port Lark on Foot\nA visitor’s guide to an imaginary harbor\nPort Lark has two clocks. The one over the railway station runs four minutes fast, a circumstance the stationmaster considers a courtesy. The one over the fish hall tells you when the fishermen had their lunch in 1958. It has said twenty past twelve ever since. Keep your own time. There is a little passenger ferry involved in this walk, and its captain is under the impression that the hour printed on your ticket means something.\n\nThis guide takes you from the station to the inner harbor by way of the old market, across the water to the boat sheds and home through a neighborhood of remarkably narrow gardens. It allows a morning and most of an afternoon. A person in a hurry could finish before lunch and would then have to find something to do all afternoon in Port Lark. You might as well take your time.\n1. From the station to the ferry\nThe long way to the water\nLeave by the side door marked Parcels. Behind the bicycle racks a passage runs downhill between a row of blue houses and the stone wall of the railway cutting. About halfway down, a hand has drawn a white circle around a small hole in the wall. Look through it. An entire steeple fits inside, complete with a weathercock. Send the tallest member of your party down two steps before declaring the steeple missing.\n\nThe passage ends in a square with three exits. Take the one with a striped awning. The woman who runs the button shop puts out a wooden tray of odd buttons every morning. A yellow one buys you a vote in the annual choice of a color for the public benches. The town has held the vote for nineteen years. Every spring the benches come back from the workshop the same dark green.\n\nAt the bottom of the lane, pause on the last step. Across the square the fish hall has a roof like the back of a sleeping cat. The windows face north. By this hour the traders have washed the floor and the long panes cast a second row of windows at your feet. Walk through to the other side and turn around. From the quay you can see which windows are actually open.\nThe market before noon\nA stall near the west door sells paper cones of little pears. Ask for the ones with freckles. The owner will weigh the cone and offer you one more for the walk. There is a bench just outside with a small brass plaque dedicated to a gentleman who used to sit on the next bench along. His family got the address wrong and he liked the story too much to have it corrected.\n\nThe baker at the far end of the hall sells a flat loaf with a hollow down the middle. It looks like a small canoe. Take it two stalls along and the woman there will fill the hollow with sliced tomato and a spoonful of green olives. Keep the piece she cuts from the middle. You will want it for the last of the juice.\n\nIf it rains, go upstairs. The gallery holds six model boats and a long table with a drawing of the town under glass. Children have put their fingers on the station so often that you can find it by touch. Trace the coast with your finger until you reach the pair of small coves at the far end. One of them is a thumbprint.\n2. Across the inner harbor\nThe captain’s spare chair\nThe passenger boat leaves from the low steps beside the painted scale that shows the height of the tide. Check the chalkboard on the rail for the next crossing. A little drawing of a cup beside a departure means the captain intends to have tea first. In that case you have time to visit the sail loft above the ticket office. The sailmaker has hung the patterns for a whole suit of sails from the rafters, smallest first. The last one could put a shirt on the opera house.\n\nOn board, choose a seat facing the houses you just passed. Behind them the roofs of the market, the station and the little theater rise in three distinct rows. As you pass the end of the pier, watch the narrow gap between the last two chimneys. For about five seconds you can see straight up the passage to the door marked Parcels.\n\nThe wicker chair at the stern belongs to a large orange cat. He may already be on the other side. The crew keeps the chair free on both the outward and the return journey, a sensible arrangement when the only passenger who crosses without a ticket also owns the chair.\nA quiet hour at the sheds\nTurn left at the landing and walk along the strip of wooden paving. Each of the six sheds has a different way of telling visitors whether to come in. A broom across the door means the owner is out. An open door with a kettle on the sill means the owner is in and would welcome a little company. At the third shed a painted kettle has been welcoming company since before the present owner was born.\n\nLook for a board with a dozen strips of wood screwed to it. The boatbuilder uses the board to show customers how the varnish changes the grain. A piece of ash has a streak that looks exactly like the course of the river on the town map. Ask to see the back. A child has drawn a bridge over the streak and put a tiny bus halfway across.\n\nThe last shed has a covered seat overlooking the inlet. This is a good place for the loaf and the pears. When the wind blows inland, the little brass bells on the moored boats give a quite convincing performance of an orchestra trying to decide which note to start on.\n3. Home through the gardens\nThe lane above the slipway\nGo uphill past the water barrel and follow the lane along the backs of the houses. Each garden is as wide as its kitchen window. The first has a row of beans, the second has a plum tree trained sideways against a fence, and the third consists entirely of a round table with a white cloth on it. A family of four must eat in shifts.\n\nAt the corner a public stair climbs to the railway bridge. Stop at the middle landing. The two clocks are visible from here, and on a clear day the hands on the fish hall clock appear to be pointing at the place where you had lunch. From here the station is ten minutes away. The path along the railway ends at the parcel door.\n\nIf there is time before your train, the station café keeps a box of postcards on the windowsill. Choose the one with a view from the water. By now you can put a name to almost every building. Write one sentence on the back about the thing you would come here to see again. Address the card to yourself. The post office takes a week to deliver it, by which time the smell of the pears will come as a surprise."
+          number=2
+          case={"file":"02-Borrowed-Tuesday","heads":[4,15,24],"sub":[5,11,16,20,25,29],"bullets":["One paper bag that can open its mouth","An envelope with a nice straight edge","Two hands willing to be swallowed"],"numbers":["Fold the bottom of the bag up to make a jaw.","Tuck the paper teeth under the fold.","Put your hand inside and ask for breakfast."],"bulletTitle":"Leo’s list of things a dragon needs","numberTitle":"How to wake the dragon","tableTitle":"The desk in the castle","table":[["Visitor","Reason for calling","Admitted"],["Mother","The missing loaf","Yes"],["Leo","A pencil","Yes"],["The dog","A possible snack","Later"],["A sock","A family visit","At once"]],"charts":[["What Mrs. Kite had on the bottom shelf",[["Blue jars",6],["Red boxes",4],["Yellow tins",3],["Green pots",5]],"items","#714269"],["The orchestra in the pencil box",[["Violin",2],["Flute",1],["Drum",1],["Celery",1]],"","#207275"]],"caption":["We could hear a little whistling from the jars.","One cat in the audience made a very fine bass."],"web":["More bedtime reading at Project Gutenberg","https://www.gutenberg.org/"],"internal":"Start again at the shop door","last":"And that is what comes of lending a day to a boy with a sock."}
+          prose="The Borrowed Tuesday\nThree stories to read before the lamp goes out\nAt the end of our street there is a shop that lends things. A little brass bell rings when you go in. A much smaller one rings when you go out, in case you left something behind and need an excuse to come back. Mrs. Kite keeps the shop. My brother Leo and I keep the dust off the biscuits on her counter.\n\nThe lending rules are painted on the door. Bring everything back by Thursday. If you break something, bring the pieces. If the thing you borrow grows, bring back a cutting. Most customers borrow ladders or cake pans. Leo reads the bottom shelf.\n1. A day in a jar\nThe label on the lid\nOne wet Monday he found a blue jar with holes in the lid. Something in the jar was whistling. Leo whistled back and a tiny yellow sun came up behind the label. The label said Tuesday.\n\n“Which Tuesday?” he asked.\n\n“An ordinary one,” said Mrs. Kite. “A girl brought it back last week. She had a cold and spent the whole day in bed. Hardly used any of it.”\n\nLeo had promised to finish a cardboard castle by Wednesday. He had the castle part all right. It was the dragon he was having trouble with. His first dragon looked like a sock and his second dragon was a sock. An extra Tuesday would come in handy.\n\nWe took the jar home and opened it on the kitchen table. Tuesday spilled out in a warm yellow puddle. A square of sunshine climbed the cupboard. A school bus went past. Mother looked at the clock, said goodness me, and went to buy some bread.\nA dragon with a job\nLeo tried a paper bag for the dragon’s head. I made teeth out of the envelope our electric bill came in. We put the teeth on the bag and took turns putting our hands inside. When Mother came home there were two holes in the loaf and the dragon knew how to say good morning.\n\nBy supper the dragon could shut a door with its nose. By bedtime it could pick up a pencil. Leo gave it a piece of paper and asked it to draw a dragon. It drew a sock.\n\nThe next morning was Tuesday again. We had a whole day left to finish the castle. Instead we made a little desk and put the dragon in charge of all visitors. When we took the jar back to Mrs. Kite, we found one last bit of Tuesday curled up in the bottom. It was the minute just before you fall asleep. She let us keep it.\n2. The smallest orchestra\nWhat was in the pocket\nMrs. Kite lent me a red coat for the school concert. In the left pocket I found a button and a ticket to a concert of my own. In the right pocket I found the orchestra.\n\nThere were five mice in black jackets. One carried a silver flute. Two carried violins. The fourth had a drum strapped to his tummy and the fifth was holding a damp stick of celery. He explained that he conducted with it and ate it during the interval.\n\nThey needed somewhere to practice. The coat pocket was warm, but nobody could hear the flute under all that wool. I emptied my pencil box and set it on the windowsill. The mice got in, tuned up and played a piece called Rain on a Biscuit Tin. It sounded exactly like rain on a biscuit tin. The cat came in to see who had opened the biscuits.\nThe empty seat\nWhen the mice saw the cat they stopped playing. The cat sat down. The conductor looked at me and pointed to a little folding chair at the back of the pencil box. I said I thought he might be expecting a great deal of a folding chair.\n\nThe cat put one paw on the chair. She laid her chin on the windowsill and closed her eyes. The conductor raised his celery. They played a piece so soft that I could hear the little wheels in my watch turning round. When they finished, the cat was purring in exactly the right key.\n\nOn concert night I sang with the rest of my class. There was a very good low note somewhere behind me. My teacher thought it was the new boy in the back row. I could see a long gray tail keeping time underneath the piano.\n3. How to return a tree\nA question of size\nOn Wednesday Leo borrowed a little plum tree. He wanted to put it in the courtyard of the castle. The dragon needed some shade. Mrs. Kite wrapped the roots in a damp cloth and told us to give it a drink.\n\nWe gave it a saucer of water. The tree grew as high as the castle. We gave it a cup of water. It grew as high as the table. Then the dog knocked over the bucket.\n\nBy the time Father came in from the garden the tree had taken his seat at the table. A branch was reading his newspaper. We had to pass the potatoes through a fork in the trunk. Mother picked a plum for dessert and said she had never had a fresher one.\nThe Thursday cart\nThursday morning we put the tree on Leo’s cart. We got as far as the kitchen door. The tree was willing enough but the kitchen door had been built for people with considerably fewer branches.\n\n“Bring back a cutting,” I read aloud from my copy of the rules.\n\nFather took a little green shoot from the tree. We wrapped it in the same damp cloth. Leo let me ride on the cart and held the shoot upright all the way to the shop. Mrs. Kite planted it in a blue pot on the windowsill. By the time we had finished our biscuits it had grown a leaf.\n\nThe big tree still sits at the head of the table. In spring it drops white petals in the gravy. In summer it gives us plums. In winter we hang our coats on it. Yesterday I put my hand in the pocket of the red one and found a ticket for next Saturday. There was a little tooth mark in one corner and a strong smell of celery."
           def write_book():
               paragraphs=[v for v in prose.strip().split('\n') if v.strip()]
               stem=case['file']
@@ -222,10 +223,10 @@ jobs:
                       if i<case['heads'][0]: picture_at(0)
                       if i+1==case['heads'][1]:
                           emphasize(case['bulletTitle'],'Bold',number%2==1)
-                          paragraph('• '+case['bullets'][0])
+                          paragraph(case.get('bullet','-')+' '+case['bullets'][0])
                           for b in case['bullets'][1:]:
                               keys('Return')
-                              paste('• '+b)
+                              paste(b)
                           keys('Return','BackSpace')
                           paste(case['numberTitle'])
                           keys('ctrl+shift+Home','ctrl+b','Right')
@@ -262,44 +263,32 @@ jobs:
               keys('ctrl+Page_Down')
               print('LAST PARAGRAPH',copy())
               keys('ctrl+Up','ctrl+Home','Right','ctrl+shift+j',pause=.4)
-              print('JUMP',current())
-              snapshot('Destination')
+              print('JUMP',current(),copy())
+              if number%2==0: snapshot('Destination')
               keys('Escape','ctrl+Page_Down')
               typeit(' proof')
               keys('ctrl+z')
               print('AFTER UNDO',copy())
               again=save(p)
-              keys('ctrl+Page_Up','alt+Down',pause=.26)
-              if copy()=='Port Lark on Foot': keys('alt+Down')
-              print("NAVIGATION",copy())
-              keys('ctrl+Home','shift+Right','3',pause=.25)
-              altered=save(p)
-              print('NUMBER EDIT',[v for v in altered.splitlines() if v.startswith('─ ')])
-              keys('ctrl+z')
-              print("UNDO NUMBER",save(p)==text)
+              keys('ctrl+Page_Up','alt+Down',pause=.18)
+              print("READING",copy())
+              keys('ctrl+t',pause=.24)
+              typeit('Only in the other tab.')
+              keys('ctrl+shift+Tab',pause=.24)
+              print('RETURN TO STORY',current(),copy())
+              keys('ctrl+Page_Down','ctrl+Up','ctrl+Home','Right','ctrl+shift+j',pause=.34)
+              print('JUMP TITLE',copy())
+              keys('F2',pause=.19)
+              print('BACK TO LINK',copy())
+              keys('shift+F2',pause=.19)
+              print('FORWARD TO TITLE',copy())
+              print('TAB CHECK',save(p)==text)
               print('IDENTICAL AFTER REOPEN AND UNDO',text==again)
               missing=[s[:42] for s in paragraphs+case['bullets']+case['numbers']+case['caption']+case['web']+[case['last'],case['internal']]+sum(case['table'],[]) if s not in again]
               print('MISSING',missing)
               print('ALL HEADINGS AND IMAGES',[s for s in again.splitlines() if s.startswith(('━ ','─ ','●','◖'))])
               finish(p,pictures)
-              keys('ctrl+t',pause=.24)
-              paste('• One')
-              keys('Return')
-              snapshot('First suggestion')
-              typeit('Two')
-              keys('Return')
-              paste('Three')
-              for prefix in ['-','*','•','‣','–','1.']:
-                  paragraph('Prose')
-                  paragraph(prefix+' Pear')
-                  keys('Return')
-                  paste('Apple')
-                  keys('Return')
-                  paste('An orange')
-                  keys('Return')
-                  typeit('Banana')
-              q=saveas('Bullet')
-              print('BULLET COMPARISON',repr(q.read_text()))
+              
           trial(write_book)
           PYTHON
           cd /tmp/pages
