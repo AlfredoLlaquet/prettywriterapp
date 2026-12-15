@@ -1,5 +1,5 @@
 name: "One time • Pretty Writer • Ten manuscripts • Dec 15, 2026"
-run-name: "Ten manuscripts · Check menu selection and the location of saved pictures"
+run-name: "Ten manuscripts · Check controls with all Qt libraries present"
 on:
   push:
     branches: ['tests/pretty-writer-10-docs-20261215']
@@ -25,7 +25,7 @@ jobs:
         run: |
           mkdir -m700 "$XDG_RUNTIME_DIR"
           apt-get -qq update
-          apt-get -qq install --no-install-recommends -y ca-certificates python3 python3-pyatspi python3-pil at-spi2-core dbus-x11 xvfb xauth xdotool xclip openbox qt6-qpa-plugins libkf6syntaxhighlighting6 libglib2.0-0t64 libarchive13t64 libhunspell-1.7-0 hunspell-en-us mythes-en-us libxcb-cursor0 fonts-dejavu-core fonts-noto-core poppler-utils  >/tmp/desktop.log
+          apt-get -qq install --no-install-recommends -y ca-certificates python3 python3-pyatspi python3-pil at-spi2-core dbus-x11 xvfb xauth xdotool xclip openbox qt6-qpa-plugins qt6-base-dev libkf6syntaxhighlighting-dev libqt6svg6 libkf6syntaxhighlighting6 libglib2.0-0t64 libarchive13t64 libhunspell-1.7-0 hunspell-en-us mythes-en-us libxcb-cursor0 fonts-dejavu-core fonts-noto-core poppler-utils  >/tmp/desktop.log
           uname -m
           cat /etc/debian_version
           dpkg-query -W libqt6core6t64 openbox
@@ -38,6 +38,7 @@ jobs:
         run: |
           tar xzf writer-installed.tar.gz -C /tmp
           echo '715fec20d08a504d8408ebba9b77609ccf7b6769445adfff3f0573263f6a2095  /tmp/desktop/bin/prettywriter' | sha256sum -c -
+          ldd /tmp/desktop/bin/prettywriter | grep "not found" || true
       - name: Check the visible interface on a virtual display
         shell: bash
         run: |
@@ -84,7 +85,7 @@ jobs:
                           if x>0 and y>0 and width>0:
                               click(x+width//2,y+height//2)
                               return True
-                      if w.getRoleName() in ['application','frame','menu bar','menu item','menu','popup menu','panel','filler','window','unknown']:
+                      if d<4 or w.getRoleName() in ['application','frame','menu bar','menu item','menu','popup menu','panel','filler','window','unknown']:
                           for c in w:
                               if choose(c,d+1): return True
                   if choose(app):
@@ -133,7 +134,8 @@ jobs:
               global desktop,program
               desktop=at.Registry.getDesktop(0)
               program=sp.Popen(['/tmp/desktop/bin/prettywriter'],stdout=sp.DEVNULL,stderr=open('/tmp/program.log','w'))
-              wait(2)
+              wait(3)
+              print('PROGRAM',program.poll(),Path('/tmp/program.log').read_text()[-800:])
               print('START',program.poll(),current(),[(w.name,w.childCount) for w in desktop])
           def trial(f):
               try:
