@@ -1,93 +1,25 @@
 name: "Temporary Pretty Writer File menu tests of December 15 2026"
-run-name: "File menu tests | Discover menu commands and file dialogs"
+run-name: "File menu tests | Stop the duplicate build for this test branch"
 on:
   push:
     branches: ['tests/pretty-writer-file-menu-20261215']
     paths: ['.github/workflows/temporary-file-menu-20261215.yml']
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  file-menu:
+  cancel-duplicate:
     runs-on: ubuntu-24.04
-    container: debian:13
-    timeout-minutes: 14
-    defaults:
-      run:
-        shell: bash
-    env:
-      DEBIAN_FRONTEND: noninteractive
-      LANG: C.UTF-8
+    timeout-minutes: 2
+    permissions:
+      actions: write
     steps:
-      - name: Install desktop and document readers
-        run: |
-          apt-get -o Acquire::Retries=3 update -qq
-          apt-get -o Acquire::Retries=3 install -y --no-install-recommends git ca-certificates zstd python3 qt6-qpa-plugins libkf6syntaxhighlighting6 libglib2.0-0t64 libarchive13t64 libhunspell-1.7-0 hunspell-en-us mythes-en-us poppler-utils libxcb-cursor0 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji xauth xvfb openbox xdotool xclip dbus-x11 at-spi2-core python3-pyatspi python3-pil tesseract-ocr-eng tesseract-ocr libqt6printsupport6 libqt6network6 >/dev/null
-          useradd --create-home --shell /bin/bash writer
-          cat /etc/debian_version
-          dpkg-query -W libqt6core6t64
-      - name: Restore only the installed test copy
-        uses: actions/cache/restore@v4
-        id: application
+      - name: Stop only the duplicate build triggered by the first File menu test
+        uses: actions/github-script@v8
         with:
-          path: /opt/pretty
-          key: file-menu-installed-70e6fac088d2e530dd92b06aca447531b13020d2-1
-      - name: Get the documented version
-        if: steps.application.outputs.cache-hit != 'true'
-        uses: actions/checkout@v4
-        with:
-          ref: 70e6fac088d2e530dd92b06aca447531b13020d2
-          persist-credentials: false
-      - name: Build the application once for these tests
-        if: steps.application.outputs.cache-hit != 'true'
-        run: |
-          apt-get -o Acquire::Retries=3 install -y --no-install-recommends build-essential cmake ninja-build pkgconf qt6-base-dev qt6-wayland libkf6syntaxhighlighting-dev libglib2.0-dev libarchive-dev libhunspell-dev >/dev/null
-          cmake -S . -B /tmp/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX=/opt/pretty
-          cmake --build /tmp/build --parallel 4 > /tmp/compile.log 2>&1 || { grep -E '^FAILED:|fatal error:|undefined reference' /tmp/compile.log | cut -c1-120 | head; exit 1; }
-          cmake --install /tmp/build >/dev/null
-      - name: Keep the installed version for the next check
-        if: steps.application.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: /opt/pretty
-          key: file-menu-installed-70e6fac088d2e530dd92b06aca447531b13020d2-1
-      - name: Operate the desktop as a regular account
-        run: |
-          ldd /opt/pretty/bin/prettywriter | grep 'not found' || true
-          sha256sum /opt/pretty/bin/prettywriter
-          cd /home/writer
-          cat > examine.py <<'PYTHON'
-          from pathlib import Path
-          import subprocess as sp, time, os, sys, pyatspi as at
-          def run(*a):
-              return sp.check_output(a,stderr=sp.DEVNULL,text=True,timeout=4).strip()
-          def key(*args):
-              run('xdotool','key','--delay','50',*args)
-              time.sleep(.28)
-          def readscreen():
-              from PIL import ImageGrab
-              ImageGrab.grab().save('/tmp/desktop.png')
-              print(run('tesseract','/tmp/desktop.png','stdout','--psm','11'))
-          def tree(n,depth=0,allnodes=False):
-              if depth>9:return
-              try:
-                  shown=n.getState().contains(at.STATE_SHOWING)
-                  if shown or allnodes or depth<=2:
-                      print(' '*depth,n.getRoleName(),repr(n.name)[:125],n.childCount,n.queryComponent().getExtents(0) if shown else '')
-                  if shown or depth<3 or allnodes:
-                      for c in n:tree(c,depth+1,allnodes)
-              except Exception as e:
-                  if depth<2:print('Access',str(e))
-          desktop=at.Registry.getDesktop(0)
-          app=sp.Popen(['/opt/pretty/bin/prettywriter'])
-          time.sleep(2)
-          print('START',app.poll(),run('xdotool','getwindowfocus','getwindowname'))
-          key('alt+f')
-          readscreen()
-          tree(desktop)
-          key('Escape','ctrl+shift+s')
-          print('SAVE AS')
-          readscreen()
-          tree(desktop)
-          app.terminate()
-          PYTHON
-          runuser -u writer -- env HOME=/home/writer QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSIBILITY=1 QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR=/home/writer/run xvfb-run -a -s '-screen 0 1600x1100x24' dbus-run-session -- bash -c 'mkdir -m 700 -p "$XDG_RUNTIME_DIR"; openbox >/dev/null 2>&1 & sleep .45; python3 -u examine.py'
+          script: |
+            const target = { ...context.repo, run_id: 49620366663 }
+            const { data: run } = await github.rest.actions.getWorkflowRun(target)
+            if (run.head_sha !== '42739a2ae03653584fd9dcc4025b257a2b45b9c3' || run.head_branch !== 'tests/pretty-writer-file-menu-20261215' || run.path !== '.github/workflows/check.yml') {
+              core.setFailed('Unexpected run. No action was taken.')
+            } else if (['queued','in_progress'].includes(run.status)) {
+              await github.rest.actions.cancelWorkflowRun(target)
+            }
