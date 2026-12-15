@@ -1,5 +1,5 @@
 name: "One time • Pretty Writer • Ten manuscripts • Dec 15, 2026"
-run-name: "Ten manuscripts · Check what Save As does with a period inside the name"
+run-name: "Ten manuscripts · Document 1 · Port Lark on Foot"
 on:
   push:
     branches: ['tests/pretty-writer-10-docs-20261215']
@@ -96,7 +96,7 @@ jobs:
               if shortcut: keys('ctrl+s',pause=.4)
               else: menu('File','Save As…')
               wait(.26)
-              paste(str(Path(stem).absolute()))
+              paste(stem+'.pretty.txt')
               keys('Return',pause=.48)
               print('FOUND',os.listdir())
               if Path(stem).is_file(): return Path(stem)
@@ -128,7 +128,7 @@ jobs:
           def insert_image(filename,check=False):
               menu('Insert','Image…')
               wait(.25)
-              paste(str(Path(filename).absolute()))
+              paste(filename)
               wait(.22)
               if check: snapshot('Picture preview')
               keys('Return',pause=.25)
@@ -150,68 +150,138 @@ jobs:
                   raise
               finally:
                   program.terminate()
-          def practice():
-              typeit('abc')
-              keys('ctrl+s',pause=.6)
-              snapshot('Initial save dialog')
-              typeit('/tmp/pages/a.b')
-              keys('Return',pause=.55)
-              print('DOTTED',os.listdir())
-              keys('ctrl+shift+s',pause=.52)
-              keys('ctrl+a')
-              typeit('Harbor.v2')
-              snapshot('Just the name')
-              keys('Return',pause=.54)
-              print('RELATIVE',os.listdir(),current())
-              keys('ctrl+t',pause=.28)
-              typeit('Route')
-              title('m')
-              p=saveas('Sample')
-              print("NAME",list(Path('.').glob('*')),p.read_text() if p.exists() else current())
-              paragraph('The long way')
-              keys('ctrl+shift+Home')
-              menu('Format','Bold')
-              keys('Right')
-              paragraph('1. On foot')
-              title(1)
-              paragraph('The steps')
-              title(2)
-              paragraph('An ordinary paragraph.')
-              paragraph('Another landing')
-              title(2)
-              hyperlink('Back to the start','#main"Route"',True)
-              keys('ctrl+n')
-              Image.new('RGB',(310,90),'navy').save('paper.png')
-              insert_image('paper.png',True)
-              snapshot('After insertion')
-              keys('Return')
-              paste('Blue fibers on paper')
-              keys('ctrl+n')
-              insert_table(3,2,2)
-              for i,word in enumerate(['Street','Time','Pine','Seven','Pear','Eight']):
-                  if i: keys('Tab')
-                  paste(word)
-              snapshot('Table complete')
-              paragraph('Have a good walk.')
-              print('FIRST FILE',save(p,True))
-              keys('ctrl+shift+h',pause=.2)
-              snapshot('Divider')
-              keys('Return')
-              paragraph('1. First')
-              keys('Return')
-              typeit('Second')
-              keys('Return')
-              paste('Third')
-              keys('Return','BackSpace')
-              paste('End of the list.')
-              print('LAST FILE',save(p))
-              keys('ctrl+F4',pause=.45)
-              snapshot('Closed the tab')
-              keys('ctrl+o',pause=.37)
+          def chart(filename,subject,pairs,unit,accent):
+              paper=Image.new('RGB',(566,68+len(pairs)*32),'#fff9ec')
+              draw=ImageDraw.Draw(paper)
+              bold=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',18)
+              regular=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',14)
+              draw.rectangle((0,0,6,paper.height),fill=accent)
+              draw.text((21,12),subject,font=bold,fill='#1d3043')
+              high=max(val for label,val in pairs)
+              for i,(label,val) in enumerate(pairs):
+                  y=49+i*32
+                  draw.text((22,y-1),label,font=regular,fill='#1d3043')
+                  draw.rounded_rectangle((202,y,202+int(val/high*240),y+15),radius=4,fill=accent)
+                  draw.text((453,y-1),str(val)+' '+unit,font=regular,fill='#1d3043')
+              paper.save(filename)
+          def finish(p,images):
+              with zipfile.ZipFile('Book.zip','w',zipfile.ZIP_DEFLATED) as z:
+                  for f in [p,*images]:
+                      z.write(f)
+              print('BOOK',base64.b64encode(Path('Book.zip').read_bytes()).decode())
+              print('SHA',hashlib.sha256(Path('Book.zip').read_bytes()).hexdigest())
+          def reopen(p,menu_open=False):
+              keys('ctrl+F4',pause=.37)
+              if menu_open: menu('File','Open…')
+              else: keys('ctrl+o',pause=.3)
+              wait(.2)
               paste(str(p.absolute()))
-              keys('Return',pause=.54)
-              snapshot('Reopened')
-          trial(practice)
+              keys('Return',pause=.55)
+              assert p.stem.split('.')[0] in current(),current()
+          def emphasize(text,style,via=False):
+              paragraph(text)
+              keys('ctrl+shift+Home')
+              if via: menu('Format',style)
+              else: keys('ctrl+b' if style=='Bold' else 'ctrl+k')
+              keys('Right')
+          
+          number=1
+          case={"file":"01-Port-Lark","label":"Harbor","heads":[4,13,22],"sub":[5,9,14,18,23],"bullets":["The pink ticket stub from the crossing","A pencil to trace the roofline from the boat","An envelope for the postcard and the button"],"numbers":["Walk through the market before the stalls close.","Check the chalkboard and buy your ticket.","Leave the chair at the stern free for its owner."],"bulletTitle":"Three things to keep in your pocket","numberTitle":"The short version of the walk","tableTitle":"Where to pause","table":[["Place","Look for"],["Parcel door","The white circle"],["Fish hall","A clock at twelve twenty"],["Sail loft","Hanging sail patterns"],["Third boat shed","A painted kettle"]],"charts":[["Walking time between stops",[["Station to market",25],["Market to ferry",10],["Sheds to gardens",15],["Gardens to station",20]],"min","#14646b"],["Time to spend at each stop",[["Market",40],["Boat sheds",60],["Gardens",30]],"min","#b0512c"]],"caption":["Allow another ten minutes to cross the harbor.","These estimates leave time for lunch at the last shed."],"web":["OpenStreetMap for planning a real walk","https://www.openstreetmap.org/"],"internal":"Back to the beginning of the walk","last":"Leave four minutes for the station clock."}
+          prose="Port Lark on Foot\nA visitor’s guide to an imaginary harbor\nPort Lark has two clocks. The one over the railway station runs four minutes fast, a circumstance the stationmaster considers a courtesy. The one over the fish hall tells you when the fishermen had their lunch in 1958. It has said twenty past twelve ever since. Keep your own time. There is a little passenger ferry involved in this walk, and its captain is under the impression that the hour printed on your ticket means something.\n\nThis guide takes you from the station to the inner harbor by way of the old market, across the water to the boat sheds and home through a neighborhood of remarkably narrow gardens. It allows a morning and most of an afternoon. A person in a hurry could finish before lunch and would then have to find something to do all afternoon in Port Lark. You might as well take your time.\n1. From the station to the ferry\nThe long way to the water\nLeave by the side door marked Parcels. Behind the bicycle racks a passage runs downhill between a row of blue houses and the stone wall of the railway cutting. About halfway down, a hand has drawn a white circle around a small hole in the wall. Look through it. An entire steeple fits inside, complete with a weathercock. Send the tallest member of your party down two steps before declaring the steeple missing.\n\nThe passage ends in a square with three exits. Take the one with a striped awning. The woman who runs the button shop puts out a wooden tray of odd buttons every morning. A yellow one buys you a vote in the annual choice of a color for the public benches. The town has held the vote for nineteen years. Every spring the benches come back from the workshop the same dark green.\n\nAt the bottom of the lane, pause on the last step. Across the square the fish hall has a roof like the back of a sleeping cat. The windows face north. By this hour the traders have washed the floor and the long panes cast a second row of windows at your feet. Walk through to the other side and turn around. From the quay you can see which windows are actually open.\nThe market before noon\nA stall near the west door sells paper cones of little pears. Ask for the ones with freckles. The owner will weigh the cone and offer you one more for the walk. There is a bench just outside with a small brass plaque dedicated to a gentleman who used to sit on the next bench along. His family got the address wrong and he liked the story too much to have it corrected.\n\nThe baker at the far end of the hall sells a flat loaf with a hollow down the middle. It looks like a small canoe. Take it two stalls along and the woman there will fill the hollow with sliced tomato and a spoonful of green olives. Keep the piece she cuts from the middle. You will want it for the last of the juice.\n\nIf it rains, go upstairs. The gallery holds six model boats and a long table with a drawing of the town under glass. Children have put their fingers on the station so often that you can find it by touch. Trace the coast with your finger until you reach the pair of small coves at the far end. One of them is a thumbprint.\n2. Across the inner harbor\nThe captain’s spare chair\nThe passenger boat leaves from the low steps beside the painted scale that shows the height of the tide. Check the chalkboard on the rail for the next crossing. A little drawing of a cup beside a departure means the captain intends to have tea first. In that case you have time to visit the sail loft above the ticket office. The sailmaker has hung the patterns for a whole suit of sails from the rafters, smallest first. The last one could put a shirt on the opera house.\n\nOn board, choose a seat facing the houses you just passed. Behind them the roofs of the market, the station and the little theater rise in three distinct rows. As you pass the end of the pier, watch the narrow gap between the last two chimneys. For about five seconds you can see straight up the passage to the door marked Parcels.\n\nThe wicker chair at the stern belongs to a large orange cat. He may already be on the other side. The crew keeps the chair free on both the outward and the return journey, a sensible arrangement when the only passenger who crosses without a ticket also owns the chair.\nA quiet hour at the sheds\nTurn left at the landing and walk along the strip of wooden paving. Each of the six sheds has a different way of telling visitors whether to come in. A broom across the door means the owner is out. An open door with a kettle on the sill means the owner is in and would welcome a little company. At the third shed a painted kettle has been welcoming company since before the present owner was born.\n\nLook for a board with a dozen strips of wood screwed to it. The boatbuilder uses the board to show customers how the varnish changes the grain. A piece of ash has a streak that looks exactly like the course of the river on the town map. Ask to see the back. A child has drawn a bridge over the streak and put a tiny bus halfway across.\n\nThe last shed has a covered seat overlooking the inlet. This is a good place for the loaf and the pears. When the wind blows inland, the little brass bells on the moored boats give a quite convincing performance of an orchestra trying to decide which note to start on.\n3. Home through the gardens\nThe lane above the slipway\nGo uphill past the water barrel and follow the lane along the backs of the houses. Each garden is as wide as its kitchen window. The first has a row of beans, the second has a plum tree trained sideways against a fence, and the third consists entirely of a round table with a white cloth on it. A family of four must eat in shifts.\n\nAt the corner a public stair climbs to the railway bridge. Stop at the middle landing. The two clocks are visible from here, and on a clear day the hands on the fish hall clock appear to be pointing at the place where you had lunch. From here the station is ten minutes away. The path along the railway ends at the parcel door.\n\nIf there is time before your train, the station café keeps a box of postcards on the windowsill. Choose the one with a view from the water. By now you can put a name to almost every building. Write one sentence on the back about the thing you would come here to see again. Address the card to yourself. The post office takes a week to deliver it, by which time the smell of the pears will come as a surprise."
+          def write_book():
+              paragraphs=[v for v in prose.strip().split('\n') if v.strip()]
+              stem=case['file']
+              pictures=[stem+'-'+str(i)+'.png' for i in [1,2]]
+              for picture,data in zip(pictures,case['charts']): chart(picture,*data)
+              if number%2==0: menu('File','New File')
+              typeit(paragraphs[0])
+              title('m')
+              p=saveas(stem,number%2==1)
+              print('OPENING',p.read_text())
+              emphasize(paragraphs[1],'Italics',number%2==0)
+              def picture_at(k):
+                  keys('ctrl+n')
+                  insert_image(pictures[k])
+                  keys('Return')
+                  paste(case['caption'][k])
+              i=2
+              while i<len(paragraphs):
+                  v=paragraphs[i]
+                  if i in case['heads']:
+                      paragraph(v)
+                      title(1)
+                  elif i in case['sub']:
+                      paragraph(v)
+                      title(2)
+                  else:
+                      body=[v]
+                      while i+1<len(paragraphs) and i+1 not in case['heads']+case['sub']:
+                          i+=1
+                          body.append(paragraphs[i])
+                      paragraph('\n\n'.join(body))
+                      if i<case['heads'][0]: picture_at(0)
+                      if i+1==case['heads'][1]:
+                          emphasize(case['bulletTitle'],'Bold',number%2==1)
+                          paragraph('• '+case['bullets'][0])
+                          for b in case['bullets'][1:]:
+                              keys('Return')
+                              paste(b)
+                          keys('Return','BackSpace')
+                          paste(case['numberTitle'])
+                          keys('ctrl+shift+Home','ctrl+b','Right')
+                          paragraph(case.get('first','1.')+' '+case['numbers'][0])
+                          for b in case['numbers'][1:]:
+                              keys('Return')
+                              paste(b)
+                          keys('Return','BackSpace')
+                          paste(case['tableTitle'])
+                          title(3)
+                          grid=case['table']
+                          keys('ctrl+n')
+                          insert_table(len(grid),len(grid[0]),(number-1)%4,number%2==1)
+                          for k,cell in enumerate(sum(grid,[])):
+                              if k: keys('Tab')
+                              paste(cell)
+                              if k<len(grid[0]): keys('ctrl+shift+Home','ctrl+b','Right')
+                          snapshot('Table and lists')
+                          print('AT TABLE',save(p)[-1300:])
+                      if i+1==case['heads'][-1]:
+                          picture_at(1)
+                          snapshot('Picture and caption')
+                          keys('ctrl+n','ctrl+shift+h',pause=.25)
+                          keys('Return',pause=.23)
+                  i+=1
+              hyperlink(*case['web'],via=number%2==1)
+              hyperlink(case['internal'],'#main"'+paragraphs[0]+'"',via=number%2==0)
+              paragraph(case['last'])
+              text=save(p,True)
+              print('ENDING',text[-650:])
+              reopen(p,number%2==0)
+              keys('ctrl+Page_Up')
+              snapshot('First page after reopening')
+              keys('ctrl+Page_Down')
+              print('LAST PARAGRAPH',copy())
+              keys('ctrl+Up','ctrl+Home','Right','ctrl+shift+j',pause=.4)
+              print('JUMP',current())
+              snapshot('Destination')
+              keys('Escape','ctrl+Page_Down')
+              typeit(' proof')
+              keys('ctrl+z')
+              print('AFTER UNDO',copy())
+              again=save(p)
+              keys('ctrl+Page_Up','alt+Down',pause=.26)
+              print("NAVIGATION",copy())
+              keys('ctrl+Home','shift+Right','3',pause=.25)
+              altered=save(p)
+              print('NUMBER EDIT',[v for v in altered.splitlines() if v.startswith('─ ')])
+              keys('ctrl+z')
+              print("UNDO NUMBER",save(p)==text)
+              print('IDENTICAL AFTER REOPEN AND UNDO',text==again)
+              missing=[s[:42] for s in paragraphs+case['bullets']+case['numbers']+case['caption']+case['web']+[case['last'],case['internal']]+sum(case['table'],[]) if s not in again]
+              print('MISSING',missing)
+              print('ALL HEADINGS AND IMAGES',[s for s in again.splitlines() if s.startswith(('━ ','─ ','●','◖'))])
+              finish(p,pictures)
+          trial(write_book)
           PYTHON
           cd /tmp/pages
           timeout 360s dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' bash -c 'openbox >/tmp/desktop.out 2>&1 & sleep .45; python3 -u /tmp/operate.py'
