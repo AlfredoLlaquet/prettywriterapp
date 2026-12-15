@@ -1,5 +1,5 @@
 name: "Temporary Pretty Writer File menu tests of December 15 2026"
-run-name: "File menu tests | Check picture paths filenames and restored sessions"
+run-name: "File menu tests | Verify reopening old names and moving illustrated documents"
 on:
   push:
     branches: ['tests/pretty-writer-file-menu-20261215']
@@ -343,7 +343,6 @@ jobs:
               menu('Save')
               check('separate from original',all(digest(folder/n)==v for n,v in before.items()) and (d/'River.v2.pretty.txt').read_text().endswith(' End.'))
           
-          extensions=['docx','odt','pdf','html','md','txt','txt']
           def read_import(p,filter_index=None,accept=True):
               hashed=digest(p)
               menu('Import')
@@ -385,374 +384,138 @@ jobs:
                   save_import(p)
               print('ORIGINAL TAB',title(),repr(copyall()))
           
-          def export_all(raw=False):
-              start("output_raw" if raw else "output")
-              f=fixture()
-              old=digest(f)
-              initial(f)
-              if raw:key('ctrl+shift+F9',t=.35)
-              print("SOURCE",title(),repr(copyall())[:330])
-              for i,ext in enumerate(extensions):
-                  dest=folder/('Copy'+str(i)+'.'+ext)
-                  make_export(i,dest)
-                  if not dest.exists() or dialogs():
-                      note('Not found')
-                      print('DISK',files())
-                      key('Escape','Escape')
-                      continue
-                  export_log(dest)
-                  check('source identity and bytes',digest(f)==old and f.name in title())
-          def export_simple():
-              start("export_simple")
-              paste('Pomegranates and pears.')
-              dest=folder/'List'
-              make_export(0,dest)
-              print('DISK',files(),title())
-              check('still untitled','Untitled' in title() and '•' in title() and copyall()=='Pomegranates and pears.')
-          def import_office():
-              start('return')
-              f=fixture();initial(f)
-              for i,ext in enumerate(extensions):
-                  if ext not in ['odt','docx','pdf','html','md']:continue
-                  dest=folder/('Copy'+str(i)+'.'+ext)
-                  make_export(i,dest)
-                  saved=save_import(dest)
-                  if saved:check('round trip words', all(w in saved.read_text() for w in ['Tidal','scarlet','silver','Revision','Draft','Café']))
-              print('AFTER',files())
-          
-          def export_names():
-              start("ext")
-              paste('Green hills and a pier.')
-              for i,ext in enumerate(extensions):
-                  short=folder/('Trip'+str(i)+'.v2')
-                  make_export(i,short)
-                  print('NAMED',short.name,ext,[x.name for x in folder.glob(short.name+'*')])
-                  if dialogs():note('Present');key('Escape','Escape')
-          def print_coverage():
-              start('outcontrols')
-              f=fixture()
-              initial(f)
-              for i,ext in enumerate(extensions):
-                  if ext!='txt':continue
-                  p=folder/('Output'+str(i)+'.txt')
-                  make_export(i,p,True)
-                  if dialogs():
-                      print('OPTIONS',[(n.name,rect(n),contents(n)[:70]) for n in field('combo box')+field('spin button')+field('check box')+field('button')])
-                      print('ENCODINGS',[n.name for n in field('list item')][:40])
-                      key('Escape')
-                      print('Cancel left destination',p.exists())
-          def broken_document():
-              start('wrong')
-              paste('Keep this sentence.')
-              for ext in ['docx','pdf','odt']:
-                  f=folder/('Old.'+ext)
-                  f.write_bytes(b'This is an unfinished copy.')
-                  read_import(f,accept=False)
-                  note('Incorrect format')
-                  if dialogs():key('Escape')
-                  print('Tab after',title(),repr(copyall()),files())
-          
-          def wrong_window(by_menu,typed,delay):
-              name=('main' if by_menu else 'shortcut')+str(int(delay*100))
-              start(name)
-              p=folder/'North.pretty.txt';p.write_text('The north wind.')
-              key('ctrl+o');choose(p)
-              first=x('getactivewindow')
-              key('ctrl+shift+n',t=.5)
-              second=x('getactivewindow')
-              if typed:paste("South.")
-              print("BEFORE",first,second,title())
-              if by_menu:menu('Open')
-              else:key('ctrl+o',t=.35)
-              choose(p)
-              time.sleep(delay)
-              print("FOCUS",x('getactivewindow'),title(),x('getwindowfocus'))
-              key('x','y','z')
-              print("WHERE",title(),repr(copyall()))
-              for num in (first,second):
-                  x('windowactivate','--sync',num);time.sleep(.25)
-                  print("WINDOW",num,title(),repr(copyall()))
-          def close_protect():
-              start("unavailable")
-              d=folder/'Desk';d.mkdir()
-              f=d/'Room.pretty.txt';f.write_text('Key.')
-              initial(f)
-              key('ctrl+End');paste(' Window.')
-              d.chmod(0o555)
-              menu('Quit');button('Save and Close')
-              time.sleep(.5)
-              print("SAVE ON QUIT:",app.poll())
-              note("FAILURE")
-              check('still open and preserved',app.poll()==None and f.read_text()=='Key.')
-              if dialogs():key('Escape')
-              d.chmod(0o755)
-              menu('Quit');button('Save and Close')
-              check('retry',until(lambda:app.poll()!=None) and f.read_text()=='Key. Window.',f.read_text())
-          def autosave_restart():
-              start('quit_many')
-              f=folder/'North.pretty.txt';f.write_text('North.')
-              initial(f)
-              key('ctrl+End');paste(' Door.')
-              key('ctrl+shift+n',t=.6)
-              paste('South.')
-              menu('Quit')
-              note('QUIT TWO WINDOWS')
-              button('Save and Close')
-              if dialogs():note('SECOND CONFIRMATION');button('Save and Close')
-              print("RETURN",until(lambda:app.poll()!=None),f.read_text())
-              assert app.poll()!=None
-              start('quit_many')
-              time.sleep(.7)
-              print('WINDOWS',windows(),title())
-              print('CONTENTS', [(n.name,contents(n)) for n in visible() if n.name=='Manuscript' and n.getRoleName()=='text'])
-          
-          def fixed():
-              start("fixed")
-              p=folder/'Village.txt'
-              p.write_text("Harbor\n======\nThe weather forecast is good for a walk and\nwe shall meet at the gate by the square.\n\n1. Take water.\n2. Wear a hat.\n\nFive\nlines\nof\nshort\nverse.")
-              d=save_import(p,8)
-              if d:check('joined wrapped prose only','and we shall' in d.read_text() and '1. Take water.\n2. Wear a hat.' in d.read_text())
-          def legacy():
-              start('migrate')
-              old=folder/'Island.draft.txt'
-              old.write_text('The Island//Crumb 1: Blue: Wide blue water.\nCrumb 2: Green: A green cave.\n')
-              for part,body in [('characters','Marta'),('recurring','Island'),('dictionary','Ferrykeeper')]:
-                  (folder/('Island.draft.'+part+'.txt')).write_text(body+'\n')
-              before={p.name:digest(p) for p in folder.iterdir() if p.is_file()}
-              read_import(old,9)
-              note('After legacy')
-              if dialogs():key('Return',t=.5)
-              print("READ",title(),repr(copyall()))
-              key('ctrl+s',t=.4)
-              if dialogs():
-                  note("proposed name")
-                  key('Return',t=.45)
-              print("NEW",[(f.name,f.read_bytes()[:150]) for f in folder.iterdir() if f.is_file() and f.name not in before])
-              check('legacy originals unchanged',all(digest(folder/n)==v for n,v in before.items()))
-          def tab_cleanup():
-              start('many')
-              for i in range(3):
-                  p=folder/('Port'+str(i)+'.pretty.txt');p.write_text('Stop '+str(i))
-                  key('ctrl+o');choose(p)
-              key('ctrl+shift+Tab')
-              print("ACTIVE",title())
+          def notices(stage):
+              ns=visible()
+              print(stage,title(),[(n.getRoleName(),n.name[:500]) for n in ns if n.name and n.getRoleName() in ['alert','label','page tab','list item','button'] and (n.getRoleName()!='button' or 'ismiss' in n.name)][:50])
+          def missing(remove,active_last):
+              keyName='missing'+str(remove)+str(active_last)
+              start(keyName)
+              for n in ['Ship','Ferry','Taxi']:
+                  f=folder/(n+'.pretty.txt');f.write_text('The '+n)
+                  initial(f)
+              if not active_last:key('ctrl+shift+Tab')
+              print("CLOSED with",title())
               menu('Quit')
               assert until(lambda:app.poll()!=None)
-              (folder/'Port1.pretty.txt').unlink()
-              start('many')
-              time.sleep(.5)
-              note('Missing at restart')
+              (folder/(remove+'.pretty.txt')).rename(folder/'Moved.txt')
+              start(keyName)
+              notices('Restored')
+              time.sleep(.8)
+              notices('Restored again')
               if dialogs():key('Escape')
-              note('Remaining windows')
-              print("ONE",title(),repr(copyall()))
-              key('ctrl+Tab')
-              print("TWO",title(),repr(copyall()))
-          def identical():
-              start('two_folders')
-              for index,name in enumerate(['Summer','Spring']):
-                  d=folder/name;d.mkdir()
-                  f=d/'Day.pretty.txt';f.write_text(name)
-                  key('ctrl+o');choose(f)
-                  key('ctrl+End');paste(str(index))
-              key('ctrl+s',t=.4)
-              check('no confusion for identical names in two folders', (folder/'Spring/Day.pretty.txt').read_text()=='Spring1' and (folder/'Summer/Day.pretty.txt').read_text()=='Summer')
-              key('ctrl+Tab','ctrl+s',t=.5)
-              check('saved other folder', (folder/'Spring/Day.pretty.txt').read_text()=='Spring1' and (folder/'Summer/Day.pretty.txt').read_text()=='Summer0')
-          
-          def legacy_round():
-              start("migrate2")
-              old=folder/'Village.txt'
-              old.write_text('The Village//Crumb 1: Blue: Wide blue water.\nCrumb 2: Green: A green cave.\n')
-              for s,token in [('characters','Marta'),('recurring','Shore'),('dictionary','Ferrykeeper')]:
-                  for i,pat in enumerate(['Village.{}.txt','Village.txt.{}.txt','Village.{}','Village.txt.{}','Village_{}.txt','{}.txt','Village-{}.txt']):
-                      (folder/pat.format(s)).write_text(token+chr(65+i)+'\n')
-              before={p.name:digest(p) for p in folder.iterdir() if p.is_file()}
-              read_import(old,9,False)
-              print('LEGACY SUMMARY',[(n.getRoleName(),n.name[:600],contents(n)[:300]) for n in visible() if n.name and n.getRoleName() in ['label','list item','alert','button','text','table cell']][-38:])
-              if dialogs():key('Return',t=.5)
-              key('ctrl+s',t=.5)
-              if dialogs():key('Return',t=.5)
-              print("SAVED LEGACY",[(f.name,f.read_bytes()[:120]) for f in folder.iterdir() if f.is_file() and (f.name not in before or digest(f)!=before[f.name])])
-              print("OLD changed", [n for n in before if digest(folder/n)!=before[n]])
-          def duplicate_warning():
-              start("two_open")
-              f=folder/'Rain.pretty.txt'
-              f.write_text('The rain arrived at ten.')
-              initial(f)
-              key('ctrl+t');paste('The sun rose at six.')
-              saveas(f);button('Yes')
-              note('after overwrite declined by editor')
-              print("Existing and message",f.read_text(),[(n.getRoleName(),n.name[:300]) for n in visible() if n.name and 'Rain' in n.name])
-              if dialogs():key('Escape')
-              if dialogs():key('Escape')
-              key('ctrl+s',t=.35)
-              print("Subsequent Save",title())
-              if dialogs():choose(folder/'Sun.pretty.txt')
-              print('Copies',[(p.name,p.read_text()) for p in folder.glob('*.pretty.txt')])
-          def open_markdown():
-              start('markup')
-              f=folder/'Blue.md';f.write_text('# Harbor\n\nWalk **north**.')
-              initial(f)
-              note('ORDINARY OPEN MARKDOWN')
-              if dialogs():
-                  if button('Import…',True):
-                      time.sleep(.25)
-                      print('Ordinary open via import',title(),repr(copyall()))
-                  else:key('Escape')
-              else:print('Ordinary open accepted',title(),repr(copyall()))
-              if dialogs():key('Escape')
-              initial(f,True)
-              if not dialogs():print('FORCED',title(),repr(copyall()))
-              check('markdown untouched',f.read_text()=='# Harbor\n\nWalk **north**.')
-          def recover_import():
-              start("untitled_import")
-              p=folder/'Book.md';p.write_text('# The Rose\n\nA rose on a branch.')
-              read_import(p)
-              menu('Quit')
-              note("Quit immediately after import")
-              if dialogs():button('Save and Close')
-              assert until(lambda:app.poll()!=None)
-              start("untitled_import")
+          def old_companions(source):
+              start("overwrite"+str(source))
+              old=folder/'Village.pretty.txt';old.write_text('The old market.')
+              other=folder/'Beach.pretty.txt';other.write_text('The beach.')
+              for s,token in [('characters','Marta'),('recurring','Market'),('dictionary','Oldword')]:
+                  (folder/('Village.pretty.'+s+'.txt')).write_text(token+'\n')
+              if source:(folder/'Beach.pretty.recurring.txt').write_text('Lighthouse\n')
+              initial(other)
+              notices('SOURCE')
+              saveas(old)
+              button('Yes')
               time.sleep(.45)
-              print('Recovered',title(),repr(copyall()),p.read_text())
-          def protected_companion():
-              start("existing_notes")
-              f=folder/'Draft.pretty.txt';f.write_text('Notes')
-              lex=folder/'Draft.pretty.dictionary.txt';lex.write_text('Oldwords\n')
-              p=folder/'New.pretty.txt';p.write_text('New text')
+              notices('JUST SAVED')
+              print("DISK",[(p.name,p.read_text()[:70]) for p in folder.iterdir() if p.is_file()])
+              key('ctrl+F4',t=.35)
+              initial(old)
+              notices('OPEN AGAIN')
+              key('ctrl+shift+d',t=.4)
+              if dialogs():note('DICTIONARY')
+          def newpath():
+              start("nameaccess")
+              paste('Safe contents')
+              key('ctrl+s',t=.4);choose('Blue.v2')
+              key('ctrl+F4',t=.3)
+              key('ctrl+o',t=.4);print("DEFAULT FILES",[n.name for n in field('table cell')])
+              setfilter(1)
+              time.sleep(.25)
+              print("ALL FILES",[n.name for n in field('table cell')])
+              choose('Blue.v2')
+              print("TEXT",title(),repr(copyall()))
+          def inspect_same():
+              start("dups")
+              f=folder/'Original.pretty.txt';f.write_text('Keep me.')
+              initial(f)
+              key('ctrl+t');paste('Replacement')
+              saveas(f);button('Yes')
+              notices('SAVE AS OPEN FILE')
+              key('ctrl+shift+s');choose(folder/'other.pretty.txt')
+              print('TEXTS',f.read_text(),(folder/'other.pretty.txt').read_text())
+          def moved_image(ext,index):
+              start("transfer"+ext)
+              f=fixture()
+              initial(f)
+              copy=folder/('Book.'+ext)
+              make_export(index,copy)
+              transfer=folder/'Other machine';transfer.mkdir()
+              new=transfer/copy.name;copy.rename(new)
+              (folder/'harbor light.png').rename(folder/'unused.png')
+              key('ctrl+F4',t=.35)
+              read_import(new)
+              notices('IMPORTED NEW')
+              print('TRANSFER contents',[(q.relative_to(transfer).as_posix(),q.stat().st_size) for q in transfer.rglob('*')])
+              saveas(transfer/'Reopened.pretty.txt')
+              textdata=(transfer/'Reopened.pretty.txt').read_text()
+              print('Imported image',repr([t for t in textdata.splitlines() if '●' in t]))
+              check('picture copied with correct size',any(Image.open(q).size==(90,40) for q in transfer.rglob('*.png')))
+          def tiny_md():
+              start("one_picture")
+              Image.new('RGB',(16,16),(35,104,132)).save(folder/'a b.png')
+              p=folder/'Photo.pretty.txt';p.write_text('● a b.png ○')
               initial(p)
-              saveas(f);button('Yes')
-              note('Replacing file with old dictionary')
-              print("AFTER",[(t.name,t.read_text()[:70]) for t in folder.iterdir() if t.is_file()])
-          def hidden_edited():
-              start('quitrestore')
-              f=folder/'North.pretty.txt';f.write_text('North')
-              initial(f)
-              key('ctrl+End');paste(' breeze.')
-              menu('New File')
-              paste('West wind.')
-              f.write_text('Overwritten elsewhere.')
-              menu('Quit')
-              button('Save and Close')
-              note('Competing save while closing')
-              check('kept both drafts available',app.poll()==None and f.read_text()=='Overwritten elsewhere.')
-              if app.poll()==None:
-                  print("Open texts",title(),repr(copyall()))
-                  key('ctrl+Tab')
-                  print("Other tab",title(),repr(copyall()))
-          
-          def export_existing(where):
-              start("existing"+where)
-              orig=folder/'North.pretty.txt';orig.write_text('The north wind.')
-              if where=='other':
-                  alt=folder/'South.pretty.txt';alt.write_text('The south wind.')
-                  initial(alt)
-                  key('ctrl+End');paste(' Unsaved south.')
-              initial(orig)
-              key('ctrl+End');paste(' Unsaved north.')
-              dest=orig if where=='same' else alt if where=='other' else folder/'copy.docx'
-              if where=='cancel':dest.write_bytes(b'Keep old copy.')
-              before=digest(dest)
-              menu('Export')
-              choose(dest)
-              note('Export replace '+where)
-              button('No' if where=='cancel' else 'Yes')
-              time.sleep(.45)
-              note('After export replacement '+where)
-              print("TARGET",where,orig.name,dest.name,repr(dest.read_bytes()[:45]),files(),title())
-              check('protected '+where, digest(dest)==before)
-              if dialogs():key('Escape')
-              if dialogs():key('Escape')
-              print('BODY',repr(copyall()))
-          def mismatched():
-              start("mismatch")
-              paste('Bananas, pomegranates and pears.')
-              for fname in ['Plan','Plan.v2','Report.odt','Story.pdf','Map.txt','Real.docx']:
-                  dest=folder/fname
-                  menu('Export')
-                  print('CHOICE',field('combo box')[-1].name)
-                  choose(fname)
-                  if dialogs():note('WARNING');key('Escape')
-                  found=list(folder.glob(fname+'*'))
-                  for p in found:
-                      print('RESULT',fname,p.name,p.read_bytes()[:6],zipfile.ZipFile(p).namelist()[:6] if zipfile.is_zipfile(p) else '')
-          def stale():
-              start('stale')
-              d=folder/'Room';d.mkdir()
-              f=d/'No.pretty.txt';f.write_text('One')
-              initial(f)
-              d.chmod(0o555);key('ctrl+End');paste(' Two')
-              key('ctrl+s',t=.65)
-              note('WARNING FIRST')
-              d.chmod(0o755)
-              key('ctrl+s',t=.75)
-              note('AFTER SUCCESS')
-              time.sleep(6)
-              note('SIX SECONDS LATER')
-              print('SAVED',f.read_text(),list(folder.rglob('drafts/*.txt')))
-              print('Warning geometry',[(n.name,rect(n)) for n in visible() if 'Another save' in n.name or 'recovery draft' in n.name])
-              key('ctrl+t',t=.4)
-              note('New manuscript')
-          def textpreview():
-              start("pre")
-              p=folder/'Home.txt';p.write_text("Port\n====\nThe red ferry goes\nacross the sea.\n\n1. Start here.\n2. Turn back.")
-              paste('Keep this.')
-              read_import(p,accept=False)
-              if dialogs():
-                  print('PREVIEW BEFORE',[(n.name,contents(n)) for n in field('text')])
-                  box=field('check box')[0]
-                  box.queryAction().doAction(0);time.sleep(.4)
-                  print('PREVIEW AFTER',[(n.name,contents(n)) for n in field('text')])
-                  key('Escape')
-                  if dialogs():key('Escape')
-                  check("cancel preview",copyall()=='Keep this.' and p.exists(),title())
-          
-          def picture_spaces():
-              start("Pictures")
-              body=''
-              for pic in ['deck.png','deck view.png','café.png']:
-                  Image.new('RGB',(16,16),(35,104,132)).save(folder/pic)
-                  body+='● '+pic+' ○\n'
-              f=folder/'Tests.pretty.txt';f.write_text(body+'End of pictures.')
-              initial(f)
-              print("SOURCE",repr(copyall()))
               out=folder/'Photo.md'
               make_export(4,out)
-              print('MARKDOWN EXPORT',repr(out.read_text()))
-              print('INDEPENDENT RENDER',run('cmark',str(out)))
-              converted=save_import(out)
-              print('REOPEN',repr(converted.read_text()))
-              for pic in ['deck.png','deck view.png','café.png']:
-                  check('imported a picture for '+pic, '● '+pic+' ○' in converted.read_text())
-              separate=folder/'Proof.md'
-              separate.write_text('![image](deck.png)\n\n![image](<deck view.png>)\n\n![image](deck%20view.png)\n\nEnd.')
-              print("ALTERNATE RENDER",run('cmark',str(separate)))
-              d=save_import(separate);print("ALTERNATE COPY",repr(d.read_text()))
-          def extension_control():
-              start("OutputNames")
-              paste('Green pears.')
-              for i,short in [(0,'Book.pdf'),(0,'Book.v2'),(2,'Pages.docx'),(2,'Pages.v2'),(2,'Book'),(1,'Book.odt')]:
-                  p=folder/short
-                  make_export(i,p)
-                  if dialogs():note("Confirmation");key('Escape')
-                  for q in folder.glob(short+'*'):
-                      print('FILE',i,short,q.name,q.read_bytes()[:8],zipfile.ZipFile(q).namelist()[:6] if zipfile.is_zipfile(q) else '')
-                      if q.suffix=='.pdf':
-                          r=sp.run(['pdfinfo',str(q)],capture_output=True)
-                          print('READ PDF',q.name,r.returncode,r.stderr[:90])
+              print('MARKDOWN',repr(out.read_text()),run('cmark',str(out)))
+              read_import(out)
+              print('RESULT',repr(copyall()))
           
-          case('Markdown picture paths',picture_spaces)
-          case('Wrong extensions',extension_control)
-          case('Cancel preview',textpreview)
-          case('Missing files at startup',tab_cleanup)
-          case('Two windows on close',autosave_restart)
-          case('A file changed before quitting',hidden_edited)
-          case('Failed imports',broken_document)
-          case('Markdown opening methods',open_markdown)
-          case('Quit with a new import',recover_import)
-          case('Save As to open file',duplicate_warning)
-          case('Legacy companion names',legacy_round)
-          case('Manuscript with a dictionary',protected_companion)
+          def same_window():
+              start("single")
+              f=folder/'North.pretty.txt';f.write_text('The north wind.')
+              initial(f)
+              key('ctrl+t',t=.35)
+              paste('South wind.')
+              initial(f)
+              time.sleep(.6)
+              key('x','y','z')
+              print("SINGLE",title(),repr(copyall()))
+              key('ctrl+Tab')
+              print("OTHER TAB",title(),repr(copyall()))
+          def cross_window():
+              start("cross")
+              f=folder/'North.pretty.txt';f.write_text('The north wind.')
+              initial(f)
+              first=x('getactivewindow')
+              key('ctrl+t',t=.35);paste('Other tab of first window.')
+              key('ctrl+shift+n',t=.6)
+              second=x('getactivewindow')
+              paste('South wind.')
+              print('BEFORE',first,second,title())
+              initial(f)
+              time.sleep(.8)
+              key('x','y','z')
+              print("KEYBOARD",x('getactivewindow'),title(),repr(copyall()))
+              for num in (first,second):
+                  x('windowactivate','--sync',num);time.sleep(.35)
+                  print("WINDOW",num,title(),repr(copyall()))
+          def alternate():
+              print(run('icewm','--version'))
+              case("Reactivate in one window",same_window)
+              case('Other window using the menu',lambda:wrong_window(True,True,1))
+              case('Other window using ctrl o',lambda:wrong_window(False,False,1.5))
+              case('Other window with a second tab',cross_window)
+          
+          case('One picture',tiny_md)
+          case('Default and all files',newpath)
+          case('Another window containing a second tab',cross_window)
+          case('Missing middle tab',lambda:missing('Ferry',False))
+          case('Missing final tab',lambda:missing('Taxi',True))
+          case('Save As refused',inspect_same)
+          case('No companions at source',lambda:old_companions(False))
+          case('One companion at source',lambda:old_companions(True))
+          case('Moved Word document',lambda:moved_image('docx',0))
+          case('Moved OpenDocument file',lambda:moved_image('odt',1))
           PYTHON
           install -o writer -g writer -d -m700 /home/writer/run
           runuser -u writer -- env HOME=/home/writer QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSIBILITY=1 QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR=/home/writer/run xvfb-run -a -s '-screen 0 1600x1100x24' dbus-run-session -- bash -c 'mkdir -m 700 -p "$XDG_RUNTIME_DIR"; openbox >/dev/null 2>&1 & sleep .45; python3 -u examine.py'
