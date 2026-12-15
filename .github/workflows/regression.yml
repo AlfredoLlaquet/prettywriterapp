@@ -5,6 +5,99 @@ permissions:
   contents: read
 
 jobs:
+  manuscripts:
+    name: Edit ten manuscripts and read every exported copy
+    runs-on: ubuntu-24.04
+    container: debian:trixie-slim
+    timeout-minutes: 50
+    steps:
+      - name: Install Qt, two window managers and the independent document readers
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates build-essential pkgconf \
+            qt6-base-dev qt6-qpa-plugins libkf6syntaxhighlighting-dev libglib2.0-dev libarchive-dev \
+            libhunspell-dev hunspell-en-us mythes-en-us libxcb-cursor0 xvfb xauth xdotool xclip \
+            x11-utils openbox icewm fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji \
+            libreoffice-writer poppler-utils pandoc cmark python3 python3-pil python3-fitz \
+            python3-markdown-it python3-venv util-linux passwd
+          python3 -m venv --system-site-packages /opt/readers
+          /opt/readers/bin/pip install playwright==1.62.0
+          /opt/readers/bin/playwright install-deps firefox
+          useradd --create-home writer
+          runuser -u writer -- /opt/readers/bin/playwright install firefox
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the thirty originals and install both versions
+        id: build
+        run: |
+          mkdir evidence
+          (cd tests/regression/manuscripts && sha256sum --check SHA256SUMS)
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse HEAD > evidence/revision.txt
+          git worktree add --detach /tmp/old baabe830d55195b793c0df3233a20d5429fbe485
+          make -C /tmp/old -j3 prettywriter
+          make -j3 prettywriter tests/qt/test-writing-sessions tests/qt/test-formats-regression \
+            tests/qt/test-window tests/qt/test-references tests/qt/test-tableexports tests/qt/test-interchange
+          make install PREFIX=/tmp/test-install
+          sh tests/installed-editing.sh observe /tmp/driver
+          chown writer evidence
+          runuser -u writer -- git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Check the installed editor and repeat all ten writing sessions
+        run: |
+          runuser -u writer -- xvfb-run -a -s "-screen 0 1600x1200x24" sh -ec '
+            /tmp/test-install/bin/prettywriter --smoke-test
+            ./tests/qt/test-window
+            ./tests/qt/test-references
+            ./tests/qt/test-writing-sessions tests/regression/manuscripts evidence/writing
+          '
+      - name: Type into the selected manuscript on Openbox and IceWM
+        run: |
+          for manager in openbox icewm; do
+            runuser -u writer -- xvfb-run -a -s "-screen 0 1600x1200x24" \
+              python3 tests/regression/writing_desktop.py /tmp/test-install/bin/prettywriter \
+              evidence/desktop --wm "$manager" --driver /tmp/driver --previous /tmp/old/prettywriter
+          done
+      - name: Make the seventy copies once and check other column widths separately
+        id: export
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          runuser -u writer -- xvfb-run -a -s "-screen 0 1600x1200x24" \
+            python3 tests/regression/manuscript_copies.py ./tests/qt/test-formats-regression evidence/combined
+      - name: Read thirty copies with LibreOffice, Poppler and PyMuPDF
+        if: ${{ !cancelled() && steps.export.outcome == 'success' }}
+        run: |
+          runuser -u writer -- python3 tests/regression/office_copies.py evidence/combined
+          runuser -u writer -- xvfb-run -a -s "-screen 0 1600x1200x24" \
+            python3 tests/regression/page_layout.py ./tests/qt/test-tableexports evidence/pages
+      - name: Read forty copies with Firefox, Pandoc, cmark, markdown-it and Python
+        if: ${{ !cancelled() && steps.export.outcome == 'success' }}
+        run: |
+          runuser -u writer -- xvfb-run -a /opt/readers/bin/python tests/regression/web_copies.py \
+            evidence/combined --binary ./tests/qt/test-formats-regression
+          runuser -u writer -- python3 tests/regression/markdown.py ./tests/qt/test-formats-regression \
+            evidence/markdown --examples-only
+          runuser -u writer -- xvfb-run -a python3 tests/regression/text_encodings.py \
+            ./tests/qt/test-interchange --evidence evidence/text-encodings.json
+          runuser -u writer -- xvfb-run -a python3 tests/regression/export_settings.py \
+            ./tests/qt/test-formats-regression evidence/settings
+      - name: Check the original files again, even if a reader failed
+        if: ${{ always() }}
+        run: |
+          (cd tests/regression/manuscripts && sha256sum --check SHA256SUMS)
+          test -z "$(git status --porcelain -- tests/regression/manuscripts)"
+      - name: Keep the screenshots, manuscripts, exports, measurements and printed pages
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ten-manuscripts-and-seventy-exports
+          path: evidence
+          if-no-files-found: warn
+          retention-days: 14
+
   editor:
     runs-on: ubuntu-24.04
     container: debian:trixie-slim
@@ -13,7 +106,7 @@ jobs:
       - name: Install the test desktop and independent document readers
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates build-essential pkgconf qt6-base-dev qt6-qpa-plugins libkf6syntaxhighlighting-dev libglib2.0-dev libarchive-dev libhunspell-dev hunspell-en-us mythes-en-us poppler-utils pandoc python3 python3-pil python3-markdown-it xvfb xauth libxcb-cursor0 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
+          apt-get install -y --no-install-recommends git ca-certificates build-essential pkgconf qt6-base-dev qt6-qpa-plugins libkf6syntaxhighlighting-dev libglib2.0-dev libarchive-dev libhunspell-dev hunspell-en-us mythes-en-us poppler-utils pandoc cmark python3 python3-pil python3-markdown-it xvfb xauth libxcb-cursor0 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -41,12 +134,6 @@ jobs:
       - name: Check every supported file format with independent readers
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: xvfb-run -a python3 tests/regression/formats.py ./tests/qt/test-formats-regression evidence/formats
-      - name: Check Markdown links, pictures, emphasis, text encodings and export settings
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
-          python3 tests/regression/markdown.py ./tests/qt/test-formats-regression evidence/markdown
-          xvfb-run -a python3 tests/regression/text_encodings.py ./tests/qt/test-interchange
-          xvfb-run -a python3 tests/regression/export_settings.py ./tests/qt/test-formats-regression evidence/settings
       - name: Run the full batch of generated editing sessions
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: xvfb-run -a sh tests/regression/generated.sh /tmp/test-install/bin/prettywriter /tmp/driver/run.py evidence/generated

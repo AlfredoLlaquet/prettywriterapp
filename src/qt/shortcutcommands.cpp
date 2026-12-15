@@ -50,7 +50,8 @@ void CommandShortcuts::addLocalCommands()
         if (!mnemonic.isEmpty()) defaults << mnemonic;
         add(id, QObject::tr("Open %1 Menu").arg(name), QObject::tr("Manuscript window"), Main,
             defaults.join(" / "), [this, entry, menu](QWidget *) {
-                window_.menuBar_->setFocus();
+                // The popup takes keyboard input temporarily. Giving focus to
+                // the bar would leave it there after Save or Export.
                 window_.menuBar_->setActiveAction(entry);
                 menu->popup(window_.menuBar_->mapToGlobal(window_.menuBar_->actionGeometry(entry).bottomLeft()));
             });

@@ -1,6 +1,6 @@
 """Render Pretty Writer PDFs and use LibreOffice to print its OpenDocument files.
 
-Run with Python 3, Pillow, Poppler's pdftoppm and pdftotext, and LibreOffice.
+Run with Python 3, Pillow, PyMuPDF, Poppler's pdftoppm and pdftotext, and LibreOffice.
 The arguments are the test-tableexports executable and a folder for the results.
 """
 import argparse
@@ -12,6 +12,7 @@ import tempfile
 from xml.etree import ElementTree as ET
 import zipfile
 
+import fitz
 from PIL import Image, ImageChops
 
 POINTS_PER_MM = 72 / 25.4
@@ -19,11 +20,12 @@ TABLE = "┌───────────┬──────────�
 MUSEUM = Path(__file__).parent / "manuscripts" / "10-Museum-Catalog"
 
 
-def render(path, scale):
+def render(path, scale, output=None):
     """One PDF point spans scale pixels on each axis."""
-    subprocess.run(["pdftoppm", "-r", str(72 * scale), "-png", path, path.with_suffix("")],
+    folder = output if output is not None else path.parent
+    subprocess.run(["pdftoppm", "-r", str(72 * scale), "-png", path, folder / path.stem],
                    check=True, timeout=30)
-    for name in sorted(path.parent.glob(path.stem + "-*.png")):
+    for name in sorted(folder.glob(path.stem + "-*.png")):
         with Image.open(name) as image:
             yield image.convert("RGB")
 
@@ -65,6 +67,57 @@ def test_print_colors(binary, folder):
                     reference = pages
                 assert pages == reference, (path, "the rendered pages changed with the screen colors or view")
         print(f"All 10 printed copies of {source.name} matched pixel for pixel. Pages per copy: {len(reference)}.")
+
+
+def test_continued_paragraph(binary, folder):
+    """A visually blank margin must not add another copy of a line to the text."""
+    folder.mkdir()
+    Image.new("RGB", (240, 96), "red").save(folder / "fruit.png")
+    words = [f"word{i:04}" for i in range(940)]
+    expected = words.copy()
+    for i, label, notation in ((391, "Italic", "◃Italic▹"), (429, "Bold", "◂Bold▸"),
+                               (580, "Visit", "◖Visit◗ (https://example.org/)"),
+                               (795, "Back", '◖Back◗ (#main"Long")')):
+        words[i], expected[i] = notation, label
+    words.insert(645, "● (25%,>,~) fruit.png ○")
+    (folder / "Long.pretty.txt").write_text("━ Long ━\n" + " ".join(words), encoding="utf-8")
+    subprocess.run([binary, "--print-colors", folder], check=True, timeout=60)
+    copies = sorted(folder.glob("*.pdf"))
+    assert len(copies) == 10, copies
+    reference = None
+    for path in copies:
+        # A crop or a reader that honors clipping can hide repeated words.
+        text = subprocess.check_output(["pdftotext", "-raw", path, "-"], encoding="utf-8", timeout=15)
+        assert text.split() == ["Long", *expected], (path, "missing or repeated text at a page break")
+        pages, links, styles, pictures = [], [], {}, []
+        with fitz.open(path) as book:
+            assert len(book) >= 3, path
+            for page in book:
+                pixels = page.get_pixmap()
+                pages.append(hashlib.sha256(pixels.samples).digest())
+                for picture in page.get_image_info():
+                    bounds = fitz.Rect(picture["bbox"])
+                    if page.rect.contains(bounds):
+                        assert page.number > 0, (path, "the picture must exercise a continuation page")
+                        pictures.append(pixels.pixel(int(bounds.x0 + 5), int(bounds.y0 + 5)))
+                if page.number == 0:
+                    continue
+                links.extend(page.get_links())
+                for block in page.get_text("dict", flags=0)["blocks"]:
+                    for line in block["lines"]:
+                        for span in line["spans"]:
+                            label = span["text"].strip()
+                            if label:
+                                color = 0x174C88 if label in ("Visit", "Back") else 0
+                                assert span["color"] == color, (path, page.number + 1, label, span["color"])
+                                styles[label] = span["flags"]
+        assert styles["Italic"] & fitz.TEXT_FONT_ITALIC and styles["Bold"] & fitz.TEXT_FONT_BOLD, path
+        assert len(links) == 2 and links[0].get("uri") == "https://example.org/" and links[1].get("page") == 0
+        assert len(pictures) == 1 and pictures[0][0] > 245 and max(pictures[0][1:]) < 10, (path, pictures)
+        if reference is None:
+            reference = pages
+        assert pages == reference, (path, "the printout changed with the desktop colors or view")
+    print(f"All ten copies preserved a single paragraph across {len(reference)} pages, including its text and links.")
 
 
 def create_manuscripts(folder):
@@ -181,6 +234,7 @@ def main():
     print(f"Test copies and rendered pages are in {root}", flush=True)
     binary = args.binary.resolve()
     test_print_colors(binary, root / "colors")
+    test_continued_paragraph(binary, root / "continuation")
     direct, office = root / "direct", root / "office"
     create_manuscripts(direct)
     subprocess.run([binary, "--render-pages", direct], check=True, timeout=45)

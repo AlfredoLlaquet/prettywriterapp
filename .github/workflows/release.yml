@@ -66,6 +66,7 @@ jobs:
     timeout-minutes: 40
     permissions:
       contents: write
+      actions: read
       id-token: write
       attestations: write
       artifact-metadata: write
@@ -85,6 +86,16 @@ jobs:
         with:
           pattern: '*-runtime-sources*'
           path: incoming
+      - name: Require successful manuscript tests for this exact revision
+        run: |
+          set -euo pipefail
+          run=$(gh api "repos/$GH_REPO/actions/workflows/regression.yml/runs?event=workflow_dispatch&head_sha=$GITHUB_SHA&status=success" \
+            --jq '.workflow_runs[0].html_url // empty')
+          if [ -z "$run" ]; then
+            echo "::error::Run Manuscript regression tests on $GITHUB_SHA. After the tests pass, rerun this job."
+            exit 1
+          fi
+          echo "Manuscript tests passed at $run"
       - name: Collect the tested installers and matching library sources
         run: python3 packaging/release/prepare.py incoming dist
       - name: Sign the installers and checksum list with GitHub's build identity

@@ -18,6 +18,7 @@
 #include <QPdfWriter>
 #include <QPainter>
 #include <QTextBlock>
+#include <QTextLayout>
 #include <QProcess>
 #include <QRawFont>
 #include <QRegularExpression>
@@ -163,6 +164,44 @@ bool canEmbedTitleFonts(const QTextDocument &document)
     return true;
 }
 
+// When a paragraph spans pages, Qt 6.8 can paint the preceding page's last
+// line again above the top margin. Clipping hides the ink, but a PDF reader
+// can still copy that line twice. Keep Qt's line breaks, fonts and links.
+// On each continuation page draw only the lines whose baselines belong there.
+struct ContinuedParagraph {
+    QTextBlock block;
+    QPointF origin;
+    int firstLine;
+    int endLine;
+};
+
+QList<QList<ContinuedParagraph>> continuedParagraphs(QTextDocument &document, int pageCount)
+{
+    QList<QList<ContinuedParagraph>> pages(pageCount);
+    if (pageCount < 2) return pages;
+    const auto height = document.pageSize().height();
+    auto *layout = document.documentLayout();
+    for (auto block = document.begin(); block.isValid(); block = block.next()) {
+        const auto *text = block.layout();
+        const int lines = text->lineCount();
+        if (lines < 2) continue;
+        const auto origin = layout->blockBoundingRect(block).topLeft();
+        const auto pageFor = [&](int index) {
+            const auto line = text->lineAt(index);
+            return qBound(0, int((origin.y() + line.y() + line.ascent()) / height), pageCount - 1);
+        };
+        const int firstPage = pageFor(0);
+        if (firstPage == pageFor(lines - 1)) continue;
+        for (int i = 1; i < lines;) {
+            const int page = pageFor(i);
+            const int start = i++;
+            while (i < lines && pageFor(i) == page) ++i;
+            if (page > firstPage) pages[page].append({block, origin, start, i});
+        }
+    }
+    return pages;
+}
+
 // QTextDocument's native horizontal rule has one fixed stroke. Keep the
 // paragraph and its page break in Qt's layout, then paint its actual style
 // against the same available width as the surrounding prose.
@@ -185,6 +224,7 @@ bool printManuscript(QTextDocument& doc, QPdfWriter& pdf)
     bool ok = painter.isActive();
     const auto paper = ReferenceFormats::printPalette();
     const int count = doc.pageCount();
+    auto continued = continuedParagraphs(doc, count);
     int nextRule = 0;
     for (int page = 0; ok && page < count; ++page) {
         if (page && !pdf.newPage()) { ok = false; break; }
@@ -194,7 +234,16 @@ bool printManuscript(QTextDocument& doc, QPdfWriter& pdf)
         painter.save();
         painter.translate(0, -context.clip.top());
         painter.setClipRect(context.clip);
+        // Paint continuations first to preserve the PDF's reading order.
+        // Exclude them from the normal draw only on this export page.
+        painter.setPen(paper.color(QPalette::Text));
+        for (auto &part : continued[page]) {
+            for (int i = part.firstLine; i < part.endLine; ++i)
+                part.block.layout()->lineAt(i).draw(&painter, part.origin);
+            part.block.setVisible(false);
+        }
         layout->draw(&painter, context);
+        for (auto &part : continued[page]) part.block.setVisible(true);
         while (nextRule < rules.size()) {
             const auto& rule = rules[nextRule];
             const auto bounds = layout->blockBoundingRect(rule.block);

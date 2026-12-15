@@ -124,6 +124,8 @@ jobs:
             python3 tests/test-release-assets.py
             make -j2 prettywriter tests/qt/test-gui-audit
             sh tests/installed-editing.sh build /tmp/prettywriter-regression-driver
+            sh tests/installed-editing.sh observe /tmp/prettywriter-regression-driver
+            cp tests/regression/writing_desktop.py /tmp/prettywriter-regression-driver/
             mkdir /tmp/prettywriter-project-4
             tar -C /tmp/prettywriter-project-4 -xzf .ci-project4.tar.gz
             make -C /tmp/prettywriter-project-4 -j2 prettywriter
@@ -183,7 +185,7 @@ jobs:
       - name: Retrieve the native Qt test driver
         run: |
           mkdir -p "$RUNNER_TEMP/driver"
-          ssh freebsd 'tar -C /tmp/prettywriter-regression-driver -czf - generic capture-desktop run.py literal_sessions.py area_sessions.py rendering_sessions.py menu_sessions.py project-4 command-coverage.tsv pretty-text-reference.json Pretty-Text-Format.txt' > "$RUNNER_TEMP/driver/driver.tar.gz"
+          ssh freebsd 'tar -C /tmp/prettywriter-regression-driver -czf - generic observe writing_desktop.py capture-desktop run.py literal_sessions.py area_sessions.py rendering_sessions.py menu_sessions.py project-4 command-coverage.tsv pretty-text-reference.json Pretty-Text-Format.txt' > "$RUNNER_TEMP/driver/driver.tar.gz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: regression-driver-freebsd-${{ matrix.major }}
@@ -279,7 +281,7 @@ jobs:
             test -x /usr/local/bin/python3
             if [ '${{ matrix.release }}' = '15.1' ]; then
               if [ '${{ matrix.desktop }}' = 'Plasma release_1' ]; then
-                pkg install -y -r FreeBSD-ports plasma6-plasma-desktop plasma6-plasma-workspace plasma6-kactivitymanagerd xdotool xprop xwininfo
+                pkg install -y -r FreeBSD-ports plasma6-plasma-desktop plasma6-plasma-workspace plasma6-kactivitymanagerd plasma6-plasma-integration plasma6-breeze xdotool xclip xprop xwininfo
                 if ! command -v kwin_x11 >/dev/null; then
                   pkg install -y -r FreeBSD-ports plasma6-kwin-x11
                 fi

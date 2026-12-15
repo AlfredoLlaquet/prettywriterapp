@@ -51,6 +51,27 @@ result=0
 /usr/local/bin/python3 /tmp/prettywriter-regression-driver/run.py /usr/local/bin/prettywriter "$PRETTYWRITER_REGRESSION_EVIDENCE/x11" --case appearance || result=1
 if [ -n "$manager" ]; then
     kill -0 "$manager" "$shell_pid"
+    # Run on the installed package in this ordinary account. Each test
+    # copies the desktop colors to its own otherwise empty settings folder.
+    driver=/tmp/prettywriter-regression-driver
+    export QT_QPA_PLATFORMTHEME=kde
+    for scheme in BreezeLight BreezeDark; do
+        plasma-apply-colorscheme "$scheme"
+        export PRETTYWRITER_TEST_DARK_DESKTOP=0
+        if [ "$scheme" = BreezeDark ]; then export PRETTYWRITER_TEST_DARK_DESKTOP=1; fi
+        PYTHONPATH="$driver" /usr/local/bin/python3 - "$driver" "$PRETTYWRITER_REGRESSION_EVIDENCE/$scheme" <<'PYTHON' || result=1
+from pathlib import Path
+import sys
+from writing_desktop import Desktop
+
+desktop = Desktop(Path("/usr/local/bin/prettywriter"), Path(sys.argv[1]), Path(sys.argv[2]), False)
+desktop.keyboard()
+desktop.keyboard_menu()
+desktop.names()
+desktop.writing()
+desktop.save_failure()
+PYTHON
+    done
 else
     # Use separate X screens so Qt can assign each one its own scale.
     # Xvfb's RandR outputs otherwise share the same name.

@@ -8,9 +8,30 @@ The latest release is 0.7.0. Work on 0.8.0 is in progress. Created and directed 
 
 **Verification in progress.** The starting point is [25a04bc](https://github.com/AlfredoLlaquet/prettywriterapp/commit/25a04bcd435c56617ad0eade123accbfda552630). All thirty originals in [the manuscript folders](tests/regression/manuscripts) matched their checksums and totaled 282,056 bytes. Use separate working copies for editing and exporting. Compare the candidate with [0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/tree/baabe830d55195b793c0df3233a20d5429fbe485) on the same desktop.
 
-The coordinator builds both versions, produces one set of 70 exports and maintains the build files, documentation, version and release. One agent checks the nine desktop findings, the ten writing sessions and installed Help. Two others independently inspect the thirty Word, OpenDocument and PDF copies and the forty HTML, Markdown and text copies. Repeat the checks after corrections. The build, installed package, upgrade and publication checks are still pending. No workflow has started. The GitHub integration can read runs but cannot dispatch a manual workflow.
+### What changed after testing the combined application
 
-Before publishing, check all 19 results, the ten writing sessions, the 70 exports, the original checksums, the OpenBSD source checksum and the installed packages. Keep the 0.7.0 downloads and the default branch unchanged until the 0.8.0 release has passed verification.
+The coordinator builds the program and makes one shared export set. The desktop agent uses separate copies for editing. The other two agents read the same set of exports, thirty paginated copies and forty web and text copies.
+
+- Eight of the ten PDF documents looked correct but repeated words when someone copied the text. [documentformats.cpp](src/qt/documentformats.cpp) now draws only the lines that belong on each continuation page. An independent comparison found identical pixels on 52 pages, identical destinations for 20 links and exactly 58,415 normalized characters. Keep the five-page paragraph test in [page_layout.py](tests/regression/page_layout.py). It catches clipped text that a screenshot alone cannot reveal.
+- After F10 and Save or Export, the menu bar kept the next keystrokes. [shortcutcommands.cpp](src/qt/shortcutcommands.cpp) now lets the menu take focus temporarily. Test the next characters without clicking in the editor. Also leave a menu with Escape and check that typing returns to Find if the writer started there.
+- [Settings](src/qt/preferences.cpp), the [guide and offline Help](README.md) and the [release notes](packaging/release/changes/0.8.0.md) explain what happens to pictures, lists, blocks, colors and exported text. The manuscript format remains Pretty Text v2.
+
+### How to repeat the verification
+
+| Files | Purpose |
+| --- | --- |
+| [test-writing-sessions.cpp](tests/qt/test-writing-sessions.cpp), [Makefile](Makefile), [CMakeLists.txt](CMakeLists.txt) | Compare ten editing sessions, picture colors, links, statistics and saved bytes. CTest runs the sessions on Unix desktops other than macOS. The manual workflow builds the Make target and retains the copies. |
+| [installed-editing.sh](tests/installed-editing.sh), [writing_observer.cpp](tests/regression/writing_observer.cpp), [writing_desktop.py](tests/regression/writing_desktop.py) | Build a read-only observer. Use real X11 keyboard and mouse events on Openbox and IceWM. Record both windows, visible notices, recovery drafts, dialog positions and the installed Help. |
+| [test-formats-regression.cpp](tests/qt/test-formats-regression.cpp), [manuscript_copies.py](tests/regression/manuscript_copies.py) | Check thirty originals before and after the run. Make seventy copies plus thirty extra column widths and record the revision, inputs and SHA-256 checksums in exports.json. |
+| [office_copies.py](tests/regression/office_copies.py), [page_layout.py](tests/regression/page_layout.py) | Read the Word and OpenDocument packages, print them through LibreOffice and inspect all three formats with Poppler and PyMuPDF. Check text, styles, links, original pictures, page placement and borders. |
+| [web_copies.py](tests/regression/web_copies.py), [markdown.py](tests/regression/markdown.py), [text_encodings.py](tests/regression/text_encodings.py) | Use Firefox, Pandoc, cmark, markdown-it and Python to check the web pages, Markdown, wrapping, table grids, cue sheet, bytes and rejected conversions. |
+| [packagesmoke.cpp](src/qt/packagesmoke.cpp), [test-installed-x11.sh](packaging/unix/test-installed-x11.sh) | Check Statistics, Help, saving a recovered draft and MacRoman in each installed build. Repeat desktop checks under an ordinary FreeBSD Plasma account with both light and dark colors. |
+
+The initial tests on Debian 13 with Qt 6.8.2 passed all 42 CMake checks and 127 installed editing states. The ten writing sessions totaled 14,087 words. Both additional defects passed independent checks. The final comparison, Make tests, package installations, upgrades and release are still pending. Microsoft Word has not been run.
+
+### Publication record
+
+Start [Manuscript regression tests](.github/workflows/regression.yml) on the candidate commit. The workflow lists the exact commands and readers and keeps screenshots, changed manuscripts, printed pages and measurements. Test the packages from the same commit using [Publish desktop installers](.github/workflows/release.yml). It checks for a successful manuscript run on that exact commit before publishing. The full package checks include an upgrade from the verified 0.7.0 OpenBSD package. Keep the candidate branch fixed while jobs run. Record their numbers and links here. If source changes are necessary, repeat the checks with a fresh source checksum. Verify the immutable downloads before advancing the default branch.
 
 ## Pretty Writer™ 0.8.0, Project 2 · December 15, 2026
 
@@ -802,11 +823,11 @@ Keep all workflows manual, including temporary tests. Use `workflow_dispatch` fo
 | Workflow and file | Purpose |
 | --- | --- |
 | [Build and test](.github/workflows/check.yml) | Checks FreeBSD, OpenBSD, and Linux by default. Choose **FreeBSD 15 only** or **Linux Flatpak only** for a smaller run. The release workflow always requests the full checks. |
-| [Manuscript regression tests](.github/workflows/regression.yml) | Runs independent manuscript editing and file format tests on Linux and saves the results and replay files. Start it separately from the package checks. |
-| [OpenBSD ports package](.github/workflows/openbsd.yml) | Builds the checksummed source archive and native OpenBSD 8.0 port, then installs, exercises and removes the package in a fresh VM. |
+| [Manuscript regression tests](.github/workflows/regression.yml) | Runs independent editing checks and reads all seventy exports on Linux. Retains the files, measurements and screenshots. Start it separately from the package checks. |
+| [OpenBSD ports package](.github/workflows/openbsd.yml) | Builds the checksummed source archive and native OpenBSD 8.0 port, then checks an upgrade and a fresh installation in a separate virtual machine. |
 | [macOS build and installer](.github/workflows/macos.yml) | Builds and tests on Intel and Apple silicon, collects the native audit artifacts, makes a universal disk image and exercises installation. |
 | [Windows installer](.github/workflows/windows.yml) | Builds the x64 editor and installer, captures native appearance, and exercises installation and upgrade on Windows. |
-| [Publish desktop installers](.github/workflows/release.yml) | On an explicit publication request, checks the version and commit, calls the platform builds, signs the build records and publishes the verified installers. |
+| [Publish desktop installers](.github/workflows/release.yml) | On an explicit publication request, checks the version and commit, calls the platform builds, verifies the manuscript tests on the same revision, signs the build records and publishes the verified installers. |
 
 ### Artwork, desktop integration and data
 

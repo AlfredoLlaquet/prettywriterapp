@@ -133,6 +133,9 @@ tests/qt/test-commandmenus: tests/qt/test-commandmenus.cpp tests/qt/commandwindo
 tests/qt/test-editingcommands: tests/qt/test-editingcommands.cpp tests/qt/commandwindow.h $(APP_OBJECTS)
 	$(TEST_LINK) $(APP_OBJECTS) $(LIBS)
 
+tests/qt/test-writing-sessions: tests/qt/test-writing-sessions.cpp tests/qt/commandwindow.h $(APP_OBJECTS)
+	$(TEST_LINK) $(APP_OBJECTS) $(LIBS)
+
 tests/qt/test-window: tests/qt/test-window.cpp $(APP_OBJECTS)
 	$(TEST_LINK) $(APP_OBJECTS) $(LIBS)
 
@@ -207,6 +210,6 @@ install: prettywriter
 	install -m 644 data/bsd-first-LICENSE "$(DESTDIR)$(PREFIX)/share/doc/prettywriter/COPYING-BSD-first"
 
 clean:
-	rm -f $(APP_OBJECTS) src/qt/main.o data/qt-icons.cpp prettywriter tests/test-crumb tests/test-storage $(QT_TESTS) tests/qt/test-gui-audit tests/qt/test-formats-regression
+	rm -f $(APP_OBJECTS) src/qt/main.o data/qt-icons.cpp prettywriter tests/test-crumb tests/test-storage $(QT_TESTS) tests/qt/test-gui-audit tests/qt/test-formats-regression tests/qt/test-writing-sessions
 
 .PHONY: all check check-core check-gui install clean

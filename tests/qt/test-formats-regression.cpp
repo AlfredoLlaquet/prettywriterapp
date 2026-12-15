@@ -12,6 +12,7 @@
 #include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
+#include <QSpinBox>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QThread>
@@ -63,14 +64,17 @@ int main(int argc, char **argv)
     const bool untitled = args[1] == "export-untitled";
     const bool saveImport = args[1] == "import-save";
     const bool useSettings = args[1] == "export-settings";
-    if ((untitled || saveImport || useSettings) != (args.size() == 7)) return 2;
+    const bool setWidth = args[1] == "export-columns";
+    if ((untitled || saveImport || useSettings || setWidth) != (args.size() == 7)) return 2;
     const bool notices = args[1] == "export-notices";
-    const bool exporting = args[1] == "export" || untitled || useSettings || notices;
+    const bool exporting = args[1] == "export" || untitled || useSettings || setWidth || notices;
     const QString baseline = args[2], filter = args[3], selected = args[4], observation = args[5];
     QTemporaryDir directory;
     if (useSettings && !QFile::copy(args[6], directory.filePath("writer.ini"))) return 13;
     Preferences preferences(directory.filePath("writer.ini"));
     preferences.settings().setValue("editor/live-save", false);
+    // Each run opens a disposable source. Other tests check startup backups.
+    preferences.settings().setValue("editor/backup", false);
     if (titles) {
         auto &settings = preferences.settings();
         settings.setValue("editor/font-family", "DejaVu Sans");
@@ -113,6 +117,12 @@ int main(int argc, char **argv)
             choseFile = true;
             chooseName(files, selected);
         } else if (dialog->findChild<QComboBox *>() || dialog->findChild<QPlainTextEdit *>("textPreview")) {
+            if (setWidth) {
+                auto *columns = dialog->findChild<QSpinBox *>();
+                if (!columns || !columns->isVisible()) qFatal("The Columns field is missing");
+                columns->setValue(args[6].toInt());
+                if (columns->value() != args[6].toInt()) qFatal("The dialog rejected the column count");
+            }
             dialog->accept();
         }
     });

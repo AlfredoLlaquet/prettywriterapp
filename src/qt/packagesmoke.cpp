@@ -19,6 +19,11 @@
 #include <QClipboard>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QDialog>
+#include <QLabel>
+#include <QListWidget>
+#include <QMenu>
+#include <QTextBrowser>
 #include <QIcon>
 #include <QImageReader>
 #include <QSslSocket>
@@ -49,6 +54,85 @@ template<typename Predicate> bool until(Predicate ready)
         QThread::msleep(5);
     }
     return ready();
+}
+
+// Use the same menu entries and embedded guide on each installed desktop.
+bool checkDialogs(MainWindow &window)
+{
+    auto trigger = [&](const QString &title) {
+        for (auto *menu : window.findChildren<QMenu *>()) {
+            for (auto *action : menu->actions()) {
+                if (action->text().section(u'\t', 0, 0).remove('&') == title && action->isEnabled()) {
+                    action->trigger();
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    window.editor()->loadText("Clock");
+    if (!trigger("Manuscript statistics…")) return false;
+    auto *statistics = window.findChild<QDialog *>("statisticsDialog");
+    auto *words = statistics ? statistics->findChild<QLabel *>("statisticsWords") : nullptr;
+    if (!words || !until([&] { return statistics->isVisible() && words->text() == "1"; })) return false;
+    statistics->close();
+
+    if (!trigger("Pretty Writer™ Help")) return false;
+    auto *help = window.findChild<QDialog *>("helpBrowser");
+    if (!help || !help->isVisible()) return false;
+    auto *topics = help->findChild<QListWidget *>();
+    auto *reader = help->findChild<QTextBrowser *>();
+    if (!topics || !reader) return false;
+    auto contains = [&](const QString &topic, const QString &phrase) {
+        const auto entries = topics->findItems(topic, Qt::MatchExactly);
+        if (entries.size() != 1) return false;
+        topics->setCurrentItem(entries.first());
+        return reader->toPlainText().contains(phrase, Qt::CaseInsensitive);
+    };
+    const bool found = contains("Import and export", "MacRoman")
+        && contains("Smart lists", "• Two") && contains("Fixed-width blocks", "New paragraph")
+        && contains("Current Keyboard Shortcuts", "Manuscript statistics");
+    help->close();
+    return found;
+}
+
+bool checkMacRoman(ManuscriptEditor *editor, const QTemporaryDir &directory)
+{
+    const QString text = QStringLiteral("Café");
+    const QByteArray expected = QByteArray::fromHex("4361668e");
+    editor->loadText(text);
+    for (bool fixed : {false, true}) {
+        const auto path = directory.filePath(fixed ? "fixed.txt" : "plain.txt");
+        const auto format = fixed ? DocumentFormats::Format::FixedText : DocumentFormats::Format::Text;
+        const DocumentFormats::TextOptions options{QStringLiteral("MacRoman"), 80, fixed};
+        QString error;
+        if (!DocumentFormats::exportFile(path, format, options, editor, &error)
+            || readBytes(path) != expected
+            || DocumentFormats::decode(expected, options.encoding, &error) != text || !error.isEmpty())
+            return false;
+    }
+    return true;
+}
+
+bool checkDraftRecovery(const QTemporaryDir &directory)
+{
+    // Use only a temporary draft. Leave the writer's actual recovery folder alone.
+    const auto path = directory.filePath("draft.txt");
+    const auto destination = ManuscriptPath::nativeName(directory.filePath("Harbor.v2"));
+    if (!destination.endsWith("Harbor.v2.pretty.txt")) return false;
+    const QByteArray original = "A page to recover.";
+    QFile draft(path);
+    if (!draft.open(QIODevice::WriteOnly) || draft.write(original) != original.size()) return false;
+    draft.close();
+    QString text, error;
+    DocumentStore recovered;
+    if (!recovered.openDraft(path, &text, &error) || text.toUtf8() != original
+        || !recovered.path().isEmpty() || !recovered.needsCloseConfirmation()) return false;
+    recovered.setSnapshotProvider([&] { return text; });
+    recovered.onError = [&](const QString &reason) { error = reason; };
+    recovered.saveAs(destination, false);
+    return until([&] { return !recovered.isSaving(); }) && error.isEmpty()
+        && !recovered.isDirty() && !QFile::exists(path) && readBytes(destination) == original;
 }
 }
 
@@ -106,6 +190,12 @@ int runPackageSmokeTest()
         return fail("The integrated guide or third-party notices are missing.");
     if (!readBytes(":/help/Pretty-Text-Format.txt").contains("U+25C2"))
         return fail("The offline Pretty Text specification is missing.");
+    if (!checkDialogs(window))
+        return fail("The installed Statistics or Help dialog did not show the expected information.");
+    if (!checkMacRoman(window.editor(), directory))
+        return fail("The installed text converters could not save and read Café in MacRoman.");
+    if (!checkDraftRecovery(directory))
+        return fail("The editor could not save a recovered draft as Harbor.v2.pretty.txt.");
     const QString innerTitle = QStringLiteral("━ The Moon Ferry ━");
     const QString literal = QStringLiteral("\\◂one\\▸  ◂one▸\t");
     const auto inner = Monoblock::opening(u"C++") + u'\n' + literal + u'\n' + Monoblock::closing();

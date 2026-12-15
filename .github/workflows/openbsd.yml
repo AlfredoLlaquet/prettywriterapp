@@ -79,6 +79,13 @@ jobs:
         with:
           name: openbsd-installer
           path: packages
+      - name: Retrieve the published 0.7.0 package for the upgrade test
+        run: |
+          mkdir previous
+          cd previous
+          curl --retry 3 -fLsS -o prettywriter-0.7.0.tgz \
+            https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.7.0/prettywriter-0.7.0.tgz
+          echo "c1ba6e92bca66bd575daf5e35dbf8a8e3174ac2f3e212093dbb6d730a3be86c1  prettywriter-0.7.0.tgz" | sha256sum -c -
       - name: Refresh the Ubuntu package list before installing the OpenBSD virtual machine
         run: |
           sources=/etc/apt/sources.list.d/ubuntu.sources
@@ -92,7 +99,15 @@ jobs:
           copyback: false
           run: |
             set -eu
+            (cd previous && env TRUSTED_PKG_PATH="$PWD" PKG_PATH=installpath pkg_add "$PWD"/prettywriter-0.7.0.tgz)
+            prettywriter --version | grep -F '0.7.0'
             cd packages
+            package=$(basename prettywriter-*.tgz .tgz)
+            env TRUSTED_PKG_PATH="$PWD" PKG_PATH=installpath pkg_add -r "$PWD"/prettywriter-*.tgz
+            pkg_info -e "$package"
+            QT_QPA_PLATFORM=offscreen prettywriter --smoke-test
+            pkg_delete prettywriter
+            test ! -e /usr/local/bin/prettywriter
             env TRUSTED_PKG_PATH="$PWD" PKG_PATH=installpath pkg_add "$PWD"/prettywriter-*.tgz
             pkg_info -e 'prettywriter-*'
             prettywriter --version

@@ -284,6 +284,10 @@ void Preferences::show(QWidget *parent)
     genericLayout->addRow(QObject::tr("Title font"), titleFont);
     auto *smart = new QCheckBox(QObject::tr("Smart lists"), generic);
     auto *numberTitles = new QCheckBox(QObject::tr("Number titles in smart lists"), generic);
+    const auto listHint = QObject::tr("Press Enter after a list item to suggest the next number or bullet. "
+        "Typing or pasting a bullet such as • keeps just one bullet.");
+    smart->setToolTip(listHint);
+    smart->setAccessibleDescription(listHint);
     smart->setChecked(enabled("smart-lists"));
     numberTitles->setChecked(enabled("number-headings"));
     numberTitles->setEnabled(smart->isChecked());
@@ -401,6 +405,10 @@ void Preferences::show(QWidget *parent)
     theme->addItem("Light", "light");
     theme->addItem("Dark", "dark");
     theme->setCurrentIndex(qMax(0, theme->findData(settings_.value("editor/theme", "desktop"))));
+    const auto appearanceHint = QObject::tr("Choose the colors you see while writing. "
+        "PDF copies always use dark text on white paper.");
+    theme->setToolTip(appearanceHint);
+    theme->setAccessibleDescription(appearanceHint);
     form->addRow("&Appearance", theme);
     QObject::connect(theme, &QComboBox::currentIndexChanged, dialog, [this, theme](int i) {
         set("theme", theme->itemData(i));

@@ -1,4 +1,4 @@
-"""Open Pretty Writer's Markdown copies with Pandoc and markdown-it."""
+"""Open Pretty Writer's Markdown copies with Pandoc, markdown-it and cmark."""
 import argparse
 import hashlib
 import json
@@ -12,10 +12,10 @@ from xml.etree import ElementTree as ET
 
 from PIL import Image
 
-from formats import test_illustrated_transfer
+from formats import FORMATS, test_illustrated_transfer
 
 ORIGINALS = Path(__file__).parent / "manuscripts"
-READERS = ("commonmark", "gfm", "markdown-it")
+READERS = ("commonmark", "gfm", "markdown-it", "cmark")
 MARKDOWN = "Markdown (*.md *.markdown)"
 
 
@@ -40,8 +40,14 @@ def convert(binary, env, source, copy, importing=False):
 
 
 def rendered(copy, reader):
-    command = ["markdown-it", copy] if reader == "markdown-it" else [
-        "pandoc", "-f", reader, "-t", "html5", "--wrap=none", copy]
+    if reader == "cmark":
+        # Retain the anchors in these test documents. cmark otherwise removes
+        # embedded HTML, leaving internal links with no destination.
+        command = ["cmark", "--unsafe", copy]
+    elif reader == "markdown-it":
+        command = ["markdown-it", copy]
+    else:
+        command = ["pandoc", "-f", reader, "-t", "html5", "--wrap=none", copy]
     html = subprocess.check_output(command, timeout=15)
     return ET.fromstring(b"<body>" + html + b"</body>")
 
@@ -74,12 +80,11 @@ def pictures(body, copy, expected):
     return evidence
 
 
-def check_manuscript(source, copy, reader):
+def check_manuscript(source, copy, body):
     text = source.read_text(encoding="utf-8")
     title = re.search(r"^━ (.+) ━$", text, re.M)[1]
     website, back = re.findall(r"◖([^◗]+)◗ \((.*)\)", text)
     assert back[1] == f'#main"{title}"'
-    body = rendered(copy, reader)
     links = [(words(node), node.attrib["href"]) for node in body.findall(".//a[@href]")]
     assert len(links) == 2 and links[0] == website and links[1][0] == back[0], links
     target = links[1][1]
@@ -164,10 +169,44 @@ A ◂bold▸ and ◃quiet▹ and ◂◃both▹▸.
         assert "◖An◃-other▹ day◗" in imported and "◖The ◃captain’▹s day◗" in imported
 
 
+def both_views(binary, env, folder):
+    """Keep the original pictures in place when changing the editor view."""
+    folder.mkdir()
+    source = folder / "Clock.pretty.txt"
+    source.write_text('━ Clock ━\nA ◃blue▹ day. Read ◖again◗ (#main"Clock")\n● Clock face.png ○', encoding="utf-8")
+    picture = folder / "Clock face.png"
+    Image.new("RGB", (90, 40), "red").save(picture)
+    observed = folder / "observed.txt"
+    hashes = {}
+    for kind, suffix in (("md", ".md"), ("txt", ".txt"), ("fixed", ".fixed.txt")):
+        copies = []
+        for view in ("writing", "pretty-text"):
+            copy = folder / (view + suffix)
+            subprocess.run([binary, "export", source, FORMATS[kind], copy, observed, view, "0"],
+                           check=True, env=env, timeout=30)
+            assert observed.read_bytes() == source.read_bytes(), view
+            copies.append(copy.read_bytes())
+        assert copies[0] == copies[1], (kind, "The active view changed the exported copy.")
+        if kind == "md":
+            for reader in READERS:
+                body = rendered(copy, reader)
+                assert words(body.find("p/em")) == "blue"
+                assert body.find(".//a[@href]").get("href") == "#" + body.find("h1/a").get("id")
+                pictures(body, copy, {picture: pixels(picture)})
+        else:
+            gap = "  " if kind == "fixed" else " "
+            expected = f'━ Clock ━\nA ◃blue▹ day.{gap}Read again (#main"Clock")\n[Clock face.png]'
+            assert copies[0] == expected.encode("utf-8"), copies
+        hashes[kind] = hashlib.sha256(copies[0]).hexdigest()
+    return hashes
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("evidence", type=Path, help="A fresh folder outside the checkout")
+    parser.add_argument("--examples-only", action="store_true",
+                        help="Use when web_copies.py checks the ten full manuscripts separately.")
     args = parser.parse_args()
     binary, output = args.binary.resolve(), args.evidence.resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -175,19 +214,22 @@ def main():
     env.setdefault("QT_QPA_PLATFORM", "offscreen")
     verify_originals()
     try:
-        manuscripts = output / "manuscripts"
-        shutil.copytree(ORIGINALS, manuscripts)
-        copies = output / "copies"
-        copies.mkdir()
-        evidence = {}
-        for source in sorted(manuscripts.glob("*/*.pretty.txt")):
-            copy = copies / (source.parent.name + ".md")
-            convert(binary, env, source, copy)
-            evidence[copy.name] = {reader: check_manuscript(source, copy, reader) for reader in READERS}
-            reopened = convert(binary, env, source, copy, importing=True)
-            title = evidence[copy.name]["commonmark"]["title"]
-            assert f"━ {title} ━" in reopened and f'(#main"{title}")' in reopened, copy
-        assert len(evidence) == 10
+        hashes = both_views(binary, env, output / "Views")
+        evidence = {"matching_views": hashes} if args.examples_only else {}
+        if not args.examples_only:
+            manuscripts = output / "manuscripts"
+            shutil.copytree(ORIGINALS, manuscripts)
+            copies = output / "copies"
+            copies.mkdir()
+            for source in sorted(manuscripts.glob("*/*.pretty.txt")):
+                copy = copies / (source.parent.name + ".md")
+                convert(binary, env, source, copy)
+                evidence[copy.name] = {reader: check_manuscript(source, copy, rendered(copy, reader))
+                                       for reader in READERS}
+                reopened = convert(binary, env, source, copy, importing=True)
+                title = evidence[copy.name]["commonmark"]["title"]
+                assert f"━ {title} ━" in reopened and f'(#main"{title}")' in reopened, copy
+            assert len(evidence) == 10
         short_examples(binary, env, output / "Examples")
         # Follow an embedded Word picture through import, Save As and a new
         # Markdown folder containing a different picture with the same name.
@@ -199,8 +241,11 @@ def main():
         (output / "evidence.json").write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     finally:
         verify_originals()
-    print("Pandoc (CommonMark and GFM) and markdown-it verified ten return links, ten websites, twenty pictures and all emphasized phrases.")
-    print("The short examples passed in all three folders, including Markdown import. All 30 originals are unchanged.")
+    if not args.examples_only:
+        print("Pandoc (CommonMark and GFM), markdown-it and cmark verified ten return links, ten websites, twenty pictures and all emphasized phrases.")
+    print("Writing View and Pretty Text produced identical Markdown, plain text and fixed-width text.")
+    print("All Markdown readers checked the short examples in three folders and the imported Word picture.")
+    print("Pretty Writer reopened the short examples. All 30 originals are unchanged.")
 
 
 if __name__ == "__main__":

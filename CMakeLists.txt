@@ -117,6 +117,11 @@ if(BUILD_TESTING)
     add_executable(test-formats-regression tests/qt/test-formats-regression.cpp)
     target_link_libraries(test-formats-regression PRIVATE crumbgui)
     if(UNIX AND NOT APPLE)
+        add_executable(test-writing-sessions tests/qt/test-writing-sessions.cpp)
+        target_link_libraries(test-writing-sessions PRIVATE crumbgui)
+        add_test(NAME writing-sessions COMMAND test-writing-sessions
+                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/regression/manuscripts"
+                 "${CMAKE_CURRENT_BINARY_DIR}/writing-evidence")
         find_package(Python3 REQUIRED COMPONENTS Interpreter)
         add_test(NAME independent-document-formats COMMAND "${Python3_EXECUTABLE}"
                  "${CMAKE_CURRENT_SOURCE_DIR}/tests/regression/formats.py"
