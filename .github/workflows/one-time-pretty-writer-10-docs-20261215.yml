@@ -1,0 +1,95 @@
+name: "One time • Pretty Writer • Ten manuscripts • Dec 15, 2026"
+run-name: "Ten manuscripts · Check the installed editor and its dialogs"
+on:
+  push:
+    branches: ['tests/pretty-writer-10-docs-20261215']
+    paths: ['.github/workflows/one-time-pretty-writer-10-docs-20261215.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  writing:
+    runs-on: ubuntu-24.04
+    container: debian:13
+    timeout-minutes: 18
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      LANG: C.UTF-8
+      QT_LINUX_ACCESSIBILITY_ALWAYS_ON: '1'
+      QT_ACCESSIBILITY: '1'
+      QT_QPA_PLATFORM: xcb
+      XDG_RUNTIME_DIR: /tmp/runtime-writer
+      NO_AT_BRIDGE: '0'
+    steps:
+      - name: Prepare the desktop
+        run: |
+          mkdir -m700 "$XDG_RUNTIME_DIR"
+          apt-get -qq update
+          apt-get -qq install --no-install-recommends -y ca-certificates python3 python3-pyatspi python3-pil at-spi2-core dbus-x11 xvfb xauth xdotool xclip openbox qt6-qpa-plugins libkf6syntaxhighlighting6 libglib2.0-0t64 libarchive13t64 libhunspell-1.7-0 hunspell-en-us mythes-en-us libxcb-cursor0 fonts-dejavu-core fonts-noto-core poppler-utils git build-essential cmake ninja-build pkgconf qt6-base-dev libkf6syntaxhighlighting-dev libglib2.0-dev libarchive-dev libhunspell-dev >/tmp/desktop.log
+          uname -m
+          cat /etc/debian_version
+          dpkg-query -W libqt6core6t64 openbox
+      - uses: actions/checkout@v6
+        with:
+          ref: 70e6fac088d2e530dd92b06aca447531b13020d2
+          persist-credentials: false
+      - name: Install the documented Linux desktop program for these sessions
+        shell: bash
+        run: |
+          cmake -S . -B /tmp/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF >/tmp/configuration.log
+          cmake --build /tmp/build --parallel 3 >/tmp/build.log
+          cmake --install /tmp/build --prefix /tmp/desktop >/tmp/install.log
+          sha256sum /tmp/desktop/bin/prettywriter
+          tar -C /tmp -czf writer-installed.tar.gz desktop
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ten-documents-installed-program
+          path: writer-installed.tar.gz
+          retention-days: 3
+      - name: Check the visible interface on a virtual display
+        shell: bash
+        run: |
+          mkdir -p /tmp/pages
+          cat > /tmp/operate.py <<'PYTHON'
+          import subprocess as sp, os, time, io, base64, pyatspi as at
+          from PIL import ImageGrab
+          def run(*a, **k):
+              return sp.check_output(a, **k).decode().strip()
+          def keys(*a):
+              run('xdotool','key','--delay','35',*a)
+              time.sleep(.20)
+          def snapshot():
+              pic=ImageGrab.grab()
+              pic.thumbnail((1030,660))
+              data=io.BytesIO()
+              pic.save(data,'JPEG',quality=72)
+              print("FRAME",base64.b64encode(data.getvalue()).decode())
+          def walk(w,level=0):
+              try:
+                  if level>5: return
+                  r=w.getRoleName()
+                  if r in ['table cell','list item','tree item','text','paragraph','label','push button','menu','menu item','check menu item','combo box','spin button','dialog','frame','page tab','radio button','check box'] and (r!='list item' or w.getState().contains(at.STATE_SHOWING)):
+                      print(' '*level,r,w.name[:80],list(w.queryComponent().getExtents(0)),w.getState().contains(at.STATE_FOCUSED))
+                  for c in list(w)[:40]: walk(c,level+1)
+              except Exception: pass
+          desktop=at.Registry.getDesktop(0)
+          program=sp.Popen(['/tmp/desktop/bin/prettywriter'],stdout=sp.DEVNULL,stderr=open('/tmp/program.log','w'))
+          time.sleep(3)
+          print('START',program.poll(),run('xdotool','getactivewindow','getwindowname'))
+          print('desktop',[(w.name,w.childCount) for w in desktop])
+          snapshot()
+          for w in desktop: walk(w)
+          keys('ctrl+shift+y','i')
+          snapshot()
+          for w in desktop:
+              for c in w:
+                  if c.getRoleName()!='frame': walk(c)
+          keys('Escape','ctrl+j')
+          snapshot()
+          for w in desktop:
+              for c in w:
+                  if c.getRoleName()!='frame': walk(c)
+          program.terminate()
+          PYTHON
+          cd /tmp/pages
+          timeout 360s dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' bash -c 'openbox >/tmp/desktop.out 2>&1 & sleep .45; python3 -u /tmp/operate.py'
