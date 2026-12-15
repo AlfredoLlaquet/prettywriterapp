@@ -1,5 +1,5 @@
 name: "One time • Pretty Writer • Ten manuscripts • Dec 15, 2026"
-run-name: "Ten manuscripts · Document 1 · Port Lark on Foot"
+run-name: "Ten manuscripts · Document 1 · Port Lark on Foot · Check the first chapter and compare bullet markers"
 on:
   push:
     branches: ['tests/pretty-writer-10-docs-20261215']
@@ -225,7 +225,7 @@ jobs:
                           paragraph('• '+case['bullets'][0])
                           for b in case['bullets'][1:]:
                               keys('Return')
-                              paste(b)
+                              paste('• '+b)
                           keys('Return','BackSpace')
                           paste(case['numberTitle'])
                           keys('ctrl+shift+Home','ctrl+b','Right')
@@ -270,6 +270,7 @@ jobs:
               print('AFTER UNDO',copy())
               again=save(p)
               keys('ctrl+Page_Up','alt+Down',pause=.26)
+              if copy()=='Port Lark on Foot': keys('alt+Down')
               print("NAVIGATION",copy())
               keys('ctrl+Home','shift+Right','3',pause=.25)
               altered=save(p)
@@ -281,6 +282,24 @@ jobs:
               print('MISSING',missing)
               print('ALL HEADINGS AND IMAGES',[s for s in again.splitlines() if s.startswith(('━ ','─ ','●','◖'))])
               finish(p,pictures)
+              keys('ctrl+t',pause=.24)
+              paste('• One')
+              keys('Return')
+              snapshot('First suggestion')
+              typeit('Two')
+              keys('Return')
+              paste('Three')
+              for prefix in ['-','*','•','‣','–','1.']:
+                  paragraph('Prose')
+                  paragraph(prefix+' Pear')
+                  keys('Return')
+                  paste('Apple')
+                  keys('Return')
+                  paste('An orange')
+                  keys('Return')
+                  typeit('Banana')
+              q=saveas('Bullet')
+              print('BULLET COMPARISON',repr(q.read_text()))
           trial(write_book)
           PYTHON
           cd /tmp/pages
