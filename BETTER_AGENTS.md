@@ -6,7 +6,7 @@ Version 0.7.0. All six projects passed verification on FreeBSD 15 amd64. Created
 
 ## Run GitHub workflows only when needed · December 15, 2026
 
-A push for a single export test also started a full build. The [six workflows](#github-workflows) now wait for a manual request. GitHub no longer starts a run when someone creates a branch or tag, changes a document, pushes code, or opens or updates a pull request. The [reader guide](README.md#run-a-github-workflow) explains how to select a workflow and a branch.
+A push for a single export test also started a full build. All six workflows now wait for a manual request. GitHub no longer starts a run when someone creates a branch or tag, changes a document, pushes code, or opens or updates a pull request. We restored the README for visitors and moved the instructions for maintainers to [GitHub workflows](#github-workflows).
 
 Local checks covered the six workflow definitions, the three build choices, the release workflow’s calls to the platform builds, and the eight tests in `tests/test-release-assets.py`.
 
@@ -272,7 +272,7 @@ Pretty Writer™ continues Crumb Writer 4.1.3 from commit [2e1e85d](https://gith
 
 Before starting a workflow, the coordinating agent must make sure everyone has committed and pushed their work. Record the current revision, unfinished work, unresolved problems, pending tests, and next step here and push that record before the run. As soon as GitHub assigns a run ID, add the ID and a link to the run to the same entry. Replace the pending status with verified results when the work finishes. Documentation updates need no special commit message.
 
-Read this document before changing the repository. When changing behavior, record the decision, date, reason, affected files and verification here. Update the corresponding reader instructions and file-map entries in the same change. Keep the earlier decision and identify what superseded it. For a continuation, compare the previous guide and its actual implementation before retiring a feature, test or instruction.
+Read this document before changing the repository. When changing behavior, record the decision, date, reason, affected files and verification here. Update the file map in the same change. The README is for visitors and doubles as offline Help for writers. Update it when a change affects those readers. Keep instructions for maintaining the repository, running GitHub Actions, and publishing releases in BETTER_AGENTS.md. Keep the earlier decision and identify what superseded it. For a continuation, compare the previous guide and its actual implementation before retiring a feature, test or instruction.
 
 | Inherited decision and reason | How it applies in Pretty Writer™ | Files and checks |
 | --- | --- | --- |
@@ -618,16 +618,18 @@ The application source paths in this table are relative to `src/qt/`.
 
 ### GitHub workflows
 
+Start only the workflow needed for the task. Documentation edits and routine branch updates need no run. To start a test or an authorized release, open [Actions](https://github.com/AlfredoLlaquet/prettywriterapp/actions), select the workflow, and click **Run workflow**. Choose the branch and any test options, then click **Run workflow** again. Check that the run shows the intended commit.
+
 Keep all workflows manual, including temporary tests. Use `workflow_dispatch` for direct requests and `workflow_call` for checks shared with another workflow. GitHub requires a [manually started workflow](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) to exist on the default branch. For a test confined to a separate branch, use an existing manual workflow on that branch. Start new branches from a revision that contains the manual workflows. An older commit carries its own workflow definitions.
 
-| File | Purpose |
+| Workflow and file | Purpose |
 | --- | --- |
-| [check.yml](.github/workflows/check.yml) | Offers the full FreeBSD, OpenBSD and Linux checks or a single FreeBSD 15 or Linux Flatpak build and installation test. The release workflow always requests the full checks. |
-| [regression.yml](.github/workflows/regression.yml) | Runs independent manuscript editing and file format tests on Linux and saves the results and replay files. Start it separately from the package checks. |
-| [openbsd.yml](.github/workflows/openbsd.yml) | Builds the checksummed source archive and native OpenBSD 8.0 port, then installs, exercises and removes the package in a fresh VM. |
-| [macos.yml](.github/workflows/macos.yml) | Builds and tests on Intel and Apple silicon, collects the native audit artifacts, makes a universal disk image and exercises installation. |
-| [windows.yml](.github/workflows/windows.yml) | Builds the x64 editor and installer, captures native appearance, and exercises installation and upgrade on Windows. |
-| [release.yml](.github/workflows/release.yml) | On an explicit publication request, checks the version and commit, calls the platform builds, signs the build records and publishes the verified installers. |
+| [Build and test](.github/workflows/check.yml) | Checks FreeBSD, OpenBSD, and Linux by default. Choose **FreeBSD 15 only** or **Linux Flatpak only** for a smaller run. The release workflow always requests the full checks. |
+| [Manuscript regression tests](.github/workflows/regression.yml) | Runs independent manuscript editing and file format tests on Linux and saves the results and replay files. Start it separately from the package checks. |
+| [OpenBSD ports package](.github/workflows/openbsd.yml) | Builds the checksummed source archive and native OpenBSD 8.0 port, then installs, exercises and removes the package in a fresh VM. |
+| [macOS build and installer](.github/workflows/macos.yml) | Builds and tests on Intel and Apple silicon, collects the native audit artifacts, makes a universal disk image and exercises installation. |
+| [Windows installer](.github/workflows/windows.yml) | Builds the x64 editor and installer, captures native appearance, and exercises installation and upgrade on Windows. |
+| [Publish desktop installers](.github/workflows/release.yml) | On an explicit publication request, checks the version and commit, calls the platform builds, signs the build records and publishes the verified installers. |
 
 ### Artwork, desktop integration and data
 
