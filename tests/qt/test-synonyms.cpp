@@ -417,8 +417,9 @@ void persistence(const QString &directory)
     check(untitled.saveAs(next) && !untitled.hasPending() && read(ManuscriptPath::companion(next, suffix)) == "New, Latest\n",
           "pending Save As recovers under a different name");
     const QString emptySource = directory + "/empty.txt";
-    check(untitled.openManuscript(emptySource) && untitled.saveAs(occupied) &&
-          untitled.groups().first().aliases.first() == "someone else's companion", "empty source adopts existing destination");
+    check(untitled.openManuscript(emptySource) && !untitled.saveAs(occupied) && untitled.groups().isEmpty() &&
+          read(ManuscriptPath::companion(occupied, suffix)) == "someone else's companion\n",
+          "an empty source must neither adopt nor replace an existing destination list");
 
     const QString broken = directory + "/broken.txt", copy = directory + "/copy.txt";
     write(ManuscriptPath::companion(broken, suffix), "\"unclosed\n");

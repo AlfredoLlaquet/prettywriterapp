@@ -59,6 +59,7 @@ struct Request {
     std::shared_ptr<const CwTargetStamp> stamp = {};
     std::optional<DocumentStore::FormatState> format = {};
     bool requireUnused = false;
+    QString refusal = {};
 };
 
 struct Result {
@@ -150,7 +151,7 @@ public:
         }
         QLockFile lock(path + ".companions-write.lock");
         if (!lock.tryLock(0)) {
-            *error = QObject::tr("The recovery manuscript’s companion files are busy.");
+            *error = ManuscriptPath::lockError(path, lock.error());
             return false;
         }
         if (!FormatCompanion::finish(path, error) ||
@@ -181,7 +182,7 @@ public:
                 QString failure;
                 result.recovered = saveRecovery(utf8, request.format, file != nullptr, &permission.recovery, result.canceled, &failure);
                 result.error += result.recovered ? QObject::tr(" Your edits are in the recovery draft %1.").arg(localPath(draft))
-                    : QObject::tr(" The recovery draft could not be saved. %1").arg(failure);
+                    : QObject::tr(" Pretty Writer could not save a recovery draft. %1 Your edits are still open. Use Save As to save them in another folder.").arg(failure);
             }
         }
         result.path = localPath(cw_file_path(file));
@@ -193,6 +194,10 @@ public:
     Result write(const Request &request, const QByteArray &utf8, CwWriteGate *gate)
     {
         Result result;
+        if (!request.refusal.isEmpty()) {
+            result.error = request.refusal;
+            return result;
+        }
         GError *error = nullptr;
         if (request.operation == Operation::Discard) {
             if (!draft || !QFileInfo::exists(localPath(draft)) || QFile::remove(localPath(draft))) {
@@ -212,18 +217,14 @@ public:
             if (named) {
                 lock = std::make_unique<QLockFile>(target + ".companions-write.lock");
                 if (!lock->tryLock(0)) {
-                    result.error = QObject::tr("Another save is writing %1.").arg(target);
+                    result.error = ManuscriptPath::lockError(target, lock->error());
                     return result;
                 }
-                if (request.requireUnused) {
-                    const auto occupied = FormatCompanion::occupiedMember(target);
-                    if (!occupied.isEmpty()) {
-                        result.error = QObject::tr("%1 already exists. Choose a new name for the imported manuscript.").arg(occupied);
-                        return result;
-                    }
-                }
-                if (!FormatCompanion::finish(target, &result.error)) return result;
-                transaction = copying || request.format->legacy ||
+                // Only an ordinary save can resume an earlier transaction.
+                // A new copy must never finish someone else's interrupted save.
+                if (!copying && !request.requireUnused && !FormatCompanion::finish(target, &result.error))
+                    return result;
+                transaction = copying || request.requireUnused || request.format->legacy ||
                     std::any_of(request.format->companions.cbegin(), request.format->companions.cend(),
                         [](const FormatCompanion::Sidecar &entry) { return entry.opened != entry.value; });
                 if ((copying || request.format->legacy) &&
@@ -430,7 +431,7 @@ public:
         const QByteArray metadata = writing && owner->captureMetadata ? owner->captureMetadata() : QByteArray();
         if (writing && owner->captureFormat)
             request.format = owner->captureFormat();
-        else if (request.requireUnused)
+        else if (request.operation == Operation::SaveAs)
             request.format.emplace();
         const bool needRecovery = dirty() || request.operation == Operation::Save;
         auto writingGate = std::make_shared<WritePermission>();
@@ -669,6 +670,11 @@ QString DocumentStore::status() const { return state->message; }
 bool DocumentStore::isDirty() const { return state->dirty(); }
 quint64 DocumentStore::editRevision() const { return state->revision; }
 bool DocumentStore::isSaving() const { return state->busy(); }
+bool DocumentStore::hasQueuedSaveAs() const
+{
+    return std::any_of(state->pending.cbegin(), state->pending.cend(),
+                       [](const Request &request) { return request.operation == Operation::SaveAs; });
+}
 bool DocumentStore::needsCloseConfirmation() const
 {
     return state->closing != Closing::Done && (isDirty() || isSaving() || state->manuscriptFailed ||
@@ -684,22 +690,15 @@ void DocumentStore::saveAs(const QString &path, bool backup, bool closeAfter, bo
     state->awaitingName = false;
     auto stamp = std::make_shared<CwTargetStamp>();
     GError *failure = nullptr;
-    if (!cw_file_stamp_target(diskPath(path).constData(), stamp.get(), &failure) ||
-        (requireUnused && stamp->exists)) {
-        state->closing = Closing::No;
-        state->message = QStringLiteral("Save As failed");
-        state->schedule();
-        state->notify();
-        const QString error = failure ? takeError(failure)
-            : tr("%1 already exists. Choose a new name for the imported manuscript.").arg(path);
-        if (onError) onError(tr("Could not save %1. %2").arg(path, error));
-        if (state->dirty() && !draftIsCurrent())
-            state->requestSave({Operation::Draft, {}, false, false});
-        return;
-    }
+    Request request{Operation::SaveAs, path, backup, false, stamp};
+    // Queue refusals too. An older in-flight write cannot clear a newer
+    // warning, and a failed inspection gets the usual recovery attempt.
+    if (!cw_file_stamp_target(diskPath(path).constData(), stamp.get(), &failure))
+        request.refusal = takeError(failure);
+    else if (requireUnused && stamp->exists)
+        request.refusal = tr("%1 already exists. Choose a new name for the imported manuscript.").arg(path);
     if (closeAfter)
         state->closing = Closing::Saving;
-    Request request{Operation::SaveAs, path, backup, false, std::move(stamp)};
     request.requireUnused = requireUnused;
     state->requestSave(std::move(request));
 }

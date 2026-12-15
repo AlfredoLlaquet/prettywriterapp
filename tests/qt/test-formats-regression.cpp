@@ -11,19 +11,58 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTimer>
 #include <cstdio>
+
+static QAction *fileCommand(MainWindow &window, const QString &name)
+{
+    for (auto *menu : window.findChildren<QMenu *>())
+        if (menu->title().remove('&') == "File")
+            for (auto *item : menu->actions())
+                if (item->text().section('\t', 0, 0).remove('&') == name) return item;
+    return nullptr;
+}
+
+static void chooseName(QFileDialog *files, const QString &path)
+{
+    files->setDirectory(QFileInfo(path).absolutePath());
+    auto *field = files->findChild<QLineEdit *>("fileNameEdit");
+    field->setFocus();
+    field->setText(QFileInfo(path).fileName());
+    static_cast<QDialog *>(files)->accept();
+}
+
+static bool saveImportedManuscript(MainWindow &window, const QString &name)
+{
+    auto *saveAs = fileCommand(window, "Save As…");
+    if (!saveAs || !window.path().isEmpty()) return false;
+    saveAs->trigger();
+    auto *picker = window.editor()->findChild<QFileDialog *>();
+    if (!picker) return false;
+    chooseName(picker, name);
+    QElapsedTimer clock;
+    clock.start();
+    while (window.path().isEmpty() && clock.elapsed() < 5000) {
+        QApplication::processEvents(QEventLoop::AllEvents, 15);
+        QThread::msleep(2);
+    }
+    return window.path() == name + ".pretty.txt";
+}
 
 int main(int argc, char **argv)
 {
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc, argv);
     const auto args = app.arguments();
-    if (args.size() != 6 && args.size() != 8) return 2;
+    if (args.size() < 6 || args.size() > 8) return 2;
     const bool titles = args.size() == 8;
-    const bool exporting = args[1] == "export";
+    const bool untitled = args[1] == "export-untitled";
+    const bool saveImport = args[1] == "import-save";
+    if ((untitled || saveImport) != (args.size() == 7)) return 2;
+    const bool exporting = args[1] == "export" || untitled;
     const QString baseline = args[2], filter = args[3], selected = args[4], observation = args[5];
     QTemporaryDir directory;
     Preferences preferences(directory.filePath("writer.ini"));
@@ -36,7 +75,16 @@ int main(int argc, char **argv)
         settings.setValue("editor/image-spacing-percent", args[7].toInt());
     }
     MainWindow window(preferences);
-    if (!window.openDocumentInTab(baseline)) return 3;
+    if (untitled) {
+        QFile source(baseline);
+        if (!source.open(QIODevice::ReadOnly)) return 3;
+        // Make a real edit in an untitled tab. Pasting the whole fixture in
+        // Writing View would quote the Pretty Text markers as literal text.
+        const auto text = QString::fromUtf8(source.readAll());
+        window.editor()->loadText(text.mid(1));
+        window.editor()->jumpTo(0);
+        window.editor()->insertLiteral(text.left(1));
+    } else if (!window.openDocumentInTab(baseline)) return 3;
     window.show();
     window.activateWindow();
     app.processEvents();
@@ -47,11 +95,7 @@ int main(int argc, char **argv)
         app.processEvents();
         if (!window.editor()->showManuscriptMarkup()) return 10;
     }
-    QAction *command = nullptr;
-    for (auto *menu : window.findChildren<QMenu *>())
-        if (menu->title().remove('&') == "File")
-            for (auto *item : menu->actions())
-                if (item->text().section('\t',0,0).remove('&') == (exporting ? "Export…" : "Import…")) command=item;
+    QAction *command = fileCommand(window, exporting ? "Export…" : "Import…");
     if (!command || !command->isEnabled()) return 4;
     QTimer answer;
     answer.setInterval(10);
@@ -62,16 +106,15 @@ int main(int argc, char **argv)
         if (auto *files = qobject_cast<QFileDialog *>(dialog)) {
             if (choseFile || !files->nameFilters().contains(filter)) qFatal("Unexpected file chooser");
             files->selectNameFilter(filter);
-            files->setDirectory(QFileInfo(selected).absolutePath());
-            files->findChild<QLineEdit *>("fileNameEdit")->setText(QFileInfo(selected).fileName());
             choseFile = true;
-            static_cast<QDialog *>(files)->accept();
+            chooseName(files, selected);
         } else if (dialog->findChild<QComboBox *>() || dialog->findChild<QPlainTextEdit *>("textPreview")) {
             dialog->accept();
         }
     });
     answer.start();
     command->trigger();
+    answer.stop();
     if (!choseFile) return 5;
     QElapsedTimer clock;
     clock.start();
@@ -79,9 +122,15 @@ int main(int argc, char **argv)
         QApplication::processEvents(QEventLoop::AllEvents, 15);
         QThread::msleep(2);
     }
+    if (untitled) {
+        auto *tabs = window.findChild<QTabWidget *>("manuscript");
+        if (!window.path().isEmpty() || !tabs || !tabs->tabText(tabs->currentIndex()).startsWith("• Untitled"))
+            return 11;
+    }
+    if (saveImport && (window.tabCount() != 2 || !saveImportedManuscript(window, args[6]))) return 12;
     QFile out(observation);
     if (!out.open(QIODevice::WriteOnly)) return 6;
-    if (exporting && !QFileInfo::exists(selected)) return 7;
+    if (exporting && !QFileInfo::exists(untitled ? args[6] : selected)) return 7;
     const auto bytes=window.editor()->manuscriptText().toUtf8();
     return out.write(bytes)==bytes.size() ? 0 : 8;
 }

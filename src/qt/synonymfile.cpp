@@ -137,8 +137,7 @@ bool SynonymFile::openManuscript(const QString &path, QString *error)
 bool SynonymFile::saveAs(const QString &path, QString *error)
 {
     const bool wrote = companion_.saveAs(path, error);
-    // A conflicting destination leaves the source bytes pending. An empty
-    // source adopts any existing sidecar belonging to the selected target.
+    // Keep the source list on a conflict, including an empty list.
     QString formatError;
     groups_.clear();
     readable_ = decode(&formatError);

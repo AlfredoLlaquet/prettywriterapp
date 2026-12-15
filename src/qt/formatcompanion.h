@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QByteArray>
-#include <QString>
+#include <QStringList>
 #include <QVector>
 #include <optional>
 
@@ -26,7 +26,7 @@ int convertPosition(const QVector<Position>& positions, int oldOffset);
 QByteArray remapBookmarks(const QByteArray& data, const QVector<int>& lines);
 bool write(const QString& path, const QByteArray& data, QString* error);
 // The manuscript and its optional companions share one basename.
-QString occupiedMember(const QString &path);
+QStringList occupiedMembers(const QString &path, bool includeManuscript);
 
 // The worker holds the manuscript's .companions-write.lock from staging to finishing.
 // recover() obtains that same lock when opening an interrupted transaction.

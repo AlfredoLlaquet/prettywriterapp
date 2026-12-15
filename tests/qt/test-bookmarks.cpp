@@ -138,8 +138,9 @@ void pendingAndConflicts(const QString &directory)
     check(QFile::remove(sidecar) && pending.flush(&error) && !pending.hasPending() &&
           contents(sidecar) == source, "cleared destination conflict did not recover");
     BookmarkFile empty;
-    check(empty.openManuscript({}, &error) && empty.saveAs(target, &error) &&
-          empty.entries().size() == 1, "empty source overwrote existing target bookmarks");
+    check(empty.openManuscript({}, &error) && !empty.saveAs(target, &error) &&
+          empty.entries().isEmpty() && contents(sidecar) == source,
+          "an empty source must neither adopt nor replace existing destination bookmarks");
 
     const QString corrupt = directory + "/not valid.txt";
     writeFile(ManuscriptPath::companion(corrupt, ".bookmarks"), "malformed");

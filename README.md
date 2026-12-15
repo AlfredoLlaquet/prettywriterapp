@@ -79,6 +79,8 @@ You can follow a character through a book, find a half-remembered sentence acros
 
 ## Install
 
+This guide describes the changes planned for Pretty Writer™ 0.8.0. The downloads below still include the [guide for version 0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.7.0/README.md).
+
 Select your system in the first column to read the installation instructions. Each link in the last column downloads a package or installer from [Pretty Writer™ 0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.7.0). If you already have Pretty Writer™, see [Update](#update).
 
 | System | Expected compatibility | Download |
@@ -201,7 +203,7 @@ Choose **File → New File** to open a blank tab. Type a paragraph. Press <kbd d
 
 To give a chapter a title, type the title on a line of its own. Leave the caret (the point where your next character will appear) on that line and choose **Title 1** from the **Style** list. Click the title in the **Titles** panel to return to the chapter.
 
-Press <kbd data-command="save">Ctrl+S</kbd> to name and save your manuscript. Choose a folder and enter a name such as `Harbor.v2`. **Save As** keeps the periods in the name and adds `.pretty.txt` just once. To resume work, choose **File → Open…** and select `Harbor.v2.pretty.txt`.
+Press <kbd data-command="save">Ctrl+S</kbd> to name and save your manuscript. Choose a folder and enter a name such as `Harbor.v2`. The first **Save** and **Save As** keep the periods in the name and add `.pretty.txt` just once. To resume work, choose **File → Open…** and select `Harbor.v2.pretty.txt`. If you open an older manuscript through **All files**, **Save** keeps its existing name.
 
 By default, Pretty Writer™ [saves as you type](#bookmarks-and-saves), about five minutes after your first unsaved change. To work on a second draft while keeping the first, choose **File → Save As…** and give the draft a new name **before** you start revising.
 
@@ -245,6 +247,8 @@ Your writing is in one manuscript. Pretty Writer™ keeps your lists, bookmarks,
 
 For someone who just wants to read the text, send `Harbor.v2.pretty.txt`. For a move or a backup, include all the companion files you have. **Save As** copies the companion data under the new manuscript name.
 
+**Before replacing a manuscript**, check the folder and the full name in the confirmation. If the new name already has companion files or an unfinished save, Pretty Writer™ lists the files and suggests an unused name. Accept the suggestion, enter a different name, or cancel. This keeps another manuscript’s lists, bookmarks, and dictionary out of your copy.
+
 **Pictures and linked files need separate attention.** The manuscript stores their addresses. If a picture is at `images/Harbor at dawn.jpg`, copy the `images` folder alongside the manuscript. After saving to a different folder or moving to another computer, check that the pictures appear and the links still open.
 
 Your fonts, margins, blank-line settings, and shortcuts stay in your account’s `settings.ini` on that computer.
@@ -267,9 +271,13 @@ In Pretty Writer™, click **Read Alfredo Llaquet-Alsina’s Crumbs at TheCrumbs
 
 You can import Word documents (`.docx`), OpenDocument text (`.odt`), web pages (`.html` or `.htm`), Markdown, Rich Text Format (`.rtf`), PDF, plain text, and fixed-width text.
 
-- **Formatted documents.** Pretty Writer™ can preserve paragraphs, heading levels, bold and italic text, lists, and editable table cells when the document identifies them. Importing an illustrated Word or OpenDocument file can also create a folder for the pictures beside the original. For example, `Harbor.docx` can produce `Harbor.images`. Keep the pictures that the new manuscript uses.
+- **Formatted documents.** Pretty Writer™ can preserve paragraphs, heading levels, bold and italic text, lists, and editable table cells when the document identifies them.
 - **PDF.** Pretty Writer™ extracts text. Check the reading order, especially on pages with several columns. If the pages are scans with no selectable text, use optical character recognition (OCR) to turn the pictures of the words into text before importing.
 - **Crumb Writer 4.1.3.** Keep the original manuscript and its companion files together. Choose **Crumb Writer** as the file type in **File → Import…** so Pretty Writer™ recognizes the old formatting and brings along names, bookmarks, and dictionary entries. Check the import summary for missing files or conversion warnings. Save the copy under the suggested new name, such as `Harbor.draft.pretty.txt` for `Harbor.draft.txt`. The originals stay intact.
+
+**Pictures in Word and OpenDocument files.** When you import `Harbor.docx` or `Harbor.odt`, Pretty Writer™ saves the embedded pictures in `Harbor.images` beside the original document. The new manuscript records the full path to each picture. **Keep the picture folder in place**, even if you save the manuscript elsewhere. Include the folder in your backups. Pictures that were only linked still need their original files or web addresses.
+
+If Pretty Writer™ can’t save a picture, it keeps the text and shows a placeholder. Copy the intact Word or OpenDocument original to a folder where you can create files and import it again. The same procedure can recover a picture that went missing or changed when you imported the document with version 0.7.0. Keep any edits you’ve made since that import in a separate manuscript.
 
 **Opening an existing text file.** In **File → Open…**, choose **All files** to see names that don’t end in `.pretty.txt`. For these files, Pretty Writer™ may ask **Open or import?** if most lines of prose break near the same width, the text uses a different character encoding, or the contents indicate another document format.
 
@@ -285,7 +293,11 @@ An underline of at least three matching strokes, about as wide as the words abov
 
 **File → Export…** writes a separate copy for another program or a reader. Choose the format and a filename distinct from your open manuscripts. Use **Save** to keep working on the manuscript and its companion files.
 
+Choose **Word document** and enter `Plan.v2` to create `Plan.v2.docx`. If you enter `Plan.pdf` with Word selected, Pretty Writer™ suggests `Plan.docx`. You can accept the suggestion, edit the name, or cancel. To create a PDF, choose **PDF document** in the format list. HTML accepts `.html` and `.htm`, Markdown accepts `.md` and `.markdown`, and both text formats use `.txt`.
+
 Word, OpenDocument, HTML, and PDF exports preserve your writing font and size, title font and levels, emphasis, dividers, named links, and pictures. You get the same formatting from either view. Keep the pictures available during export. HTML refers to the picture files. Word, OpenDocument, and PDF can include the pictures themselves.
+
+PDF copies use dark text on white paper even when you write in Dark mode. The pictures keep their colors. In PDF and OpenDocument copies, a table immediately after a wrapped picture starts below the picture. A picture alone in a paragraph keeps its alignment and occupies its own line in the copy. Your manuscript keeps the wrapping option you chose.
 
 To see the same fonts in an editable copy, install those fonts on the computer where you’ll open it. If a font won’t allow Pretty Writer™ to include it in a PDF, change the writing font under **Settings → Writing** or the title font under **Settings → Generic mode**.
 
@@ -646,7 +658,7 @@ In the [Cranolos example](#writing-crumbs-in-crumb-mode), the first crumb has 11
 
 ## Working with several documents
 
-Press <kbd data-command="open">Ctrl+O</kbd> to open a manuscript. If you already have it open, Pretty Writer™ takes you to its tab, even in another window. Each tab keeps its own Undo history, search, bookmarks, dictionary, selection, and place in the manuscript. The panels follow the active tab.
+Press <kbd data-command="open">Ctrl+O</kbd> to open a manuscript. If you already have it open, Pretty Writer™ takes you to its tab, even in another window. You can start typing there as soon as the Open dialog closes. Each tab keeps its own Undo history, search, bookmarks, dictionary, selection, and place in the manuscript. The panels follow the active tab.
 
 - **Start a new manuscript.** Choose **File → New File** or **Window → New tab**, press <kbd data-command="new-tab">Ctrl+T</kbd>, click the **+** beside the tabs, or double-click the empty space on the tab bar.
 - **Switch tabs.** Press <kbd data-command="next-tab">Ctrl+Tab</kbd> for the next tab or <kbd data-command="previous-tab">Ctrl+Shift+Tab</kbd> for the previous one.
@@ -970,7 +982,9 @@ Choose **Tools → Compare with startup backup…** to review changed passages. 
 - **Discard and Close** discards only changes since the last successful save. **Edits already saved automatically stay in the named manuscript.** A discarded untitled draft will not reopen. If you edit a manuscript after the dialog opens, Pretty Writer™ keeps it open so you can review the new edits.
 - **Keep Editing** takes you back to the same place with your selection intact. Pressing **Escape** or closing the dialog does the same.
 
-**Keep both versions after a conflict.** If another program changes a manuscript you have open, Pretty Writer™ preserves that program’s changes. A notice identifies the manuscript and says whether Pretty Writer™ saved a recovery draft. Choose **File → Save As…** and enter a different filename to keep your edits too.
+**If a save fails**, leave the tab open. The warning names the affected file and tells you whether Pretty Writer™ saved a recovery draft. If another process has locked the file, wait for that process to finish and try **Save** again. If you lack permission to write in the folder, use **File → Save As…** to save somewhere you can write. The warning clears when the manuscript saves successfully. A dot on the tab means more edits are waiting to be saved.
+
+**Keep both versions after a conflict.** If another program changes a manuscript you have open, Pretty Writer™ preserves that program’s changes. Choose **File → Save As…** and enter a different filename to keep your edits too.
 
 **After an unexpected exit**, Pretty Writer™ reopens available recovery drafts at startup. Review each recovered draft and choose **File → Save As…** to give it a name.
 

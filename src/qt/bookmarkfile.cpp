@@ -258,7 +258,7 @@ bool BookmarkFile::writeBytes(const QByteArray &encoded, QString *error)
     const QString path = sidecarPath(manuscript_);
     QLockFile lock(path + QStringLiteral(".lock"));
     if (!lock.tryLock(0))
-        return fail(error, QStringLiteral("Cannot lock %1 for writing. Retry after it becomes writable.").arg(path));
+        return fail(error, ManuscriptPath::lockError(path, lock.error()));
 
     std::optional<QByteArray> disk;
     if (!readDisk(path, disk, error))
@@ -362,20 +362,18 @@ bool BookmarkFile::saveAs(const QString &newPath, QString *error)
     if (target == manuscript_)
         return captured_ ? publishSave(error) : flush(error);
 
-    // With no source bookmarks, an existing target sidecar belongs to the
-    // chosen manuscript. A populated source is always copied from memory.
-    if (readBlocked_ && !unreadableJson_) {
-        const QString source = sidecarPath(manuscript_);
-        QString destinationError;
-        if (!openManuscript(target, &destinationError))
-            return fail(error, destinationError);
-        return fail(error, QStringLiteral("Source bookmarks at %1 could not be read for copying.").arg(source));
-    }
-    if (!pending_ && data_.entries.isEmpty() && data_.counters.isEmpty() && !baseline_)
-        return openManuscript(target, error);
+    if (readBlocked_ && !unreadableJson_)
+        return fail(error, QStringLiteral("Source bookmarks at %1 could not be read for copying.").arg(sidecarPath(manuscript_)));
+    const bool empty = !pending_ && data_.entries.isEmpty() && data_.counters.isEmpty() && !baseline_;
     deferPublication_ = false;
     manuscript_ = target;
     baseline_.reset();
+    if (empty) {
+        const QFileInfo unexpected(sidecarPath(target));
+        if (unexpected.exists() || unexpected.isSymLink())
+            return fail(error, QStringLiteral("%1 already exists. Use Save As to choose another manuscript name.").arg(unexpected.filePath()));
+        return true;
+    }
     pending_ = true;
     return captured_ ? publishSave(error) : flush(error);
 }

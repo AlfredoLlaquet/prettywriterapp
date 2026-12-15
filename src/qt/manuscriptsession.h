@@ -80,7 +80,7 @@ private:
     QPointer<StatisticsDialog> statistics_;
     JumpHistory trail_;
     QTimer savedFeedback_;
-    QString statusMessage_, noticeMessage_, synonymHint_, pendingSavePath_;
+    QString statusMessage_, noticeMessage_, saveProblem_, synonymHint_, pendingSavePath_;
     QString companionDraft_;
     QString suggestedImportPath_;
     bool pendingLegacy_ = false;

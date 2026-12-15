@@ -28,6 +28,34 @@ QDomElement child(const QDomElement &parent, const QString &name)
         if (local(e) == name) return e;
     return {};
 }
+
+double points(QString size)
+{
+    size = size.trimmed().toLower();
+    if (size.size() <= 2) return 0;
+    const QString unit = size.right(2);
+    const double units = unit == "pt" ? 1 : unit == "in" ? 72 : unit == "cm" ? 72. / 2.54
+                       : unit == "mm" ? 72. / 25.4 : unit == "pc" ? 12 : unit == "px" ? 0.75 : 0;
+    bool ok = false;
+    const double value = size.chopped(2).toDouble(&ok) * units;
+    return ok && std::isfinite(value) && value > 0 ? value : 0;
+}
+
+QString odtProperty(const OdtStyles &styles, QString name, const QString &group, const QString &property,
+                    const QString &general)
+{
+    QSet<QString> seen;
+    while (!name.isEmpty() && !seen.contains(name)) {
+        seen.insert(name);
+        const auto style = styles.value(name);
+        const auto props = child(style, group);
+        auto value = attr(props, property);
+        if (value.isEmpty() && !general.isEmpty()) value = attr(props, general);
+        if (!value.isEmpty()) return value;
+        name = attr(style, "parent-style-name");
+    }
+    return {};
+}
 }
 
 namespace DocumentFormats::OfficeTables {
@@ -95,18 +123,6 @@ void odtStyle(QXmlStreamWriter &xml, const QString &name, const QString &family)
     xml.writeAttribute("style:family", family);
 }
 
-double points(QString size)
-{
-    size = size.trimmed().toLower();
-    if (size.size() <= 2) return 0;
-    const QString unit = size.right(2);
-    const double units = unit == "pt" ? 1 : unit == "in" ? 72 : unit == "cm" ? 72. / 2.54
-                       : unit == "mm" ? 72. / 25.4 : unit == "pc" ? 12 : unit == "px" ? 0.75 : 0;
-    bool ok = false;
-    const double value = size.chopped(2).toDouble(&ok) * units;
-    return ok && std::isfinite(value) && value > 0 ? value : 0;
-}
-
 int textWidth(double paddedPositions)
 {
     if (!std::isfinite(paddedPositions) || paddedPositions <= 0) return 0;
@@ -118,22 +134,6 @@ Stroke wordStroke(const QDomElement &element)
     const auto type = attr(element, "val");
     if (type == "double" || type == "triple") return Stroke::Double;
     return attr(element, "sz").toInt() >= 8 ? Stroke::Heavy : Stroke::Fine;
-}
-
-QString odtProperty(const OdtStyles &styles, QString name, const QString &group, const QString &property,
-                    const QString &general = {})
-{
-    QSet<QString> seen;
-    while (!name.isEmpty() && !seen.contains(name)) {
-        seen.insert(name);
-        const auto style = styles.value(name);
-        const auto props = child(style, group);
-        auto value = attr(props, property);
-        if (value.isEmpty() && !general.isEmpty()) value = attr(props, general);
-        if (!value.isEmpty()) return value;
-        name = attr(style, "parent-style-name");
-    }
-    return {};
 }
 
 Stroke odtStroke(const OdtStyles &styles, const QString &style, const QString &edge)
@@ -240,8 +240,8 @@ void writeOdtStyles(QXmlStreamWriter &xml, const Table &table, int id)
             styles.insert(edges);
             odtStyle(xml, cellStyle(id, edges), "table-cell");
             xml.writeEmptyElement("style:table-cell-properties");
-            xml.writeAttribute("fo:padding-left", "4pt");
-            xml.writeAttribute("fo:padding-right", "4pt");
+            xml.writeAttribute("fo:padding-left", QString::number(cellPaddingPoints) + "pt");
+            xml.writeAttribute("fo:padding-right", QString::number(cellPaddingPoints) + "pt");
             xml.writeAttribute("fo:border-top", odtBorder(stroke(table.border, edges & Top)));
             xml.writeAttribute("fo:border-right", odtBorder(stroke(table.border, edges & Right)));
             xml.writeAttribute("fo:border-bottom", odtBorder(stroke(table.border, edges & Bottom)));

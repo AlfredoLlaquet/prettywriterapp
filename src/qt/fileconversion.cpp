@@ -7,6 +7,7 @@
 #include "manuscripteditor.h"
 #include "manuscriptpath.h"
 #include "manuscriptsession.h"
+#include "savedestination.h"
 
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -33,9 +34,30 @@ const Choice choices[] = {
     {Format::CrumbWriter, "Crumb Writer (*.txt)", "txt", false}
 };
 
-const Choice *chooseFile(QWidget *owner, bool saving, QString *path, bool* inferFormat = nullptr)
+bool acceptsSuffix(const Choice &choice, const QString &suffix)
 {
-    QFileDialog picker(owner, saving ? QObject::tr("Export a copy") : QObject::tr("Import a document"));
+    return suffix == choice.suffix || (choice.format == Format::Html && suffix == "htm")
+        || (choice.format == Format::Markdown && suffix == "markdown");
+}
+
+QString exportName(const Choice &choice, const QString &path, QString *message)
+{
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    if (acceptsSuffix(choice, suffix)) return path;
+    const QString ending = QStringLiteral(".") + choice.suffix;
+    for (const auto &other : choices) {
+        if (!acceptsSuffix(other, suffix)) continue;
+        *message = QObject::tr("The selected format uses %1. Use the suggested name or enter another name.").arg(ending);
+        return path.chopped(suffix.size() + 1) + ending;
+    }
+    return path + ending;
+}
+
+const Choice *chooseFile(QWidget *owner, bool saving, QString *path, bool* inferFormat = nullptr,
+                         const std::function<bool(const QString &)> &isOpen = {})
+{
+    SaveDestinationDialog picker(owner, saving ? QObject::tr("Export a copy") : QObject::tr("Import a document"));
+    if (saving) picker.setOption(QFileDialog::DontUseNativeDialog);
     picker.setAcceptMode(saving ? QFileDialog::AcceptSave : QFileDialog::AcceptOpen);
     picker.setFileMode(saving ? QFileDialog::AnyFile : QFileDialog::ExistingFile);
     QStringList filters;
@@ -44,10 +66,17 @@ const Choice *chooseFile(QWidget *owner, bool saving, QString *path, bool* infer
     if (!saving) filters << QObject::tr("All files (*)");
     picker.setNameFilters(filters);
     if (saving) {
-        picker.setDefaultSuffix(choices[0].suffix);
-        QObject::connect(&picker, &QFileDialog::filterSelected, &picker, [&picker](const QString &filter) {
-            for (const auto &entry : choices) if (filter == entry.label) picker.setDefaultSuffix(entry.suffix);
-        });
+        picker.checkName = [&](const QString &entered, QString *message) {
+            for (const auto &entry : choices) {
+                if (!entry.output || picker.selectedNameFilter() != entry.label) continue;
+                const auto name = exportName(entry, entered, message);
+                if (isOpen(name))
+                    *message = QObject::tr("%1 is open in Pretty Writer. Choose another filename.").arg(name);
+                return name;
+            }
+            *message = QObject::tr("Select a format for the exported copy.");
+            return entered;
+        };
     }
     if (picker.exec() != QDialog::Accepted || picker.selectedFiles().isEmpty()) return nullptr;
     *path = picker.selectedFiles().first();
@@ -57,8 +86,7 @@ const Choice *chooseFile(QWidget *owner, bool saving, QString *path, bool* infer
     if (!suffix.isEmpty()) for (const auto &choice : choices) {
         // The shared .txt extension cannot select v1 interpretation.
         if (choice.format == Format::CrumbWriter) continue;
-        if (QString::fromLatin1(choice.label).contains("*." + suffix + ")") ||
-            QString::fromLatin1(choice.label).contains("*." + suffix + " ")) return &choice;
+        if (acceptsSuffix(choice, suffix)) return &choice;
     }
     return &plainText;
 }
@@ -145,7 +173,7 @@ bool DocumentFormats::chooseDecoder(QWidget* parent, const QByteArray& bytes,
 
 void MainWindow::importDocument()
 {
-    QString source, error;
+    QString source, error, pictureNotice;
     bool inferFormat = false;
     const auto* choice = chooseFile(this, false, &source, &inferFormat);
     if (!choice) return;
@@ -163,7 +191,7 @@ void MainWindow::importDocument()
         const auto bytes = file.readAll();
         const auto inspection = DocumentFormats::inspectText(bytes);
         if (inferFormat && inspection.format != Format::Text) {
-            text = DocumentFormats::importFile(source, inspection.format, options, &error);
+            text = DocumentFormats::importFile(source, inspection.format, options, &error, &pictureNotice);
         } else {
             options.fixed = format == Format::FixedText || inspection.wrapColumns > 0;
             if (!textOptions(this, bytes, Conversion::Import, options, inspection))
@@ -171,14 +199,16 @@ void MainWindow::importDocument()
             text = DocumentFormats::importText(DocumentFormats::decode(bytes, options.encoding, &error), options.fixed);
         }
     } else {
-        text = DocumentFormats::importFile(source, format, options, &error);
+        text = DocumentFormats::importFile(source, format, options, &error, &pictureNotice);
     }
     if (!error.isEmpty()) { showNotice(error); return; }
     newTab();
     editor()->loadText(PrettyTable::normalizeImportedCells(text, editor()->writingSpacing().tabWidth));
     active_->store_->markEdited();
     editor()->jumpTo(0);
-    showNotice(tr("Imported %1 into a new manuscript.").arg(QFileInfo(source).fileName()));
+    QString summary = tr("Imported %1 into a new manuscript.").arg(QFileInfo(source).fileName());
+    if (!pictureNotice.isEmpty()) summary += u'\n' + pictureNotice;
+    showNotice(summary);
 }
 
 void MainWindow::importCrumbWriter(const QString &path)
@@ -221,7 +251,8 @@ void MainWindow::importCrumbWriter(const QString &path)
 void MainWindow::exportDocument()
 {
     QString destination, error;
-    const auto *choice = chooseFile(this, true, &destination);
+    const auto *choice = chooseFile(this, true, &destination, nullptr,
+        [](const QString &name) { return findOpen(name) != nullptr; });
     if (!choice) return;
     if (findOpen(destination)) { showNotice(tr("Choose a destination separate from your open manuscripts.")); return; }
     DocumentFormats::TextOptions options;
@@ -280,20 +311,22 @@ bool MainWindow::offerTextImport(const QString& path, bool& handled)
         return false;
     const auto activity = showActivity(tr("Importing %1…").arg(QFileInfo(path).fileName()));
     DocumentFormats::TextOptions options;
-    QString prose, error;
+    QString prose, error, pictureNotice;
     if (inspection.format == Format::Text) {
         options.fixed = inspection.wrapColumns > 0;
         if (!textOptions(this, bytes, Conversion::Import, options, inspection))
             return false;
         prose = DocumentFormats::importText(DocumentFormats::decode(bytes, options.encoding, &error), options.fixed);
     } else {
-        prose = DocumentFormats::importFile(path, inspection.format, options, &error);
+        prose = DocumentFormats::importFile(path, inspection.format, options, &error, &pictureNotice);
     }
     if (!error.isEmpty()) { showNotice(error); return false; }
     newTab();
     editor()->loadText(PrettyTable::normalizeImportedCells(prose, editor()->writingSpacing().tabWidth));
     active_->store_->markEdited();
     editor()->jumpTo(0);
-    showNotice(tr("Imported %1 into a new manuscript.").arg(QFileInfo(path).fileName()));
+    QString summary = tr("Imported %1 into a new manuscript.").arg(QFileInfo(path).fileName());
+    if (!pictureNotice.isEmpty()) summary += u'\n' + pictureNotice;
+    showNotice(summary);
     return true;
 }

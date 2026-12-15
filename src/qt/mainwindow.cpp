@@ -388,7 +388,10 @@ void MainWindow::updateFooter()
     }
     const QString backup = s->store_->backupPath();
     status_->setToolTip(!footerLocation_.isEmpty() ? footerLocation_ : backup.isEmpty() ? s->path() : s->path() + tr("\nStartup backup: ") + backup);
-    notice_->setText(s->noticeMessage_);
-    noticeBar_->setVisible(!s->noticeMessage_.isEmpty());
+    QStringList notices;
+    if (!s->saveProblem_.isEmpty()) notices << s->saveProblem_;
+    if (!s->noticeMessage_.isEmpty()) notices << s->noticeMessage_;
+    notice_->setText(notices.join(u'\n'));
+    noticeBar_->setVisible(!notices.isEmpty());
     fitFooter();
 }

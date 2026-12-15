@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QFileInfo>
+#include <QLockFile>
+#include <QObject>
 #include <filesystem>
 #ifdef Q_OS_MACOS
 #include <unistd.h>
@@ -14,6 +16,15 @@ inline QString nativeName(const QString &name)
     if (name.isEmpty() || name.endsWith(QStringLiteral(".pretty.txt"), Qt::CaseInsensitive))
         return name;
     return name + QStringLiteral(".pretty.txt");
+}
+
+inline QString lockError(const QString &path, QLockFile::LockError reason)
+{
+    if (reason == QLockFile::PermissionError)
+        return QObject::tr("You do not have permission to write in the folder containing %1. Use Save As to choose another folder.").arg(path);
+    if (reason == QLockFile::LockFailedError)
+        return QObject::tr("Another process has locked %1. Wait for it to finish and try again.").arg(path);
+    return QObject::tr("Pretty Writer could not lock %1. The system did not report why. Try again or use Save As to choose another folder.").arg(path);
 }
 
 // The suffix is a logical companion type, shared by live edits and save journals.

@@ -1,16 +1,22 @@
 #include "documentformats.h"
+#include "controltheme.h"
+#include "editorcolors.h"
 #include "formattables.h"
 #include "manuscripteditor.h"
 #include "monoblock.h"
 #include "prettytext.h"
+#include "referenceformats.h"
 
+#include <QAbstractTextDocumentLayout>
 #include <QApplication>
+#include <QDir>
 #include <QDomDocument>
 #include <QFile>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTextTable>
+#include <QUrl>
 #include <cstdio>
 #include <cstdlib>
 
@@ -28,14 +34,96 @@ QByteArray read(const QString &path)
     require(file.open(QIODevice::ReadOnly), path);
     return file.readAll();
 }
+
+// The independent rendering test supplies temporary manuscripts and opens
+// the resulting pages with a PDF reader and LibreOffice.
+void exportPages(const QDir& directory, bool compareColors)
+{
+    using namespace DocumentFormats;
+    for (const auto& source : directory.entryInfoList({"*.pretty.txt"}, QDir::Files)) {
+        ManuscriptEditor editor;
+        editor.setViewFonts(QFont("DejaVu Sans", 16), QFont("DejaVu Sans Mono", 14));
+        editor.setManuscriptFile(source.absoluteFilePath());
+        editor.loadText(QString::fromUtf8(read(source.absoluteFilePath())));
+        const auto text = editor.manuscriptText();
+        const auto prefix = directory.filePath(source.completeBaseName());
+        auto write = [&](const QString& name, Format format) {
+            QString error;
+            const auto before = QApplication::palette();
+            require(exportFile(prefix + name, format, {}, &editor, &error), error);
+            require(editor.manuscriptText() == text && QApplication::palette() == before,
+                    "Export changed the manuscript or the screen colors.");
+        };
+        if (!compareColors) {
+            write(".pdf", Format::Pdf);
+            write(".odt", Format::Odt);
+            continue;
+        }
+        for (const bool raw : {false, true}) {
+            editor.setShowManuscriptMarkup(raw);
+            const auto view = raw ? QStringLiteral("-pretty-") : QStringLiteral("-writing-");
+            for (const QString choice : {"light", "dark", "again", "desktop-light", "desktop-dark"}) {
+                if (choice.startsWith("desktop-")) {
+                    configureControlTheme("desktop");
+                    QApplication::setPalette(EditorColors::explicitTheme(QPalette(), choice == "desktop-dark"));
+                    editor.setPaperPalette(configureControlTheme("desktop"));
+                } else {
+                    editor.setPaperPalette(configureControlTheme(choice == "again" ? "light" : choice));
+                }
+                require(EditorColors::darkPaper(QApplication::palette().base().color()) == choice.endsWith("dark"),
+                        "The test did not set the requested screen colors.");
+                write(view + choice + ".pdf", Format::Pdf);
+            }
+        }
+    }
+}
+
+void checkTablePosition(const QTemporaryDir& directory)
+{
+    using namespace DocumentFormats;
+    QImage picture(240, 96, QImage::Format_RGB32);
+    picture.fill(Qt::red);
+    require(picture.save(directory.filePath("fruit.png")), "Could not write the test picture.");
+    ManuscriptEditor editor;
+    editor.setManuscriptFile(directory.filePath("Market.pretty.txt"));
+    auto grid = PrettyTable::Table::create(1, 2, 32, PrettyTable::Border::Fine).value();
+    grid.rows[0] = {"Apples", "Pears"};
+    for (const QString option : {"<,~", "|,~", ">,~", ">,-"}) {
+        for (const QString caption : {"", " Fruit for sale."}) {
+            const auto source = "● (50%," + option + ") fruit.png ○" + caption + "\n" + grid.render().lines.join(u'\n');
+            editor.loadText(source);
+            auto document = formattedDocument(&editor);
+            const auto elements = documentElements(*document);
+            require(elements.size() == 2 && elements.last().table, "The fruit table is missing.");
+            const auto table = elements.last().table;
+            ReferenceFormats::preparePdf(*document, 640);
+            document->setPageSize({640, 970});
+            auto* layout = document->documentLayout();
+            const auto top = layout->frameBoundingRect(const_cast<QTextTable*>(table)).top() - table->format().cellPadding();
+            qreal bottom = 0;
+            for (auto* frame : document->rootFrame()->childFrames()) {
+                if (frame == table) break;
+                bottom = qMax(bottom, layout->frameBoundingRect(frame).bottom());
+            }
+            if (!bottom) bottom = layout->blockBoundingRect(document->begin()).bottom();
+            require(bottom >= 126 && top >= bottom, "The fruit table covers part of the picture.");
+            require(editor.manuscriptText() == source, "Printing changed the picture's wrapping options.");
+        }
+    }
+}
 }
 
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+    if (argc == 3 && (app.arguments()[1] == "--render-pages" || app.arguments()[1] == "--print-colors")) {
+        exportPages(QDir(app.arguments()[2]), app.arguments()[1] == "--print-colors");
+        return 0;
+    }
     using namespace DocumentFormats;
     QTemporaryDir tmp;
     require(tmp.isValid(), "temporary export directory");
+    checkTablePosition(tmp);
     const auto file = tmp.filePath("export");
     ManuscriptEditor editor;
     QString error;

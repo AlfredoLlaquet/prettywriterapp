@@ -3,6 +3,7 @@
 #include <QTextFormat>
 #include <QXmlStreamWriter>
 
+class QTextBlock;
 class QTextDocument;
 
 namespace OfficeMedia {
@@ -15,7 +16,7 @@ public:
     QString hyperlink(const QString& address);
     void namespaces(QXmlStreamWriter& xml) const;
     void odtStyles(QXmlStreamWriter& xml);
-    void image(QXmlStreamWriter& xml, const QTextImageFormat& image);
+    void image(QXmlStreamWriter& xml, const QTextImageFormat& image, const QTextBlock& block);
     QByteArray relationships() const;
     QByteArray manifest() const;
     Parts assets;
@@ -26,5 +27,6 @@ private:
     int count_ = 0;
     QString imageFile(const QTextImageFormat& image);
 };
+QString pictureFolder(const QString &archivePath);
 QString extract(const QString& archivePath, const QByteArray& bytes);
 }

@@ -183,11 +183,13 @@ bool printManuscript(QTextDocument& doc, QPdfWriter& pdf)
     doc.setPageSize(QSizeF(pdf.width(), pdf.height()));
     QPainter painter(&pdf);
     bool ok = painter.isActive();
+    const auto paper = ReferenceFormats::printPalette();
     const int count = doc.pageCount();
     int nextRule = 0;
     for (int page = 0; ok && page < count; ++page) {
         if (page && !pdf.newPage()) { ok = false; break; }
         QAbstractTextDocumentLayout::PaintContext context;
+        context.palette = paper;
         context.clip = QRectF(0, qreal(page) * pdf.height(), pdf.width(), pdf.height());
         painter.save();
         painter.translate(0, -context.clip.top());
@@ -332,14 +334,17 @@ QString readCrumbWriterSource(const QString &path, QString *error)
     return text;
 }
 
-QString importFile(const QString &path, Format format, const TextOptions &options, QString *error)
+QString importFile(const QString &path, Format format, const TextOptions &options, QString *error,
+                   QString *pictureNotice)
 {
     error->clear();
+    if (pictureNotice) pictureNotice->clear();
     if (format == Format::CrumbWriter) {
         const auto source = readCrumbWriterSource(path, error);
         return error->isEmpty() ? CrumbWriterImport::convert(source, WritingSpacing{}.tabWidth).text : QString();
     }
-    if (format == Format::Docx || format == Format::Odt) return fromOffice(path, format == Format::Odt, error);
+    if (format == Format::Docx || format == Format::Odt)
+        return fromOffice(path, format == Format::Odt, error, pictureNotice);
     if (format == Format::Pdf) {
         const auto text = fromPdf(path, error);
         if (text.trimmed().isEmpty() && error->isEmpty())

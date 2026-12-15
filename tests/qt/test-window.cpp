@@ -13,6 +13,10 @@
 #include <QContextMenuEvent>
 #include <QDesktopServices>
 #include <QDialog>
+#include <QDialogButtonBox>
+#include <QListView>
+#include <QLockFile>
+#include <QProcess>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -134,13 +138,353 @@ void pressChoice(MainWindow &window, const QString &choice)
     CHECK(false);
 }
 
+void fileCommand(MainWindow &window, const QString &name)
+{
+    auto *bar = window.findChild<QMenuBar *>("manuscriptMenuBar");
+    for (auto *action : bar->actions().first()->menu()->actions()) {
+        if (action->text().section(u'\t', 0, 0).remove('&') == name) {
+            action->trigger();
+            return;
+        }
+    }
+    CHECK(false);
+}
+
+QFileDialog *fileChooser(MainWindow &window, const QString &command)
+{
+    QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    window.activateManuscript(false);
+    CHECK(until([&] { return window.editor()->hasFocus(); }));
+    if (command.isEmpty()) key(Qt::Key_O, Qt::ControlModifier);
+    else fileCommand(window, command);
+    auto *dialog = window.editor()->findChild<QFileDialog *>();
+    if (!dialog || !until([&] { return dialog->isActiveWindow(); })) {
+        qWarning() << "File dialog did not activate" << command << window.path() << dialog << QApplication::activeWindow();
+        CHECK(false);
+    }
+    return dialog;
+}
+
+void enterName(QFileDialog *dialog, const QString &name, bool pressEnter)
+{
+    auto *field = dialog->findChild<QLineEdit *>("fileNameEdit");
+    CHECK(field);
+    field->setFocus();
+    CHECK(until([&] { return field->hasFocus(); }));
+    field->selectAll();
+    field->insert(name);
+    if (pressEnter) {
+        key(Qt::Key_Return);
+    } else {
+        auto *box = dialog->findChild<QDialogButtonBox *>();
+        CHECK(box && box->button(QDialogButtonBox::Save) && box->button(QDialogButtonBox::Save)->isEnabled());
+        box->button(QDialogButtonBox::Save)->click();
+    }
+}
+
+void answerReplacement(QFileDialog *picker, const QString &expected, bool replace)
+{
+    QTimer answer;
+    bool asked = false;
+    QObject::connect(&answer, &QTimer::timeout, [&] {
+        auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+        if (!box) return;
+        CHECK(box->text().contains(QFileInfo(expected).fileName()));
+        asked = true;
+        answer.stop();
+        auto *button = box->button(replace ? QMessageBox::Yes : QMessageBox::No);
+        CHECK(button);
+        button->click();
+    });
+    answer.start(5);
+    static_cast<QDialog *>(picker)->accept();
+    CHECK(asked);
+}
+
+void testExportDialog(const QTemporaryDir &tmp)
+{
+    Preferences prefs(tmp.filePath("export-choice.ini"));
+    prefs.settings().setValue("editor/live-save", false);
+    prefs.settings().setValue("editor/backup", false);
+    MainWindow window(prefs);
+    window.setAttribute(Qt::WA_DeleteOnClose, false);
+    const auto open = tmp.filePath("Book.docx");
+    const auto original = tmp.filePath("Book.pdf");
+    const auto pages = tmp.filePath("Pages.docx");
+    const auto corrected = tmp.filePath("Pages.pdf");
+    write(open, "Opened as text.");
+    write(original, "Other PDF.");
+    write(pages, "Other Word document.");
+    write(corrected, "Previous export.");
+    CHECK(window.openDocumentInTab(open, false, 1));
+    window.newTab();
+    window.editor()->insertLiteral("Unsaved paragraphs.");
+    CHECK(until([&] { return window.editor()->hasFocus(); }));
+    for (bool pdf : {false, true}) {
+        QTimer::singleShot(20, &window, [&] {
+            auto *picker = qobject_cast<QFileDialog *>(QApplication::activeModalWidget());
+            CHECK(picker);
+            picker->selectNameFilter(pdf ? "PDF document (*.pdf)" : "Word document (*.docx)");
+            picker->setDirectory(tmp.path());
+            enterName(picker, pdf ? "Pages.docx" : "Book.pdf", false);
+            CHECK(picker->isVisible() && picker->selectedFiles() == QStringList{pdf ? corrected : open});
+            auto *notice = picker->findChild<QLabel *>("destinationNotice");
+            CHECK(notice && notice->isVisible());
+            if (pdf) {
+                answerReplacement(picker, corrected, false);
+            } else {
+                CHECK(notice->text().contains(open));
+                static_cast<QDialog *>(picker)->accept();
+            }
+            CHECK(picker->isVisible());
+            picker->reject();
+        });
+        fileCommand(window, "Export…");
+        CHECK(read(open) == "Opened as text." && read(original) == "Other PDF.");
+        CHECK(read(pages) == "Other Word document." && read(corrected) == "Previous export.");
+        CHECK(window.path().isEmpty() && !published(window.editor()));
+        CHECK(window.editor()->manuscriptText() == "Unsaved paragraphs.");
+    }
+    CHECK(!window.close());
+    pressChoice(window, "Discard and Close");
+    CHECK(until([&] { return !window.isVisible(); }));
+}
+
+void testTypedSaveNames(const QTemporaryDir &tmp)
+{
+    Preferences prefs(tmp.filePath("typed-names.ini"));
+    prefs.settings().setValue("editor/live-save", false);
+    prefs.settings().setValue("editor/backup", false);
+    MainWindow window(prefs);
+    window.setAttribute(Qt::WA_DeleteOnClose, false);
+    window.activateManuscript(false);
+    window.editor()->insertLiteral("At the harbor.");
+    const auto sample = tmp.filePath("Sample.pretty.txt");
+    const auto dotted = tmp.filePath("Harbor.v2.pretty.txt");
+    const auto complete = tmp.filePath("Harbor.v3.PRETTY.TXT");
+    auto *dialog = fileChooser(window, "Save");
+    dialog->setDirectory(tmp.path());
+    enterName(dialog, "Sample", true);
+    CHECK(until([&] { return window.path() == sample; }));
+    CHECK(read(sample) == "At the harbor." && !QFile::exists(tmp.filePath("Sample")));
+    dialog = fileChooser(window, "Save As…");
+    enterName(dialog, tmp.filePath("Harbor.v2"), false);
+    CHECK(until([&] { return window.path() == dotted; }));
+    CHECK(read(dotted) == read(sample) && !QFile::exists(tmp.filePath("Harbor.v2")));
+    dialog = fileChooser(window, "Save As…");
+    enterName(dialog, complete, true);
+    CHECK(until([&] { return window.path() == complete; }));
+    CHECK(read(complete) == read(sample) && !QFile::exists(complete + ".pretty.txt"));
+
+    const auto plan = tmp.filePath("Plan.v2");
+    const auto normalized = plan + ".pretty.txt";
+    write(plan, "Leave the shorter name alone.");
+    write(normalized, "Previous manuscript.");
+    for (bool replace : {false, true}) {
+        dialog = fileChooser(window, "Save As…");
+        auto *field = dialog->findChild<QLineEdit *>("fileNameEdit");
+        field->setFocus();
+        field->selectAll();
+        field->insert("Plan.v2");
+        answerReplacement(dialog, normalized, replace);
+        if (!replace) {
+            dialog->reject();
+            CHECK(read(normalized) == "Previous manuscript." && window.path() == complete);
+        } else {
+            CHECK(until([&] { return window.path() == normalized; }));
+            CHECK(read(normalized) == read(sample));
+        }
+        CHECK(read(plan) == "Leave the shorter name alone.");
+    }
+
+    const auto south = tmp.filePath("South.pretty.txt");
+    const auto list = ManuscriptPath::companion(south, ".recurring");
+    const auto marks = ManuscriptPath::companion(south, ".bookmarks");
+    const auto next = tmp.filePath("South (2).pretty.txt");
+    write(south, "Southern seas.");
+    write(list, "Penguins\n");
+    write(marks, R"({"version":2,"bookmarks":[]})");
+    dialog = fileChooser(window, "Save As…");
+    enterName(dialog, "South", true);
+    CHECK(dialog->isVisible() && dialog->selectedFiles() == QStringList{next});
+    const auto *warning = dialog->findChild<QLabel *>("destinationNotice");
+    CHECK(warning && warning->text().contains(list) && warning->text().contains(marks));
+    dialog->reject();
+    CHECK(!QFile::exists(next) && window.path() == normalized && read(south) == "Southern seas.");
+    dialog = fileChooser(window, "Save As…");
+    enterName(dialog, "South.pretty.txt", false);
+    CHECK(dialog->isVisible() && dialog->selectedFiles() == QStringList{next});
+    static_cast<QDialog *>(dialog)->accept();
+    CHECK(until([&] { return window.path() == next; }));
+    CHECK(read(next) == read(sample) && read(south) == "Southern seas." && read(list) == "Penguins\n");
+    CHECK(!QFile::exists(ManuscriptPath::companion(next, ".recurring")));
+    auto *groups = window.editor()->findChild<QListView *>("recurringList");
+    // Active panels can be parented to the window instead of the editor.
+    if (!groups) groups = window.findChild<QListView *>("recurringList");
+    CHECK(groups && groups->model()->rowCount() == 0);
+    CHECK(window.openDocumentInTab(south));
+    auto *terms = window.findChildren<QListView *>("recurringList").last();
+    CHECK(terms && terms->model()->rowCount() == 1 &&
+          terms->model()->index(0, 0).data(Qt::UserRole).toString() == "Penguins");
+
+    dialog = fileChooser(window, "Save As…");
+    enterName(dialog, "South (2)", true);
+    CHECK(dialog->isVisible() && dialog->findChild<QLabel *>("destinationNotice")->text().contains("already open"));
+    dialog->reject();
+    CHECK(window.close());
+}
+
+void testOpenDialogFocus(const QTemporaryDir &tmp)
+{
+    Preferences prefs(tmp.filePath("open-focus.ini"));
+    prefs.settings().setValue("editor/live-save", false);
+    prefs.settings().setValue("editor/backup", false);
+    const QString name = tmp.filePath("Day.pretty.txt");
+    CHECK(QDir().mkpath(tmp.filePath("Elsewhere")));
+    const QString otherName = tmp.filePath("Elsewhere/Day.pretty.txt");
+    write(name, "Dawn.");
+    write(otherName, "Night.");
+    MainWindow first(prefs), second(prefs);
+    first.setAttribute(Qt::WA_DeleteOnClose, false);
+    second.setAttribute(Qt::WA_DeleteOnClose, false);
+    CHECK(first.openDocumentInTab(name));
+    auto *target = first.editor();
+    auto *other = second.editor();
+    for (bool prose : {false, true}) {
+        if (prose) CHECK(second.openDocumentInTab(otherName));
+        const auto original = other->manuscriptText();
+        for (const auto &command : QStringList{"Open…", ""}) {
+            second.activateManuscript(false);
+            CHECK(until([&] { return other->hasFocus(); }));
+            auto *dialog = fileChooser(second, command);
+            const auto before = target->manuscriptText();
+            enterName(dialog, name, true);
+            CHECK(until([&] { return first.isActiveWindow() && target->hasFocus(); }));
+            key(Qt::Key_X, {}, "x");
+            key(Qt::Key_Y, {}, "y");
+            key(Qt::Key_Z, {}, "z");
+            CHECK(target->manuscriptText() == before + "xyz" && other->manuscriptText() == original);
+            CHECK(first.tabCount() == 1 && second.tabCount() == 1);
+        }
+    }
+    second.activateManuscript(false);
+    other->selectRange(1, 4, false);
+    auto *cancel = fileChooser(second, "Open…");
+    cancel->reject();
+    CHECK(until([&] { return other->hasFocus(); }));
+    CHECK(other->textCursor().selectedText() == "igh");
+    const auto third = tmp.filePath("Last.pretty.txt");
+    write(third, "Evening.");
+    auto *multiple = fileChooser(second, "Open…");
+    multiple->setDirectory(tmp.path());
+    enterName(multiple, "\"Day.pretty.txt\" \"Last.pretty.txt\"", true);
+    CHECK(until([&] { return second.path() == third && second.editor()->hasFocus(); }));
+    CHECK(second.tabCount() == 2 && first.tabCount() == 1);
+    auto *single = fileChooser(second, "Open…");
+    enterName(single, otherName, true);
+    CHECK(until([&] { return other == second.editor() && other->hasFocus(); }));
+    CHECK(other->textCursor().selectedText() == "igh");
+    // Selecting another tab or window immediately after Open must win over
+    // any queued focus repair. Also close the tab that just took focus.
+    auto *switchTabs = fileChooser(second, "Open…");
+    enterName(switchTabs, third, true);
+    CHECK(second.openDocumentInTab(otherName));
+    CHECK(until([&] { return other->hasFocus(); }));
+    auto *switchWindows = fileChooser(second, "Open…");
+    enterName(switchWindows, name, true);
+    second.activateManuscript(false);
+    CHECK(until([&] { return second.isActiveWindow() && other->hasFocus(); }));
+    auto *closeTarget = fileChooser(second, "Open…");
+    enterName(closeTarget, third, true);
+    second.closeCurrentTab();
+    CHECK(until([&] { return other->hasFocus() && second.tabCount() == 1; }));
+    CHECK(second.close());
+    CHECK(!first.close());
+    pressChoice(first, "Discard and Close");
+    CHECK(until([&] { return !first.isVisible(); }));
+}
+
+void testSaveWarnings(const QTemporaryDir &tmp)
+{
+    const QString folder = tmp.filePath("Room");
+    CHECK(QDir().mkpath(folder));
+    const auto path = QDir(folder).filePath("Harbor.pretty.txt");
+    write(path, "Original.");
+    Preferences prefs(tmp.filePath("warnings.ini"));
+    prefs.settings().setValue("editor/live-save", false);
+    prefs.settings().setValue("editor/backup", false);
+    MainWindow window(prefs);
+    window.setAttribute(Qt::WA_DeleteOnClose, false);
+    CHECK(window.openDocumentInTab(path));
+    auto *editor = window.editor();
+    auto *notice = window.findChild<QLabel *>("notice");
+    editor->openAtEnd();
+    editor->insertLiteral(" First edit.");
+    const auto earlier = DocumentStore::recoveryDrafts();
+    auto saveAndClose = [&] {
+        CHECK(!window.close());
+        pressChoice(window, "Save and Close");
+        CHECK(until([&] { return notice->isVisible() && notice->text().contains(path); }));
+        CHECK(window.editor() == editor && !published(editor) && window.isVisible());
+        for (const auto &candidate : DocumentStore::recoveryDrafts())
+            if (!earlier.contains(candidate) && notice->text().contains(candidate)) return candidate;
+        return QString{};
+    };
+
+#ifndef Q_OS_WIN
+    // Root can still write after chmod. Probe the actual account first.
+    const auto originalPermissions = QFile::permissions(folder);
+    CHECK(QFile::setPermissions(folder, QFile::ReadOwner | QFile::ExeOwner));
+    QFile probe(QDir(folder).filePath("probe"));
+    const bool writable = probe.open(QIODevice::WriteOnly);
+    if (writable) probe.remove();
+    if (!writable) {
+        const auto draft = saveAndClose();
+        CHECK(notice->text().contains("permission") && notice->text().contains("Save As"));
+        CHECK(read(path) == "Original." && read(draft) == "Original. First edit.");
+        CHECK(QFile::setPermissions(folder, originalPermissions));
+        fileCommand(window, "Save");
+        CHECK(until([&] { return published(editor) && !notice->isVisible(); }));
+        CHECK(read(path) == "Original. First edit." && !QFile::exists(draft));
+    } else {
+        CHECK(QFile::setPermissions(folder, originalPermissions));
+    }
+#endif
+    const auto before = read(path);
+    QProcess holder;
+    holder.start(QCoreApplication::applicationFilePath(), {"--hold-manuscript-lock", path});
+    CHECK(holder.waitForReadyRead(5000) && holder.readLine().trimmed() == "locked");
+    editor->insertLiteral(" Second edit.");
+    const auto draft = saveAndClose();
+    CHECK(notice->text().contains("locked") && !notice->text().contains("permission"));
+    CHECK(read(path) == before && read(draft) == "Original. First edit. Second edit.");
+    holder.closeWriteChannel();
+    CHECK(holder.waitForFinished(5000) && holder.exitCode() == 0);
+    const auto otherMessage = QStringLiteral("Another notice for this tab.");
+    window.showNotice(otherMessage);
+    CHECK(notice->text().contains(path) && notice->text().contains(otherMessage));
+    prefs.settings().setValue("editor/live-save", true);
+    prefs.settings().setValue("editor/save-delay", 1);
+    window.applyPreferences();
+    editor->insertLiteral(" Later.");
+    CHECK(until([&] { return readIfAvailable(draft) == "Original. First edit. Second edit. Later."; }));
+    CHECK(notice->text().contains(path) && read(path) == before);
+    fileCommand(window, "Save");
+    CHECK(until([&] { return published(editor) && !QFile::exists(draft); }));
+    CHECK(read(path) == "Original. First edit. Second edit. Later." && notice->text() == otherMessage);
+    window.newTab();
+    CHECK(!notice->isVisible());
+    CHECK(window.openDocumentInTab(path) && notice->text() == otherMessage);
+    CHECK(window.close());
+}
+
 void testManuscriptPaths(const QTemporaryDir &tmp)
 {
     const QDir files(tmp.filePath("Path fixtures"));
     CHECK(QDir().mkpath(files.absolutePath()));
     const QString sourceA = files.filePath("Original A.txt"), sourceB = files.filePath("Original B.txt");
     const QString missingA = files.filePath("Missing A.txt"), missingB = files.filePath("Missing B.txt");
-    const QString newA = files.filePath("New A.txt"), newB = files.filePath("New B.txt");
+    const QString newA = files.filePath("New A.pretty.txt"), newB = files.filePath("New B.pretty.txt");
     const QString nativeFile = files.filePath("Harbor.v2.pretty.txt");
     CHECK(ManuscriptPath::nativeName(files.filePath("Harbor.v2")) == nativeFile);
     CHECK(ManuscriptPath::nativeName(nativeFile) == nativeFile);
@@ -171,7 +515,7 @@ void testManuscriptPaths(const QTemporaryDir &tmp)
 #endif
     if (symlinkAllowed) {
         CHECK(ManuscriptPath::same(sourceA, linkedDirectory + "/Original A.txt"));
-        CHECK(ManuscriptPath::same(newA, linkedDirectory + "/New A.txt"));
+        CHECK(ManuscriptPath::same(newA, linkedDirectory + "/New A.pretty.txt"));
     }
 
     Preferences prefs(tmp.filePath("path-identities.ini"));
@@ -263,6 +607,8 @@ void testTabsSurviveFailedSave(const QTemporaryDir &tmp)
     static_cast<QDialog *>(chooser)->accept();
     CHECK(until([&] { return window.path() == rescuePath && !QFile::exists(ManuscriptPath::companion(draft, ".characters")); }));
     CHECK(!QFile::exists(draft) && read(ManuscriptPath::companion(rescuePath, ".characters")) == config && read(rescuePath).contains("Local second."));
+    CHECK(read(changedPath) == "An external revision.");
+    CHECK(!window.findChild<QLabel *>("notice")->isVisible());
     CHECK(window.close());
 }
 
@@ -1396,6 +1742,15 @@ void testMenuAccess(const QTemporaryDir &tmp)
 
 int main(int argc, char **argv)
 {
+    if (argc == 3 && QByteArray(argv[1]) == "--hold-manuscript-lock") {
+        QCoreApplication process(argc, argv);
+        QLockFile lock(process.arguments().at(2) + ".companions-write.lock");
+        if (!lock.tryLock(0)) return 1;
+        std::puts("locked");
+        std::fflush(stdout);
+        std::getchar();
+        return 0;
+    }
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
 #ifdef Q_OS_MACOS
     QApplication::setAttribute(Qt::AA_MacDontSwapCtrlAndMeta);
@@ -1405,6 +1760,10 @@ int main(int argc, char **argv)
     qputenv("XDG_DATA_HOME", QFile::encodeName(tmp.filePath("application-data")));
     QApplication app(argc, argv);
     QApplication::setQuitOnLastWindowClosed(false);
+    testTypedSaveNames(tmp);
+    testExportDialog(tmp);
+    testOpenDialogFocus(tmp);
+    testSaveWarnings(tmp);
     testModePanelAndCounts(tmp);
     testWindow(tmp);
     testManuscriptTabs(tmp);

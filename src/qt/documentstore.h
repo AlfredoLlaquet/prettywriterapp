@@ -39,6 +39,7 @@ public:
     bool isDirty() const;
     quint64 editRevision() const;
     bool isSaving() const;
+    bool hasQueuedSaveAs() const;
     bool needsCloseConfirmation() const;
 
     void save();

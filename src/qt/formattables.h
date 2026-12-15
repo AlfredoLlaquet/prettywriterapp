@@ -19,6 +19,7 @@ struct ExportElement {
 };
 
 QList<ExportElement> documentElements(const QTextDocument &document);
+void containPicturesBeforePdfTables(QTextDocument &document);
 std::optional<PrettyTable::Table> prettyTable(const QTextTable &table);
 void insertFormattedTable(QTextCursor &cursor, const PrettyTable::Parsed &table, bool unusedParagraph, const ManuscriptEditor* editor = nullptr);
 QString joinCellParagraphs(const QStringList &paragraphs);

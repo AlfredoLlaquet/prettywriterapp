@@ -90,6 +90,34 @@ QList<ExportElement> documentElements(const QTextDocument &document)
     return elements;
 }
 
+void containPicturesBeforePdfTables(QTextDocument &document)
+{
+    // Qt can lay a table across the bottom of a floating picture. Place
+    // the paragraph in a borderless frame so the height Qt reserves for
+    // it includes both the wrapped lines and the entire picture.
+    const auto elements = documentElements(document);
+    for (qsizetype i = elements.size() - 1; i > 0; --i) {
+        const auto& block = elements[i - 1].paragraph;
+        if (!elements[i].table || !block.isValid() || ReferenceFormats::isPictureParagraph(block)) continue;
+        for (auto it = block.begin(); !it.atEnd(); ++it) {
+            const auto format = it.fragment().charFormat();
+            if (!format.isImageFormat() || !ReferenceFormats::options(format.toImageFormat()).wrap) continue;
+            QTextCursor paragraph(block);
+            paragraph.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+            QTextFrameFormat bounds;
+            bounds.setWidth(QTextLength(QTextLength::PercentageLength, 100));
+            const auto frame = paragraph.insertFrame(bounds);
+            // Qt creates an empty block on each side of the frame.
+            for (const int offset : {frame->firstPosition() - 1, frame->lastPosition() + 1}) {
+                QTextCursor spacer(&document);
+                spacer.setPosition(offset);
+                if (spacer.block().length() == 1) markSpacer(spacer);
+            }
+            break;
+        }
+    }
+}
+
 void insertFormattedTable(QTextCursor &cursor, const PrettyTable::Parsed &parsed, bool unusedParagraph, const ManuscriptEditor* editor)
 {
     const auto &source = parsed.table;

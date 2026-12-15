@@ -450,6 +450,103 @@ void importedFamily(const QString &target)
     CHECK(!QFileInfo::exists(orphan));
 }
 
+void copyCollisions(const QTemporaryDir &tmp)
+{
+    const QString source = tmp.filePath("North.pretty.txt");
+    const QString target = tmp.filePath("South.pretty.txt");
+    const QString orphan = tmp.filePath("Ship.pretty.txt");
+    const auto recurring = ManuscriptPath::companion(target, ".recurring");
+    const auto characters = ManuscriptPath::companion(source, ".characters");
+    const QString journal = target + ".companions-pending";
+    Fixture writer(source, "North");
+    writeFile(target, "South");
+    writer.store.captureFormat = [] { return DocumentStore::FormatState{}; };
+    for (const auto &name : {target, orphan}) {
+        for (const auto *suffix : {".characters", ".recurring", ".bookmarks", ".dictionary"}) {
+            const auto occupied = ManuscriptPath::companion(name, suffix);
+            writeFile(occupied, "Penguins\n");
+            writer.error.clear();
+            writer.store.saveAs(name, false);
+            WAIT_FOR(writer.store, writer.error, !writer.store.isSaving());
+            CHECK(writer.error.contains(occupied) && contents(occupied) == "Penguins\n");
+            CHECK(writer.store.path() == source && contents(source) == "North");
+            CHECK(contents(target) == "South" && !QFile::exists(orphan) && !QFile::exists(journal));
+            CHECK(QFile::remove(occupied));
+        }
+    }
+
+    // An earlier interrupted transaction belongs to the destination. A
+    // different manuscript's Save As must not finish it or erase its record.
+    CHECK(FormatCompanion::stage(target, "Replacement", {}, true, &writer.error));
+    const auto pending = contents(journal);
+    writer.error.clear();
+    writer.store.saveAs(target, false);
+    WAIT_FOR(writer.store, writer.error, !writer.store.isSaving());
+    CHECK(writer.error.contains(journal) && contents(journal) == pending && contents(target) == "South");
+    CHECK(FormatCompanion::recover(target, &writer.error) && !QFile::exists(journal));
+
+    writeFile(characters, "Captain\n");
+    writer.store.captureFormat = [] {
+        return DocumentStore::FormatState{{{".characters", QByteArray("Captain\n"), "Captain\n"}}};
+    };
+    const auto conflicting = ManuscriptPath::companion(target, ".characters");
+    for (const auto *bytes : {"Captain\n", "Passenger\n"}) {
+        writeFile(conflicting, bytes);
+        writer.error.clear();
+        writer.store.saveAs(target, false);
+        WAIT_FOR(writer.store, writer.error, !writer.store.isSaving());
+        CHECK(writer.error.contains(conflicting) && contents(conflicting) == bytes);
+        CHECK(contents(target) == "South" && contents(characters) == "Captain\n");
+        CHECK(QFile::remove(conflicting));
+    }
+
+    // Simulate an outside writer arriving between approval and the actual
+    // save, while another request still owns the manuscript worker.
+    writer.error.clear();
+    writer.store.save();
+    writer.store.saveAs(target, false);
+    writeFile(recurring, "Penguins\n");
+    WAIT_FOR(writer.store, writer.error, !writer.store.isSaving());
+    CHECK(writer.error.contains(recurring) && contents(recurring) == "Penguins\n");
+    CHECK(contents(target) == "South" && !QFile::exists(conflicting) && !QFile::exists(journal));
+    CHECK(QFile::remove(recurring));
+    writer.error.clear();
+    writer.store.saveAs(target, false);
+    WAIT_FOR(writer.store, writer.error, !writer.store.isSaving());
+    CHECK(writer.error.isEmpty() && writer.store.path() == target && contents(target) == "North");
+    CHECK(contents(source) == "North" && contents(characters) == contents(conflicting));
+}
+
+void interruptedCopy(const QTemporaryDir &tmp)
+{
+    const QString path = tmp.filePath("Interrupted copy.pretty.txt");
+    const QString journal = path + ".companions-pending";
+    const auto received = ManuscriptPath::companion(path, ".dictionary");
+    const auto unexpected = ManuscriptPath::companion(path, ".bookmarks");
+    const QVector<FormatCompanion::Sidecar> captured{{".dictionary", std::nullopt, "Seasalt\n"}};
+    QString error;
+    writeFile(path, "Earlier destination");
+    CHECK(FormatCompanion::stage(path, "Copy", captured, true, &error));
+    const auto record = contents(journal);
+    writeFile(unexpected, "Someone else's bookmarks");
+    // Interruption before or after replacing the manuscript must preserve
+    // both the recovery record and any new file the writer did not approve.
+    CHECK(!FormatCompanion::recover(path, &error) && error.contains(unexpected));
+    CHECK(contents(journal) == record && !QFile::exists(received));
+    writeFile(path, "Copy");
+    CHECK(!FormatCompanion::finish(path, &error));
+    CHECK(contents(journal) == record && !QFile::exists(received));
+    CHECK(!FormatCompanion::recover(path, &error) && contents(unexpected) == "Someone else's bookmarks");
+    CHECK(QFile::remove(unexpected));
+    writeFile(received, "Another dictionary");
+    CHECK(!FormatCompanion::recover(path, &error) && error.contains(received));
+    CHECK(contents(received) == "Another dictionary" && contents(journal) == record);
+    CHECK(QFile::remove(received));
+    CHECK(FormatCompanion::recover(path, &error) && contents(received) == "Seasalt\n");
+    CHECK(contents(path) == "Copy" && !QFile::exists(journal));
+    CHECK(FormatCompanion::recover(path, &error));
+}
+
 void paragraphSnapshotDuringSave(const QString& path)
 {
     Fixture f(path, "old");
@@ -641,6 +738,8 @@ int main(int argc, char **argv)
     queuedSaveAsRespectsChosenDestination(work.filePath("existing-destination.txt"), true);
     untitledAndRecovered(work.filePath("recovered.txt"));
     importedFamily(work.filePath("From.Crumb.pretty.txt"));
+    copyCollisions(work);
+    interruptedCopy(work);
     manuscriptOutput(work.filePath("canonical.txt"));
     paragraphSnapshotDuringSave(work.filePath("paragraph-snapshot.txt"));
     rejectUnrepresentableSnapshot(work.filePath("invalid.txt"));

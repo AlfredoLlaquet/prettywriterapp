@@ -1,7 +1,10 @@
 #include "documentformats.h"
 #include "referenceformats.h"
 #include "officemedia.h"
+#include <tuple>
 #include <QDir>
+#include <QUrl>
+#include <climits>
 #include "monoblockexport.h"
 #include "formattables.h"
 #include "officetables.h"
@@ -58,10 +61,9 @@ namespace {
 using Parts = QMap<QString, QByteArray>;
 const QString wordNs = QStringLiteral("http://schemas.openxmlformats.org/wordprocessingml/2006/main");
 
-Parts readParts(const QString &path, const QStringList &wanted, QString *error)
+Parts readParts(QFile &input, const QSet<QString> &wanted, qint64 &total, QString *error)
 {
-    QFile input(path);
-    if (!input.open(QIODevice::ReadOnly)) { *error = input.errorString(); return {}; }
+    if (!input.seek(0)) { *error = input.errorString(); return {}; }
     std::unique_ptr<archive, decltype(&archive_read_free)> zip(archive_read_new(), archive_read_free);
     archive_read_support_format_zip(zip.get());
     if (archive_read_open_fd(zip.get(), input.handle(), 65536) != ARCHIVE_OK) {
@@ -70,19 +72,24 @@ Parts readParts(const QString &path, const QStringList &wanted, QString *error)
     Parts parts;
     archive_entry *entry;
     int status;
-    qint64 total = 0;
     while ((status = archive_read_next_header(zip.get(), &entry)) == ARCHIVE_OK) {
         const auto name = QString::fromUtf8(archive_entry_pathname(entry));
-        if (!wanted.contains(name) && !name.startsWith("word/media/") && !name.startsWith("Pictures/")) continue;
+        if (!wanted.contains(name)) continue;
         QByteArray data;
         char buffer[32768];
         la_ssize_t count;
         while ((count = archive_read_data(zip.get(), buffer, sizeof(buffer))) > 0) {
             total += count;
-            if (total > 128LL * 1024 * 1024) { *error = QObject::tr("Office XML exceeds the 128 MiB import limit."); return {}; }
+            if (total > 128LL * 1024 * 1024) {
+                *error = QObject::tr("The Office document exceeds the 128 MiB import limit.");
+                return parts;
+            }
             data.append(buffer, count);
         }
-        if (count < 0) { *error = QObject::tr("A compressed Office document part could not be read."); return {}; }
+        if (count < 0) {
+            *error = QObject::tr("A compressed Office document part could not be read.");
+            continue;
+        }
         parts.insert(name, data);
     }
     if (status != ARCHIVE_EOF) *error = QObject::tr("The Office archive is incomplete.");
@@ -190,9 +197,11 @@ QDomDocument parse(const QByteArray &data, QString *error)
 
 struct OfficeStyles {
     QHash<QString,QString> relationships;
+    QHash<QString,QString> embeddedPictures, linkedPictures, extractedPictures;
     Parts assets;
     QString inputPath;
-    OfficeTables::OdtStyles tableStyles;
+    int picturesSaved = 0, picturesMissing = 0;
+    OfficeXml::OdtStyles tableStyles, pictureStyles;
     QHash<QString, int> heading;
     QSet<QString> italics, boldStyles, bulletLists;
     QHash<QString, PrettyText::DividerStyle> ruleStyles;
@@ -233,32 +242,117 @@ bool enabledWordProperty(const QDomElement& element)
     return value != "0" && value != "false" && value != "off";
 }
 
-void readOfficeImage(const QDomElement& node, QTextCursor& cursor, const OfficeStyles& styles, bool odt)
+// Part names only select bytes inside the archive. They are never used as
+// filenames on the receiving computer.
+QString picturePart(const QString &address, bool odt)
 {
-    auto address = node.attribute("pw:address");
-    const auto tag = odt ? QStringLiteral("draw:image") : QStringLiteral("a:blip");
-    auto image = node.elementsByTagName(tag).at(0).toElement();
-    if (image.isNull()) visit(node,[&](const QDomElement& e) { if (local(e) == (odt ? "image" : "blip")) image = e; });
-    if (address.isEmpty() && !image.isNull()) {
-        auto file = odt ? attr(image,"href") : styles.relationships.value(attr(image,"embed"));
-        if (!odt && !file.isEmpty()) file = QDir::cleanPath("word/"+file);
-        if (file.startsWith("./")) file.remove(0,2);
-        if (styles.assets.contains(file)) address = OfficeMedia::extract(styles.inputPath,styles.assets.value(file));
-        else address = odt ? file : styles.relationships.value(attr(image,"link"));
+    const QUrl url(address);
+    if (!url.isRelative() || !url.host().isEmpty() || url.path().isEmpty()) return {};
+    QString part = url.path();
+    if (part.startsWith(u'/')) part.remove(0, 1);
+    else if (!odt) part.prepend("word/");
+    part = QDir::cleanPath(part);
+    if (part == ".." || part.startsWith("../")) return {};
+    return part;
+}
+
+QString linkedPicture(const QString &address, const QString &archive)
+{
+    if (address.isEmpty()) return {};
+    const QUrl url(address);
+    if (!url.isRelative() || address.startsWith("www.", Qt::CaseInsensitive)) return address;
+    return QDir::cleanPath(QFileInfo(archive).absoluteDir().absoluteFilePath(url.path()));
+}
+
+QString extractPicture(OfficeStyles &styles, const QString &part)
+{
+    if (part.isEmpty()) return {};
+    if (!styles.extractedPictures.contains(part))
+        styles.extractedPictures.insert(part, OfficeMedia::extract(styles.inputPath, styles.assets.value(part)));
+    return styles.extractedPictures.value(part);
+}
+
+QString pictureAddress(const QDomElement &node, const QDomElement &image, OfficeStyles &styles, bool odt)
+{
+    // The writer's old address may point to a different file on this computer.
+    // Only an explicit external link can refer outside the archive.
+    QString file;
+    if (odt) {
+        const auto binary = child(image, "binary-data");
+        if (!binary.isNull()) {
+            file = OfficeMedia::extract(styles.inputPath, QByteArray::fromBase64(binary.text().toLatin1()));
+        } else {
+            const auto href = attr(image, "href");
+            const auto part = picturePart(href, true);
+            if (part.isEmpty() || (node.attribute("pw:linked") == "true" && !styles.assets.contains(part)))
+                return linkedPicture(href, styles.inputPath);
+            file = extractPicture(styles, part);
+        }
+    } else {
+        const auto id = attr(image, "embed");
+        if (id.isEmpty()) return linkedPicture(styles.linkedPictures.value(attr(image, "link")), styles.inputPath);
+        file = extractPicture(styles, styles.embeddedPictures.value(id));
     }
-    if (address.isEmpty()) return;
-    QTextImageFormat img;
-    img.setName(address);
-    if (node.hasAttribute("pw:options")) img.setProperty(ReferenceFormats::ImageOptionsProperty,node.attribute("pw:options"));
-    else if (!odt) {
-        visit(node,[&](const QDomElement& e) {
-            if (local(e) == "extent") { img.setWidth(attr(e,"cx").toDouble()/9525.); img.setHeight(attr(e,"cy").toDouble()/9525.); }
+    if (!file.isEmpty()) ++styles.picturesSaved;
+    return file;
+}
+
+QString pictureOptions(const QDomElement &node, const OfficeStyles &styles, bool odt)
+{
+    if (node.hasAttribute("pw:options")) return node.attribute("pw:options");
+
+    InlineReferences::ImageOptions options;
+    QString alignment;
+    QSizeF size;
+    if (odt) {
+        const auto style = attr(node, "style-name");
+        const auto property = [&](const QString &name) {
+            return OfficeXml::odtProperty(styles.pictureStyles, style, "graphic-properties", name);
+        };
+        size = {OfficeXml::points(attr(node, "width")) / 0.75, OfficeXml::points(attr(node, "height")) / 0.75};
+        alignment = property("horizontal-pos");
+        const auto wrap = property("wrap");
+        options.wrap = attr(node, "anchor-type") != "as-char" && !wrap.isEmpty() && wrap != "none" && wrap != "run-through";
+    } else {
+        visit(node, [&](const QDomElement &element) {
+            const auto tag = local(element);
+            if (tag == "extent")
+                size = {attr(element, "cx").toDouble() / 9525., attr(element, "cy").toDouble() / 9525.};
+            if (tag == "positionH") alignment = child(element, "align").text();
+            if (tag == "wrapSquare" || tag == "wrapTight" || tag == "wrapThrough") options.wrap = true;
         });
     }
+    if (!size.isEmpty() && size.width() < INT_MAX && size.height() < INT_MAX && !size.toSize().isEmpty())
+        options.pixels = size.toSize();
+    if (alignment == "center") options.position = InlineReferences::Placement::Center;
+    if (alignment == "right") options.position = InlineReferences::Placement::Right;
+    return options.notation();
+}
+
+void readOfficeImage(const QDomElement &node, QTextCursor &cursor, OfficeStyles &styles, bool odt)
+{
+    QDomElement image;
+    visit(node, [&](const QDomElement &element) {
+        if (image.isNull() && local(element) == (odt ? "image" : "blip")) image = element;
+    });
+    if (image.isNull() && !node.hasAttribute("pw:address")) return;
+    auto address = pictureAddress(node, image, styles, odt);
+    if (address.isEmpty()) {
+        // A non-file address keeps the placeholder unavailable even after a
+        // Save As next to a different picture with the same original name.
+        address = QStringLiteral("Unavailable: picture %1").arg(++styles.picturesMissing);
+    } else if (address.contains(" ○") || address.contains(u'\n') || address.contains(u'\r')
+               || address.contains(QChar::ParagraphSeparator) || address.contains(QChar::LineSeparator)) {
+        const auto url = QDir::isAbsolutePath(address) ? QUrl::fromLocalFile(address) : QUrl(address);
+        address = url.toString(QUrl::FullyEncoded);
+    }
+    QTextImageFormat img;
+    img.setName(address);
+    img.setProperty(ReferenceFormats::ImageOptionsProperty, pictureOptions(node, styles, odt));
     cursor.insertImage(img);
 }
 
-void wordText(const QDomElement& p, QTextCursor& cursor, const OfficeStyles& styles, bool italic = false,
+void wordText(const QDomElement& p, QTextCursor& cursor, OfficeStyles& styles, bool italic = false,
               bool bold = false, bool inCell = false, QString link = {}, bool bare = true)
 {
     const auto tag = local(p);
@@ -291,7 +385,7 @@ void wordText(const QDomElement& p, QTextCursor& cursor, const OfficeStyles& sty
         wordText(e, cursor, styles, italic, bold, inCell, link, bare);
 }
 
-void odtText(const QDomElement& parent, QTextCursor& cursor, const OfficeStyles& styles, bool italic = false,
+void odtText(const QDomElement& parent, QTextCursor& cursor, OfficeStyles& styles, bool italic = false,
     bool bold = false, bool inCell = false, QString link = {}, bool bare = true)
 {
     if (local(parent) == "a") {
@@ -431,10 +525,15 @@ void property(QXmlStreamWriter &xml, const QString &tag, const QString &value)
 }
 }
 
-QString fromOffice(const QString &path, bool odt, QString *error)
+QString fromOffice(const QString &path, bool odt, QString *error, QString *pictureNotice)
 {
+    if (pictureNotice) pictureNotice->clear();
+    QFile input(path);
+    if (!input.open(QIODevice::ReadOnly)) { *error = input.errorString(); return {}; }
     const QString content = odt ? "content.xml" : "word/document.xml";
-    const auto parts = readParts(path, {content, "styles.xml", "word/styles.xml", "word/numbering.xml", "word/_rels/document.xml.rels"}, error);
+    qint64 total = 0;
+    const auto parts = readParts(input, {content, "styles.xml", "word/styles.xml", "word/numbering.xml",
+                                        "word/_rels/document.xml.rels"}, total, error);
     if (!error->isEmpty()) return {};
     if (!parts.contains(content)) { *error = QObject::tr("This archive does not contain the selected Office document format."); return {}; }
     const auto doc = parse(parts.value(content), error);
@@ -443,12 +542,31 @@ QString fromOffice(const QString &path, bool odt, QString *error)
     if (!error->isEmpty()) return {};
     OfficeStyles styles;
     styles.inputPath = path;
-    styles.assets = parts;
+    QSet<QString> pictureParts;
     const auto relations = parse(parts.value("word/_rels/document.xml.rels"),error);
     if (!error->isEmpty()) return {};
     visit(relations.documentElement(),[&](const QDomElement& e) {
-        if (local(e) == "Relationship") styles.relationships.insert(attr(e,"Id"),attr(e,"Target"));
+        if (local(e) != "Relationship") return;
+        const auto id = attr(e, "Id"), target = attr(e, "Target");
+        styles.relationships.insert(id, target);
+        if (!attr(e, "Type").endsWith("/image") || id.isEmpty()) return;
+        if (attr(e, "TargetMode") == "External") styles.linkedPictures.insert(id, target);
+        else {
+            const auto part = picturePart(target, false);
+            styles.embeddedPictures.insert(id, part);
+            pictureParts.insert(part);
+        }
     });
+    if (odt) visit(doc.documentElement(), [&](const QDomElement &e) {
+        if (local(e) == "image") pictureParts.insert(picturePart(attr(e, "href"), true));
+    });
+    pictureParts.remove(QString());
+    if (!pictureParts.isEmpty()) {
+        // A bad or missing picture must not prevent the writer from opening
+        // the text. Each drawing without readable bytes gets a placeholder.
+        QString pictureError;
+        styles.assets = readParts(input, pictureParts, total, &pictureError);
+    }
     auto style = [&](const QDomElement &e) {
         const auto tag = local(e);
         if (tag == "style") {
@@ -457,6 +575,7 @@ QString fromOffice(const QString &path, bool odt, QString *error)
                 const auto family = attr(e, "family");
                 if (family == "table-column" || family == "table-cell")
                     styles.tableStyles.insert(name, e);
+                if (family == "graphic") styles.pictureStyles.insert(name, e);
                 const auto properties = child(e, "text-properties");
                 const auto weight = attr(properties, "font-weight");
                 const auto slant = attr(properties, "font-style");
@@ -502,6 +621,16 @@ QString fromOffice(const QString &path, bool odt, QString *error)
     QTextCursor cursor(&result);
     bool first = true;
     paragraphs(body, odt, styles, cursor, first);
+    if (pictureNotice) {
+        const auto folder = QDir::toNativeSeparators(OfficeMedia::pictureFolder(path));
+        QStringList notices;
+        if (styles.picturesMissing)
+            notices << QObject::tr("Pretty Writer could not import all the pictures. Placeholders mark the missing ones. "
+                                   "Import an intact copy of the original document in a folder where you can save files.");
+        if (styles.picturesSaved)
+            notices << QObject::tr("Keep the following folder in place so Pretty Writer can find your pictures.\n%1").arg(folder);
+        *pictureNotice = notices.join(u'\n');
+    }
     return fromRichText(result);
 }
 
@@ -577,7 +706,7 @@ bool writeDocx(QIODevice *target, const QTextDocument &document, QString *error)
             const auto run = it.fragment();
             if (!run.isValid()) continue;
             const auto format = run.charFormat();
-            if (format.isImageFormat()) { media.image(xml,format.toImageFormat()); continue; }
+            if (format.isImageFormat()) { media.image(xml,format.toImageFormat(),block); continue; }
             if (!format.anchorHref().isEmpty()) {
                 xml.writeStartElement("w:hyperlink");
                 if (format.anchorHref().startsWith("#PW_")) xml.writeAttribute("w:anchor",format.anchorHref().mid(1));
@@ -731,10 +860,28 @@ bool writeOdt(QIODevice *output, const QTextDocument &doc, QString *error)
         tables.append(std::move(*table));
         OfficeTables::writeOdtStyles(xml, tables.last(), tables.size());
     }
-    auto paragraphKey = [](const QTextBlock &block) {
-        return qMakePair(block.blockFormatIndex(), block.charFormatIndex());
+    QSet<int> besideTable;
+    for (qsizetype i = 1; i < elements.size(); ++i) {
+        const auto& previous = elements[i - 1].paragraph;
+        if (!elements[i].table || !previous.isValid() || ReferenceFormats::isPictureParagraph(previous)) continue;
+        for (auto it = previous.begin(); !it.atEnd(); ++it) {
+            const auto format = it.fragment().charFormat();
+            if (format.isImageFormat() && ReferenceFormats::options(format.toImageFormat()).wrap)
+                besideTable.insert(previous.position());
+        }
+    }
+    auto paragraphKey = [&](const QTextBlock &block) {
+        QString alignment;
+        if (ReferenceFormats::isPictureParagraph(block)) {
+            const auto image = block.begin().fragment().charFormat().toImageFormat();
+            const auto position = ReferenceFormats::options(image).position;
+            alignment = position == InlineReferences::Placement::Right ? "end"
+                      : position == InlineReferences::Placement::Center ? "center" : "start";
+        }
+        return std::make_tuple(block.blockFormatIndex(), block.charFormatIndex(), alignment,
+                               besideTable.contains(block.position()));
     };
-    QMap<QPair<int, int>, QString> paragraphStyles;
+    QMap<std::tuple<int, int, QString, bool>, QString> paragraphStyles;
     for (auto block = doc.begin(); block.isValid(); block = block.next()) {
         const auto key = paragraphKey(block);
         if (paragraphStyles.contains(key)) continue;
@@ -749,6 +896,8 @@ bool writeOdt(QIODevice *output, const QTextDocument &doc, QString *error)
         xml.writeAttribute("style:name", name);
         xml.writeAttribute("style:family", "paragraph");
         xml.writeEmptyElement("style:paragraph-properties");
+        if (!std::get<2>(key).isEmpty()) xml.writeAttribute("fo:text-align", std::get<2>(key));
+        if (std::get<3>(key)) xml.writeAttribute("fo:keep-with-next", "always");
         xml.writeAttribute("fo:margin-top", QString::number(format.topMargin() * 0.75) + "pt");
         xml.writeAttribute("fo:margin-bottom", QString::number(format.bottomMargin() * 0.75) + "pt");
         if (rule) {
@@ -816,7 +965,7 @@ bool writeOdt(QIODevice *output, const QTextDocument &doc, QString *error)
             const auto run = it.fragment();
             if (!run.isValid()) continue;
             const auto format = run.charFormat();
-            if (format.isImageFormat()) { media.image(xml,format.toImageFormat()); continue; }
+            if (format.isImageFormat()) { media.image(xml,format.toImageFormat(),block); continue; }
             if (!format.anchorHref().isEmpty()) {
                 xml.writeStartElement("text:a");
                 xml.writeAttribute("xlink:type","simple");
@@ -865,6 +1014,17 @@ bool writeOdt(QIODevice *output, const QTextDocument &doc, QString *error)
     auto parts = media.assets;
     parts.insert("mimetype",mime);
     parts.insert("content.xml",content);
+    parts.insert("styles.xml", QByteArrayLiteral(R"(<office:document-styles office:version="1.2"
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+ <office:automatic-styles>
+  <style:page-layout style:name="Page">
+   <style:page-layout-properties fo:page-width="210mm" fo:page-height="297mm" fo:margin="20mm" style:print-orientation="portrait"/>
+  </style:page-layout>
+ </office:automatic-styles>
+ <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="Page"/></office:master-styles>
+</office:document-styles>)"));
     parts.insert("META-INF/manifest.xml",media.manifest());
     return writeParts(output,parts,error);
 }

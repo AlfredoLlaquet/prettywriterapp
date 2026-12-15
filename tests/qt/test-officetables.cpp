@@ -1,10 +1,14 @@
 #include "documentformats.h"
+#include "inlinereferences.h"
 #include "manuscripteditor.h"
 #include "prettytable.h"
 
 #include <QApplication>
 #include <QDomDocument>
+#include <QDir>
 #include <QFile>
+#include <QImage>
+#include <QMap>
 #include <QTemporaryDir>
 #include <archive.h>
 #include <archive_entry.h>
@@ -20,7 +24,7 @@ void require(bool ok, const QString &why)
     }
 }
 
-QByteArray xmlPart(const QString &path, const QByteArray &name)
+QByteArray readPart(const QString &path, const QByteArray &name)
 {
     std::unique_ptr<archive, decltype(&archive_read_free)> zip(archive_read_new(), archive_read_free);
     archive_read_support_format_zip(zip.get());
@@ -36,18 +40,26 @@ QByteArray xmlPart(const QString &path, const QByteArray &name)
     return {};
 }
 
-void writePart(const QString &path, const QByteArray &name, const QByteArray &xml)
+void writeParts(const QString &path, const QMap<QByteArray, QByteArray> &parts)
 {
     std::unique_ptr<archive, decltype(&archive_write_free)> zip(archive_write_new(), archive_write_free);
     archive_write_set_format_zip(zip.get());
     require(archive_write_open_filename(zip.get(), QFile::encodeName(path).constData()) == ARCHIVE_OK, path);
-    std::unique_ptr<archive_entry, decltype(&archive_entry_free)> entry(archive_entry_new(), archive_entry_free);
-    archive_entry_set_pathname(entry.get(), name.constData());
-    archive_entry_set_filetype(entry.get(), AE_IFREG);
-    archive_entry_set_size(entry.get(), xml.size());
-    require(archive_write_header(zip.get(), entry.get()) == ARCHIVE_OK &&
-            archive_write_data(zip.get(), xml.constData(), xml.size()) == xml.size(), "Write externally edited Office XML");
+    for (auto part = parts.cbegin(); part != parts.cend(); ++part) {
+        std::unique_ptr<archive_entry, decltype(&archive_entry_free)> entry(archive_entry_new(), archive_entry_free);
+        archive_entry_set_pathname(entry.get(), part.key().constData());
+        archive_entry_set_filetype(entry.get(), AE_IFREG);
+        archive_entry_set_size(entry.get(), part.value().size());
+        require(archive_write_header(zip.get(), entry.get()) == ARCHIVE_OK &&
+                archive_write_data(zip.get(), part.value().constData(), part.value().size()) == part.value().size(),
+                "Write the edited part of the Office document");
+    }
     require(archive_write_close(zip.get()) == ARCHIVE_OK, path);
+}
+
+void writePart(const QString &path, const QByteArray &name, const QByteArray &xml)
+{
+    writeParts(path, {{name, xml}});
 }
 
 void roundTrip(const QTemporaryDir &directory, bool odt, PrettyTable::Border border)
@@ -66,7 +78,7 @@ void roundTrip(const QTemporaryDir &directory, bool odt, PrettyTable::Border bor
     const auto member = odt ? QByteArrayLiteral("content.xml") : QByteArrayLiteral("word/document.xml");
     const auto path = directory.filePath(odt ? "tables.odt" : "tables.docx");
     require(exportFile(path, format, {}, &editor, &error), error);
-    const auto xml = xmlPart(path, member);
+    const auto xml = readPart(path, member);
     QDomDocument doc;
     require(readFormattedXml(xml, doc), "Valid native Office XML");
     const auto tables = doc.elementsByTagName(odt ? "table:table" : "w:tbl");
@@ -111,13 +123,88 @@ void externallyWidenedCell(const QTemporaryDir &directory, bool odt)
     const auto format = odt ? Format::Odt : Format::Docx;
     QString error;
     require(exportFile(path, format, {}, &editor, &error), error);
-    auto xml = xmlPart(path, member);
+    auto xml = readPart(path, member);
     xml.replace(">X<", QStringLiteral(">🔴<").toUtf8());
     writePart(path, member, xml);
     const auto source = importFile(path, format, {}, &error);
     const auto parsed = PrettyTable::parse(source.split(u'\n'));
     require(parsed && parsed->table.widths == QList<int>{2} && parsed->table.rows[0][0] == QStringLiteral("🔴"),
             "A wide external character widens its native one-position column on import");
+}
+
+void cellPictures(bool odt)
+{
+    using namespace DocumentFormats;
+    QTemporaryDir directory;
+    require(directory.isValid(), "Create a temporary folder for pictures");
+    const QDir folder(directory.path());
+    require(folder.mkpath("North") && folder.mkpath("South"), "Create two picture folders");
+    QImage red(90, 40, QImage::Format_RGB32), blue(45, 60, QImage::Format_RGB32);
+    red.fill(Qt::red);
+    blue.fill(Qt::blue);
+    require(red.save(folder.filePath("North/image.png")) && blue.save(folder.filePath("South/image.png")),
+            "Write two different pictures with the same filename");
+    auto table = *PrettyTable::Table::create(1, 2, 64, PrettyTable::Border::Fine);
+    table.rows[0][0] = "A ● (25%,>,~) North/image.png ○ then ● (60x20,|,-) North/image.png ○.";
+    table.rows[0][1] = "◖Map◗ (https://example.org/map) ● South/image.png ○";
+    ManuscriptEditor writer;
+    writer.setManuscriptFile(folder.filePath("Harbor.pretty.txt"));
+    writer.loadText(table.render().lines.join(u'\n'));
+    const auto path = folder.filePath(odt ? "Harbor.odt" : "Harbor.docx");
+    const auto format = odt ? Format::Odt : Format::Docx;
+    QString error, notice;
+    require(exportFile(path, format, {}, &writer, &error), error);
+
+    // Both pictures claim the same old address. Only the native drawing
+    // references distinguish the red picture from the blue one.
+    const QByteArray body = odt ? "content.xml" : "word/document.xml";
+    const QByteArray prefix = odt ? "Pictures/" : "word/media/";
+    const auto first = prefix + "image1.png", second = prefix + "image2.png";
+    auto content = readPart(path, body);
+    content.replace("North/image.png", "image.png").replace("South/image.png", "image.png");
+    QMap<QByteArray, QByteArray> parts{{body, content}, {first, readPart(path, first)}, {second, readPart(path, second)}};
+    if (!odt) parts.insert("word/_rels/document.xml.rels", readPart(path, "word/_rels/document.xml.rels"));
+    writeParts(path, parts);
+    const auto readCells = [&] {
+        const auto text = importFile(path, format, {}, &error, &notice);
+        require(error.isEmpty(), error);
+        const auto grid = PrettyTable::parse(text.split(u'\n'));
+        require(grid && grid->table.widths == table.widths && grid->table.rows.size() == 1, "Keep the original grid");
+        return grid->table.rows.first();
+    };
+
+    const auto cells = readCells();
+    const auto left = InlineReferences::parse(cells[0]), right = InlineReferences::parse(cells[1]);
+    require(left.size() == 2 && right.size() == 2, "Keep the three pictures and the link in their cells");
+    const auto redFile = left.first().address, blueFile = right.last().address;
+    require(cells[0] == QString(table.rows[0][0]).replace("North/image.png", redFile)
+            && cells[1] == QString(table.rows[0][1]).replace("South/image.png", blueFile),
+            "Preserve text, link, size, alignment and wrapping in both cells");
+    require(QImage(redFile).convertToFormat(QImage::Format_RGB32) == red &&
+            QImage(blueFile).convertToFormat(QImage::Format_RGB32) == blue, "Keep every pixel of each picture");
+    const QDir pictures(folder.filePath("Harbor.images"));
+    require(pictures.entryList(QDir::Files).size() == 2 && readCells() == cells, "Reuse only identical pictures");
+    require(blue.save(redFile), "Simulate someone replacing one of the extracted pictures");
+    const auto changed = readCells();
+    const auto newRed = InlineReferences::parse(changed[0]).first().address;
+    require(newRed != redFile && QImage(newRed).convertToFormat(QImage::Format_RGB32) == red
+            && QImage(redFile).convertToFormat(QImage::Format_RGB32) == blue && changed[1] == cells[1],
+            "Keep the writer's replacement and extract the original to an unused path");
+    require(readCells() == changed && pictures.entryList(QDir::Files).size() == 3, "Reuse the verified second path");
+
+    require(blue.save(folder.filePath("image.png")), "Place an unrelated picture near the received document");
+    for (bool damaged : {true, false}) {
+        if (damaged) parts[first].truncate(32);
+        else parts.remove(first);
+        writeParts(path, parts);
+        const auto partial = readCells();
+        const auto missing = InlineReferences::parse(partial[0]);
+        require(notice.contains("Placeholders") && missing.size() == 2 && partial[1] == cells[1],
+                "A damaged or missing picture leaves all other pictures and links intact");
+        require(!InlineReferences::resolve(missing.first().address, path).isLocalFile() &&
+                !InlineReferences::resolve(missing.last().address, path).isLocalFile(),
+                "A placeholder must never resolve to the unrelated local picture");
+    }
 }
 
 void relativeOdt(const QTemporaryDir &directory)
@@ -153,6 +240,8 @@ int main(int argc, char **argv)
             roundTrip(dir, odt, style);
     externallyWidenedCell(dir, false);
     externallyWidenedCell(dir, true);
+    cellPictures(false);
+    cellPictures(true);
     relativeOdt(dir);
     std::puts("Editable Office tables, native borders, unequal widths, cell formatting and external edits passed.");
 }

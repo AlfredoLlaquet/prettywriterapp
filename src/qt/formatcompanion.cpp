@@ -27,9 +27,9 @@ bool readFile(const QString& p, QByteArray& contents, QString* err)
 {
     QFile file(p);
     if (!file.open(QIODevice::ReadOnly))
-        return fail(err, file.errorString());
+        return fail(err, QObject::tr("Cannot open %1. %2").arg(p, file.errorString()));
     contents = file.readAll();
-    return file.error() == QFileDevice::NoError || fail(err, file.errorString());
+    return file.error() == QFileDevice::NoError || fail(err, QObject::tr("Cannot read %1. %2").arg(p, file.errorString()));
 }
 QByteArray digest(QByteArray text)
 {
@@ -173,16 +173,18 @@ bool installNew(const QString &path, const QByteArray &bytes, QString *error)
 }
 }
 
-QString FormatCompanion::occupiedMember(const QString &path)
+QStringList FormatCompanion::occupiedMembers(const QString &path, bool includeManuscript)
 {
-    QStringList files{path, path + ".companions-pending"};
-    for (const auto &suffix : allowedSuffixes)
-        files.append(ManuscriptPath::companion(path, suffix));
-    for (const auto &file : files) {
+    QStringList files;
+    auto check = [&](const QString &file) {
         const QFileInfo info(file);
-        if (info.exists() || info.isSymLink()) return file;
-    }
-    return {};
+        if (info.exists() || info.isSymLink()) files.append(file);
+    };
+    if (includeManuscript) check(path);
+    check(path + ".companions-pending");
+    for (const auto &suffix : allowedSuffixes)
+        check(ManuscriptPath::companion(path, suffix));
+    return files;
 }
 
 bool FormatCompanion::canCarry(const QString& source, const QVector<Sidecar>& captured, bool copying, QString* error)
@@ -205,10 +207,12 @@ bool FormatCompanion::canCarry(const QString& source, const QVector<Sidecar>& ca
 bool FormatCompanion::stage(const QString& path, const QByteArray& text,
     const QVector<Sidecar>& companions, bool copying, QString* error, bool requireUnused)
 {
-    if (requireUnused) {
-        const auto occupied = occupiedMember(path);
+    const bool newCompanions = copying || requireUnused;
+    if (newCompanions) {
+        const auto occupied = occupiedMembers(path, requireUnused);
         if (!occupied.isEmpty())
-            return fail(error, QObject::tr("%1 already exists. Choose a new name for the imported manuscript.").arg(occupied));
+            return fail(error, QObject::tr("These files already exist. Choose a different manuscript name to keep them separate.\n%1")
+                                   .arg(occupied.join(u'\n')));
     }
     std::optional<QByteArray> original;
     if (!readOptional(path, original, error)) return false;
@@ -218,21 +222,24 @@ bool FormatCompanion::stage(const QString& path, const QByteArray& text,
     for (const auto& entry : companions) {
         if (!allowedSuffixes.contains(entry.suffix))
             return fail(error, QObject::tr("Unknown companion %1.").arg(entry.suffix));
-        if (!copying && entry.opened == entry.value) continue;
+        if (!newCompanions && entry.opened == entry.value) continue;
         const QString file = ManuscriptPath::companion(path, entry.suffix);
         std::optional<QByteArray> disk;
         if (!readOptional(file, disk, error)) return false;
-        if (requireUnused && disk)
-            return fail(error, QObject::tr("%1 appeared during the import. Choose another filename.").arg(file));
+        if (newCompanions && disk)
+            return fail(error, QObject::tr("%1 appeared during the save. Choose another filename.").arg(file));
         if (disk == entry.value) continue;
-        if ((copying && disk) || (!copying && disk != entry.opened))
+        if (!newCompanions && disk != entry.opened)
             return fail(error, QObject::tr("%1 changed or belongs to the destination manuscript. Choose another filename or reload.").arg(file));
         changes.insert(entry.suffix, QJsonObject{{"before", fingerprint(disk)}, {"data", QString::fromLatin1(entry.value.toBase64())}});
     }
     QJsonObject record{{"version", 1}, {"before", original ? QJsonValue(QString::fromLatin1(digest(*original))) : QJsonValue(QJsonValue::Null)},
         {"after", QString::fromLatin1(digest(text))}, {"companions", changes}};
     if (requireUnused) record.insert("newManuscript", true);
-    return write(path + ".companions-pending", QJsonDocument(record).toJson(), error);
+    // A copy may replace an existing manuscript, but every unlisted
+    // companion must remain absent even if recovery resumes after a crash.
+    if (newCompanions) record.insert("newCompanions", true);
+    return installNew(path + ".companions-pending", QJsonDocument(record).toJson(), error);
 }
 
 bool FormatCompanion::finish(const QString& path, QString* error)
@@ -248,27 +255,37 @@ bool FormatCompanion::finish(const QString& path, QString* error)
         return fail(error, QObject::tr("Invalid conversion record for %1. Its files were preserved.").arg(path));
 
     const QJsonValue current = manuscript ? QJsonValue(QString::fromLatin1(digest(*manuscript))) : QJsonValue(QJsonValue::Null);
-    if (current == record.value("after")) {
-        const auto changes = record.value("companions").toObject();
-        // Preflight every sidecar before publishing any remaining part. Restarting
-        // after any completed replacement accepts its new bytes as already done.
-        QVector<QPair<QString, QByteArray>> pending;
-        std::vector<std::unique_ptr<QLockFile>> locks;
-        const bool fresh = record.value("newManuscript").toBool();
-        if (fresh) {
-            // An initially absent companion must not attach to the imported
-            // manuscript if another process created it while this save ran.
-            for (const auto &suffix : allowedSuffixes) {
-                if (changes.contains(suffix)) continue;
-                const QString file = ManuscriptPath::companion(path, suffix);
-                auto lock = std::make_unique<QLockFile>(file + ".lock");
-                if (!lock->tryLock(0)) return fail(error, QObject::tr("Another editor is updating %1.").arg(file));
-                locks.push_back(std::move(lock));
-                const QFileInfo info(file);
-                if (info.exists() || info.isSymLink())
-                    return fail(error, QObject::tr("%1 appeared during the import. Its contents and the recovery record were preserved.").arg(file));
-            }
+    const auto changes = record.value("companions").toObject();
+    const bool fresh = record.value("newCompanions").toBool() || record.value("newManuscript").toBool();
+    std::vector<std::unique_ptr<QLockFile>> locks;
+    auto lockMember = [&](const QString &file) {
+        auto lock = std::make_unique<QLockFile>(file + ".lock");
+        if (!lock->tryLock(0)) return fail(error, ManuscriptPath::lockError(file, lock->error()));
+        locks.push_back(std::move(lock));
+        return true;
+    };
+    QStringList absent;
+    if (fresh) {
+        for (const auto &suffix : allowedSuffixes) {
+            if (changes.contains(suffix)) continue;
+            const QString file = ManuscriptPath::companion(path, suffix);
+            if (!lockMember(file)) return false;
+            absent.append(file);
         }
+    }
+    auto stillAbsent = [&] {
+        for (const auto &file : absent) {
+            const QFileInfo info(file);
+            if (info.exists() || info.isSymLink())
+                return fail(error, QObject::tr("%1 appeared during the save. Pretty Writer kept that file and the recovery record. Move the unexpected file before retrying.").arg(file));
+        }
+        return true;
+    };
+    if (!stillAbsent()) return false;
+    if (current == record.value("after")) {
+        // Check every companion before publishing any remaining part. On
+        // restart, an already installed file will contain the saved bytes.
+        QVector<QPair<QString, QByteArray>> pending;
         for (auto it = changes.begin(); it != changes.end(); ++it) {
             auto change = it.value().toObject();
             const auto previous = change.value("before");
@@ -277,9 +294,7 @@ bool FormatCompanion::finish(const QString& path, QString* error)
                 || !(previous.isNull() || previous.toString().size() == 64))
                 return fail(error, QObject::tr("Invalid companion in the conversion record for %1.").arg(path));
             const QString file = ManuscriptPath::companion(path, it.key());
-            auto lock = std::make_unique<QLockFile>(file + ".lock");
-            if (!lock->tryLock(0)) return fail(error, QObject::tr("Another editor is updating %1. Retry the save.").arg(file));
-            locks.push_back(std::move(lock));
+            if (!lockMember(file)) return false;
             std::optional<QByteArray> disk;
             if (!readOptional(file, disk, error)) return false;
             if (disk == data.decoded) continue;
@@ -293,6 +308,7 @@ bool FormatCompanion::finish(const QString& path, QString* error)
         }
     } else if (current != record.value("before"))
         return fail(error, QObject::tr("The manuscript changed during conversion. Its recovery record was preserved."));
+    if (!stillAbsent()) return false;
     return QFile::remove(journal) || fail(error, QObject::tr("Could not clear the completed conversion record for %1.").arg(path));
 }
 
@@ -300,6 +316,6 @@ bool FormatCompanion::recover(const QString& path, QString* error)
 {
     if (path.isEmpty() || !QFileInfo::exists(path + ".companions-pending")) return true;
     QLockFile lock(path + ".companions-write.lock");
-    if (!lock.tryLock(0)) return fail(error, QObject::tr("Another save is completing %1.").arg(path));
+    if (!lock.tryLock(0)) return fail(error, ManuscriptPath::lockError(path, lock.error()));
     return finish(path, error);
 }

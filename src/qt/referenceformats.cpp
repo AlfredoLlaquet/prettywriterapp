@@ -9,14 +9,50 @@
 #include "manuscripteditor.h"
 #include "manuscriptlinks.h"
 #include <QPainter>
+#include <QPalette>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextTable>
 #include <QXmlStreamWriter>
 #include <QTextLayout>
 #include <algorithm>
 
 using namespace InlineReferences;
 namespace ReferenceFormats {
+QPalette printPalette()
+{
+    QPalette paper;
+    paper.setColor(QPalette::Base, Qt::white);
+    paper.setColor(QPalette::AlternateBase, Qt::white);
+    paper.setColor(QPalette::Mid, QColor("#727272"));
+    paper.setColor(QPalette::Text, Qt::black);
+    paper.setColor(QPalette::Link, QColor("#174c88"));
+    paper.setColor(QPalette::LinkVisited, QColor("#663577"));
+    return paper;
+}
+
+bool isPictureParagraph(const QTextBlock& block)
+{
+    return block.length() == 2 && !block.begin().atEnd() && block.begin().fragment().charFormat().isImageFormat();
+}
+
+qreal availableWidth(const QTextCursor& cursor, qreal page, qreal cellPadding)
+{
+    const auto* table = cursor.currentTable();
+    if (!table) return page;
+    const int column = table->cellAt(cursor).column();
+    const auto columns = table->format().columnWidthConstraints();
+    if (column < 0 || column >= columns.size()) return page;
+    return qMax(1., columns[column].value(page) - 2 * cellPadding);
+}
+
+QSizeF pictureSize(const QTextDocument& document, const QTextImageFormat& image, qreal available)
+{
+    const auto size = image.boolProperty(ImageUnavailableProperty) ? QSizeF{}
+        : QSizeF(document.resource(QTextDocument::ImageResource, QUrl(image.name())).value<QImage>().size());
+    return options(image).size(size, available);
+}
+
 QList<Span> spans(const QString& source, const PrettyText::Line& parsed)
 {
     QList<Span> result;
@@ -71,7 +107,7 @@ void insert(QTextCursor& cursor, const QString& words, QTextCharFormat format, c
         pixels = QImage(360,128,QImage::Format_ARGB32_Premultiplied);
         pixels.fill(Qt::white);
         QPainter p(&pixels);
-        ManuscriptImages::draw(p,{0,0,360,128},{},ref.address,QPalette());
+        ManuscriptImages::draw(p,{0,0,360,128},{},ref.address,printPalette());
     }
     cursor.document()->addResource(QTextDocument::ImageResource,QUrl(img.name()),pixels);
     cursor.insertImage(img);

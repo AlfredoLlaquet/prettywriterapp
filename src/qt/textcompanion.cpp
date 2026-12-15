@@ -60,7 +60,7 @@ bool TextCompanion::publish(const QByteArray &next, QString *error)
     const QString path = sidecarPath();
     QLockFile lock(path + QStringLiteral(".lock"));
     if (!lock.tryLock(0))
-        return fail(error, QStringLiteral("Cannot lock %1. Check the directory and retry.").arg(path));
+        return fail(error, ManuscriptPath::lockError(path, lock.error()));
 
     std::optional<QByteArray> disk;
     if (!readBytes(path, disk, error)) return false;
@@ -119,18 +119,20 @@ bool TextCompanion::saveAs(const QString &newPath, QString *error)
         return fail(error, QStringLiteral("Choose a manuscript filename before saving the %1 file.").arg(suffix_));
     if (target == manuscript_) return flush(error);
 
-    if (unreadable_) {
-        const QString source = sidecarPath();
-        // The manuscript has already moved. Its source companion could not be
-        // read, so preserve either existing sidecar and report the failed copy.
-        if (!openManuscript(target, error)) return false;
-        return fail(error, QStringLiteral("Source file %1 could not be read for copying.").arg(source));
-    }
-    if (!pending_ && !baseline_)
-        return openManuscript(target, error);
+    if (unreadable_)
+        return fail(error, QStringLiteral("Source file %1 could not be read for copying.").arg(sidecarPath()));
 
+    // The worker has already adopted any companion in its snapshot. A
+    // missing list must stay empty, even if a file appeared afterwards.
+    const bool empty = !pending_ && !baseline_;
     manuscript_ = target;
     baseline_.reset();
+    if (empty) {
+        const QFileInfo unexpected(sidecarPath());
+        if (unexpected.exists() || unexpected.isSymLink())
+            return fail(error, QStringLiteral("%1 already exists. Use Save As to choose another manuscript name.").arg(sidecarPath()));
+        return true;
+    }
     pending_ = true;
     return flush(error);
 }

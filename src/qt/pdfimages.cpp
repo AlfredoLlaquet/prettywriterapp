@@ -1,4 +1,6 @@
 #include "referenceformats.h"
+#include "formattables.h"
+#include <QPalette>
 #include <QTextDocument>
 #include <QFontMetricsF>
 #include <QTextDocumentFragment>
@@ -7,17 +9,6 @@
 
 namespace ReferenceFormats {
 namespace {
-qreal textWidth(const QTextCursor& cursor, qreal page)
-{
-    const auto* table = cursor.currentTable();
-    if (!table) return page;
-    const auto cell = table->cellAt(cursor);
-    const auto layout = table->format();
-    const auto columns = layout.columnWidthConstraints();
-    if (cell.column() < 0 || cell.column() >= columns.size()) return page;
-    return qMax(1.,columns[cell.column()].value(page) - 2*layout.cellPadding());
-}
-
 void centeredWrap(QTextCursor cursor, const QTextImageFormat& image, qreal available)
 {
     const qreal gap = 4;
@@ -72,11 +63,28 @@ void centeredWrap(QTextCursor cursor, const QTextImageFormat& image, qreal avail
 
 void preparePdf(QTextDocument& doc, qreal available)
 {
+    DocumentFormats::containPicturesBeforePdfTables(doc);
     struct Picture { int position; QTextImageFormat image; };
     QList<Picture> pictures;
+    QList<QPair<int, int>> links;
     for (auto block=doc.begin(); block.isValid(); block=block.next()) for (auto it=block.begin(); !it.atEnd(); ++it) {
         const auto fragment = it.fragment();
-        if (fragment.charFormat().isImageFormat()) pictures.append({fragment.position(),fragment.charFormat().toImageFormat()});
+        if (fragment.charFormat().isImageFormat()) {
+            for (int i = 0; i < fragment.length(); ++i)
+                pictures.append({fragment.position() + i, fragment.charFormat().toImageFormat()});
+        } else if (!fragment.charFormat().anchorHref().isEmpty()) {
+            links.append({fragment.position(), fragment.length()});
+        }
+    }
+    // The exported document uses plain text runs for links. Qt draws them
+    // with the normal text color unless the run specifies its own ink.
+    QTextCharFormat link;
+    link.setForeground(printPalette().link());
+    for (const auto& range : links) {
+        QTextCursor cursor(&doc);
+        cursor.setPosition(range.first);
+        cursor.setPosition(range.first + range.second, QTextCursor::KeepAnchor);
+        cursor.mergeCharFormat(link);
     }
     available = qMax(1.,available-2*doc.documentMargin());
     for (auto it=pictures.crbegin(); it!=pictures.crend(); ++it) {
@@ -85,16 +93,15 @@ void preparePdf(QTextDocument& doc, qreal available)
         const auto before = cursor.blockFormat();
         auto img = it->image;
         const auto opt = options(img);
-        const auto width = textWidth(cursor,available);
-        if (!opt.pixels.isValid() && img.width()>0 && img.height()>0) {
-            const auto actual = doc.resource(QTextDocument::ImageResource,QUrl(img.name())).value<QImage>();
-            const auto size = opt.size(img.boolProperty(ImageUnavailableProperty) ? QSizeF{} : QSizeF(actual.size()),width);
-            img.setWidth(size.width());
-            img.setHeight(size.height());
-        }
+        const auto* table = cursor.currentTable();
+        const auto width = availableWidth(cursor, available, table ? table->format().cellPadding() : 0);
+        const auto size = pictureSize(doc, img, width);
+        img.setWidth(size.width());
+        img.setHeight(size.height());
+        const bool wrap = opt.wrap && !isPictureParagraph(cursor.block());
         cursor.deleteChar();
-        if (opt.wrap && opt.position == InlineReferences::Placement::Center) { centeredWrap(cursor,img,width); continue; }
-        if (opt.wrap) {
+        if (wrap && opt.position == InlineReferences::Placement::Center) { centeredWrap(cursor,img,width); continue; }
+        if (wrap) {
             cursor.insertImage(img,opt.position == InlineReferences::Placement::Right ? QTextFrameFormat::FloatRight : QTextFrameFormat::FloatLeft);
             continue;
         }

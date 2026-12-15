@@ -13,13 +13,18 @@ namespace DocumentFormats::OfficeXml {
 QString local(const QDomElement &element);
 QString attr(const QDomElement &element, const QString &name);
 QDomElement child(const QDomElement &parent, const QString &name);
+double points(QString size);
+using OdtStyles = QHash<QString, QDomElement>;
+QString odtProperty(const OdtStyles &styles, QString name, const QString &group, const QString &property,
+                    const QString &general = {});
 }
 
 namespace DocumentFormats::OfficeTables {
 
 using ParagraphWriter = std::function<void(const QTextBlock &)>;
 using CellReader = std::function<QString(const QDomElement &)>;
-using OdtStyles = QHash<QString, QDomElement>;
+using OfficeXml::OdtStyles;
+inline constexpr qreal cellPaddingPoints = 4;
 
 void writeWord(QXmlStreamWriter &xml, const QTextTable &frame, const PrettyTable::Table &table,
                const ParagraphWriter &paragraph);

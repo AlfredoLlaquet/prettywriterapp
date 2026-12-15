@@ -16,6 +16,7 @@
 #include "manuscripttext.h"
 #include "preferences.h"
 #include "searchpanel.h"
+#include "savedestination.h"
 #include "spellcheck.h"
 #include "synonympanel.h"
 #include "synonymwriting.h"
@@ -25,21 +26,19 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QGridLayout>
-#include <QLabel>
 #include <QRegularExpression>
 #include <QScopedValueRollback>
 #include <QTextBlock>
 #include <QTimer>
 
 namespace {
-QString unusedImportPath(const QString &preferred)
+QString unusedManuscriptPath(const QString &preferred, const std::function<bool(const QString &)> &available)
 {
-    if (FormatCompanion::occupiedMember(preferred).isEmpty()) return preferred;
+    if (available(preferred)) return preferred;
     const QString stem = preferred.chopped(QStringLiteral(".pretty.txt").size());
     for (int copy = 2; ; ++copy) {
         const QString name = stem + QStringLiteral(" (%1).pretty.txt").arg(copy);
-        if (FormatCompanion::occupiedMember(name).isEmpty()) return name;
+        if (available(name)) return name;
     }
 }
 
@@ -47,41 +46,6 @@ QString importDraftKey(const QString &draft)
 {
     return QStringLiteral("imported-drafts/") + QFileInfo(draft).fileName();
 }
-
-class SaveManuscriptDialog final : public QFileDialog {
-public:
-    SaveManuscriptDialog(QWidget *parent, const QString &title, bool requireNew)
-        : QFileDialog(parent, title), requireNew_(requireNew) {}
-
-    void accept() override
-    {
-        const QString candidate = selectedFiles().value(0);
-        if (!candidate.isEmpty() && !QFileInfo(candidate).isDir()) {
-            const QString native = ManuscriptPath::nativeName(candidate);
-            if (requireNew_) {
-                const auto occupied = FormatCompanion::occupiedMember(native);
-                if (!occupied.isEmpty()) {
-                    if (!notice_) {
-                        notice_ = new QLabel(this);
-                        notice_->setWordWrap(true);
-                        notice_->setTextFormat(Qt::PlainText);
-                        auto *grid = qobject_cast<QGridLayout *>(layout());
-                        if (grid) grid->addWidget(notice_, grid->rowCount(), 0, 1, grid->columnCount());
-                    }
-                    notice_->setText(tr("%1 already exists. A free name is suggested for the imported manuscript and its files.")
-                                     .arg(QFileInfo(occupied).fileName()));
-                    selectFile(unusedImportPath(native));
-                    return;
-                }
-            }
-            if (native != candidate) selectFile(native);
-        }
-        QFileDialog::accept(); // Qt confirms overwriting the final, normalized name.
-    }
-private:
-    bool requireNew_;
-    QLabel *notice_ = nullptr;
-};
 
 QWidget *makePanelContainer(ManuscriptEditor *editor, MainWindow *window)
 {
@@ -161,6 +125,9 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
             }
         }
         if (path == store_->path()) {
+            // The store completes requests in order. Only publishing a named
+            // manuscript resolves a save failure, even if a draft succeeded.
+            saveProblem_.clear();
             savedFeedback_.start(1600);
             const bool converted = pendingLegacy_;
             pendingLegacy_ = false;
@@ -196,12 +163,13 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
     store_->documentLabel = [this] { return label(); };
     store_->onChanged = [this] { changed(); if (host_->workspaceChanged) host_->workspaceChanged(false); };
     store_->onError = [this](const QString &error) {
-        pendingSavePath_.clear();
+        if (!store_->hasQueuedSaveAs()) pendingSavePath_.clear();
         if (host_->closingSession_ == this) {
             host_->selectSession(this);
             host_->cancelClose();
         }
-        showNotice(error);
+        saveProblem_ = error;
+        if (host_->active_ == this) host_->updateFooter();
     };
     store_->onPathChanged = [this](const QString &, const QString &target) {
         editor_->setManuscriptFile(target);
@@ -437,6 +405,7 @@ void ManuscriptSession::setStatusMessage(const QString &message)
 
 void ManuscriptSession::showNotice(const QString &message)
 {
+    if (message.isEmpty()) saveProblem_.clear();
     noticeMessage_ = message;
     if (host_->active_ == this) host_->updateFooter();
 }
@@ -461,12 +430,45 @@ void ManuscriptSession::chooseFile(bool saving)
             return;
         }
     }
-    QFileDialog *dialog = saving ? new SaveManuscriptDialog(editor_, tr("Save Manuscript As"), !suggestedImportPath_.isEmpty())
-                                 : new QFileDialog(editor_, tr("Open Manuscript"));
-    if (saving) dialog->setOption(QFileDialog::DontUseNativeDialog);
+    auto *dialog = new SaveDestinationDialog(editor_, saving ? tr("Save Manuscript As") : tr("Open Manuscript"));
+    auto available = [](const QString &name) {
+        return !MainWindow::findOpen(name) && FormatCompanion::occupiedMembers(name, true).isEmpty();
+    };
+    if (saving) {
+        dialog->setOption(QFileDialog::DontUseNativeDialog);
+        dialog->checkName = [this, available](const QString &entered, QString *message) {
+            const QString name = ManuscriptPath::nativeName(entered);
+            if (!host_->canWritePath(this, name)) {
+                *message = tr("%1 is already open in Pretty Writer. Choose another filename.").arg(name);
+                return name;
+            }
+            if (!ManuscriptPath::same(path(), name)) {
+                const auto occupied = FormatCompanion::occupiedMembers(name, !suggestedImportPath_.isEmpty());
+                if (!occupied.isEmpty()) {
+                    *message = tr("These files already exist. Use the suggested name or enter another name to keep them separate.\n%1")
+                                   .arg(occupied.join(u'\n'));
+                    return unusedManuscriptPath(name, available);
+                }
+            }
+            return name;
+        };
+    }
     chooser_ = dialog;
-    connect(dialog, &QDialog::finished, this, [this, dialog] {
+    connect(dialog, &QDialog::finished, this, [this, dialog, saving](int result) {
         if (chooser_ == dialog) chooser_.clear();
+        // Wait until Qt has hidden Open. Returning focus to the window
+        // that launched it can steal the next keystroke from another tab.
+        if (!saving && result == QDialog::Accepted) {
+            QPointer<ManuscriptSession> last;
+            for (const auto &file : dialog->selectedFiles()) {
+                auto *open = MainWindow::findOpen(file);
+                if (host_->openDocumentInTab(file)) last = open ? open : host_->active_;
+            }
+            if (last) {
+                if (last->host_->active_ == last) last->host_->activateManuscript(false);
+                return;
+            }
+        }
         if (host_->active_ == this) host_->restoreEditorFocus(dialog);
     });
     dialog->setAttribute(Qt::WA_DeleteOnClose);
@@ -476,17 +478,15 @@ void ManuscriptSession::chooseFile(bool saving)
     dialog->setNameFilters({tr("Pretty Writer™ manuscripts (*.pretty.txt)"), tr("All files (*)")});
     if (saving && !suggestedImportPath_.isEmpty()) {
         dialog->setDirectory(QFileInfo(suggestedImportPath_).absolutePath());
-        dialog->selectFile(QFileInfo(unusedImportPath(suggestedImportPath_)).fileName());
+        dialog->selectFile(QFileInfo(unusedManuscriptPath(suggestedImportPath_, available)).fileName());
     } else {
         if (!path().isEmpty()) dialog->setDirectory(QFileInfo(path()).absolutePath());
         if (saving) dialog->selectFile(path().isEmpty()
             ? (editor_->model().isGeneric() ? "Manuscript.pretty.txt" : "Crumbs.pretty.txt")
             : QFileInfo(path()).fileName());
     }
-    if (!saving) connect(dialog, &QFileDialog::filesSelected, this, [this](const QStringList &files) {
-        for (const auto &file : files) host_->openDocumentInTab(file);
-    });
-    if (saving) connect(dialog, &QFileDialog::fileSelected, this, [this](const QString &name) {
+    if (saving) connect(dialog, &QFileDialog::fileSelected, this, [this](const QString &chosen) {
+        const QString name = ManuscriptPath::nativeName(chosen);
         if (!host_->canWritePath(this, name)) {
             store_->keepEditing();
             if (host_->closingSession_ == this) host_->cancelClose();

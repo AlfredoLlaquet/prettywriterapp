@@ -1,11 +1,13 @@
 #include "officemedia.h"
 #include "referenceformats.h"
+#include "officetables.h"
+#include <QTextCursor>
 #include <QBuffer>
 #include <QCryptographicHash>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
-#include <QSaveFile>
 #include <QTextDocument>
 #include <QUrl>
 
@@ -20,7 +22,10 @@ QString wrap(const ImageOptions& o)
 {
     return !o.wrap ? "none" : o.position == Placement::Center ? "parallel" : o.position == Placement::Right ? "left" : "right";
 }
-QString styleKey(const ImageOptions& o) { return position(o.position) + u'/' + wrap(o); }
+QString styleKey(const ImageOptions& o, bool onLine)
+{
+    return onLine ? QStringLiteral("inline") : position(o.position) + u'/' + wrap(o);
+}
 const auto drawingNs = QStringLiteral("http://schemas.openxmlformats.org/drawingml/2006/");
 void element(QXmlStreamWriter& xml, const QString& tag, std::initializer_list<QPair<QString,QString>> attrs)
 {
@@ -75,20 +80,34 @@ void Writer::odtStyles(QXmlStreamWriter& xml)
         const auto format = it.fragment().charFormat();
         if (!format.isImageFormat()) continue;
         const auto o = ReferenceFormats::options(format.toImageFormat());
-        const auto key = styleKey(o);
+        const bool onLine = ReferenceFormats::isPictureParagraph(block);
+        const auto key = styleKey(o, onLine);
         if (styles_.contains(key)) continue;
         const QString name = QStringLiteral("Image%1").arg(styles_.size()+1);
         styles_.insert(key,name);
         xml.writeStartElement("style:style");
         xml.writeAttribute("style:name",name);
         xml.writeAttribute("style:family","graphic");
-        element(xml,"style:graphic-properties",{{"style:wrap",wrap(o)},{"style:horizontal-pos",position(o.position)},
-            {"style:horizontal-rel","paragraph-content"},{"style:vertical-pos","top"},{"style:vertical-rel","line"}});
+        // A picture by itself occupies a line of its own. For a floating picture,
+        // allow text beside it only in its own paragraph. Writer then starts
+        // the next paragraph or table below both the picture and the text.
+        if (onLine) {
+            element(xml,"style:graphic-properties",{{"style:wrap","none"},
+                {"style:vertical-pos","top"},{"style:vertical-rel","baseline"}});
+        } else {
+            xml.writeEmptyElement("style:graphic-properties");
+            xml.writeAttribute("style:wrap",wrap(o));
+            if (o.wrap) xml.writeAttribute("style:number-wrapped-paragraphs","1");
+            xml.writeAttribute("style:horizontal-pos",position(o.position));
+            xml.writeAttribute("style:horizontal-rel","paragraph-content");
+            xml.writeAttribute("style:vertical-pos","top");
+            xml.writeAttribute("style:vertical-rel","char");
+        }
         xml.writeEndElement();
     }
 }
 
-void Writer::image(QXmlStreamWriter& xml, const QTextImageFormat& img)
+void Writer::image(QXmlStreamWriter& xml, const QTextImageFormat& img, const QTextBlock& block)
 {
     const auto src = ReferenceFormats::imageSource(img);
     const auto o = ReferenceFormats::options(img);
@@ -98,12 +117,19 @@ void Writer::image(QXmlStreamWriter& xml, const QTextImageFormat& img)
         xml.writeStartElement("draw:frame");
         xml.writeAttribute("pw:address",src);
         xml.writeAttribute("pw:options",o.notation());
+        if (name.isEmpty()) xml.writeAttribute("pw:linked","true");
         xml.writeAttribute("draw:name","Picture"+id);
-        xml.writeAttribute("draw:style-name",styles_.value(styleKey(o)));
-        xml.writeAttribute("text:anchor-type","char");
-        xml.writeAttribute("svg:width",QString::number(img.width()/96.,'f',5)+"in");
-        xml.writeAttribute("svg:height",QString::number(img.height()/96.,'f',5)+"in");
-        if (o.percent) xml.writeAttribute("style:rel-width",QString::number(o.percent)+u'%');
+        const bool onLine = ReferenceFormats::isPictureParagraph(block);
+        xml.writeAttribute("draw:style-name",styles_.value(styleKey(o, onLine)));
+        xml.writeAttribute("text:anchor-type",onLine ? "as-char" : "char");
+        // Resolve percentages once, against the same A4 margins and cell
+        // padding specified in this copy. A second relative width would
+        // let the reader stretch the frame without changing its height.
+        const auto available = ReferenceFormats::availableWidth(QTextCursor(block), ReferenceFormats::pageWidth,
+            DocumentFormats::OfficeTables::cellPaddingPoints * 96. / 72.);
+        const auto size = ReferenceFormats::pictureSize(document_, img, available);
+        xml.writeAttribute("svg:width",QString::number(size.width()/96.,'f',5)+"in");
+        xml.writeAttribute("svg:height",QString::number(size.height()/96.,'f',5)+"in");
         element(xml,"draw:image",{{"xlink:href",name.isEmpty()?src:QStringLiteral("Pictures/")+name},
                 {"xlink:type","simple"},{"xlink:show","embed"},{"xlink:actuate","onLoad"}});
         xml.writeTextElement("svg:title",src);
@@ -187,9 +213,16 @@ QByteArray Writer::manifest() const
     };
     entry("/","application/vnd.oasis.opendocument.text");
     entry("content.xml","text/xml");
+    entry("styles.xml","text/xml");
     for (auto it=assets.cbegin(); it!=assets.cend(); ++it) entry(it.key(),"image/png");
     xml.writeEndElement();
     return data;
+}
+
+QString pictureFolder(const QString &archivePath)
+{
+    const QFileInfo archive(archivePath);
+    return archive.absoluteDir().absoluteFilePath(archive.completeBaseName() + ".images");
 }
 
 QString extract(const QString& archivePath, const QByteArray& bytes)
@@ -199,17 +232,28 @@ QString extract(const QString& archivePath, const QByteArray& bytes)
     buffer.setData(bytes);
     buffer.open(QIODevice::ReadOnly);
     QImageReader reader(&buffer);
-    if (!reader.canRead()) return {};
     const auto suffix = reader.format().toLower();
-    if (suffix.isEmpty() || suffix.contains('/') || suffix.contains('\\')) return {};
-    const QFileInfo archive(archivePath);
-    const auto path = archive.absoluteDir().absoluteFilePath(archive.completeBaseName()+".images");
-    if (!QDir().mkpath(path)) return {};
-    const auto digest = QCryptographicHash::hash(bytes,QCryptographicHash::Sha256).toHex();
-    const QString file = QDir(path).filePath(QString::fromLatin1(digest)+u'.'+QString::fromLatin1(suffix));
-    if (QFileInfo::exists(file)) return file;
-    QSaveFile out(file);
-    if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit()) return {};
-    return file;
+    // A truncated picture can still have a recognizable header.
+    if (suffix.isEmpty() || suffix.contains('/') || suffix.contains('\\') || reader.read().isNull()) return {};
+    const auto path = pictureFolder(archivePath);
+    if (QFileInfo(path).isSymLink() || !QDir().mkpath(path)) return {};
+    const auto digest = QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
+    const auto extension = u'.' + QString::fromLatin1(suffix);
+    for (int copy = 1; ; ++copy) {
+        const auto name = copy == 1 ? digest : digest + u'-' + QString::number(copy);
+        QFile picture(QDir(path).filePath(name + extension));
+        // A writer may have replaced a previously extracted picture. Never
+        // replace it, even if it appeared just as this import started.
+        if (picture.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+            if (picture.write(bytes) == bytes.size() && picture.flush()) return picture.fileName();
+            picture.remove();
+            return {};
+        }
+        const QFileInfo existing(picture);
+        if (existing.isSymLink()) continue;
+        if (!existing.exists()) return {};
+        if (existing.isFile() && existing.size() == bytes.size() && picture.open(QIODevice::ReadOnly)
+            && picture.readAll() == bytes) return picture.fileName();
+    }
 }
 }

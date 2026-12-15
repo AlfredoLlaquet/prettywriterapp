@@ -1,8 +1,10 @@
 """Known external documents in, independently interpreted file contents out."""
 import argparse
+import hashlib
 from html.parser import HTMLParser
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -198,12 +200,103 @@ def title_exports(binary, out, home, env, failed):
                     print(case, repr(error), file=sys.stderr)
 
 
+def test_export_names(binary, work, env):
+    """Replace the entire suggestion and read the actual file left on disk."""
+    work.mkdir()
+    manuscript = work / "Original.pretty.txt"
+    manuscript.write_text(SOURCE, encoding="utf-8")
+    for fmt, filter_name in FORMATS.items():
+        if fmt == "rtf":
+            continue
+        extension = "txt" if fmt == "fixed" else fmt
+        names = [("Plan", "Plan." + extension), ("Plan.v2", "Plan.v2." + extension)]
+        if fmt in ("html", "md"):
+            alternative = "Chapter.htm" if fmt == "html" else "Chapter.markdown"
+            names.append((alternative, alternative))
+        for entered, expected in names:
+            folder = work / fmt / entered
+            folder.mkdir(parents=True)
+            result = folder / expected
+            observed = work / "observed.pretty.txt"
+            subprocess.run([binary, "export-untitled", manuscript, filter_name, folder / entered,
+                            observed, result], check=True, timeout=25, env=env)
+            assert list(folder.iterdir()) == [result], (entered, list(folder.iterdir()))
+            assert observed.read_bytes() == manuscript.read_bytes() == SOURCE.encode()
+            check_export(fmt, result)
+            print(f"Untitled manuscript exported as {fmt} to {result.name}", flush=True)
+
+
+def test_illustrated_transfer(binary, work, env):
+    """Receive only a Word document. Save in another folder and reopen for each export."""
+    import area_sessions
+
+    sent, received, saved = (work / name for name in ("Sender", "Receiver", "New folder"))
+    for folder in (sent, received, saved):
+        folder.mkdir(parents=True)
+    original = sent / "Market.pretty.txt"
+    text = "Harbor market\n● (50%,>,~) display.jpg ○\n" + TABLE
+    original.write_text(text, encoding="utf-8")
+    (sent / "display.jpg").write_bytes(area_sessions.JPEG)
+    word = sent / "Market.docx"
+    observed = work / "observed.pretty.txt"
+
+    def run(operation, manuscript, fmt, selection, *extra):
+        subprocess.run([binary, operation, manuscript, FORMATS[fmt], selection, observed, *extra],
+                       check=True, timeout=25, env=env)
+        return observed.read_text(encoding="utf-8")
+
+    assert run("export", original, "docx", word) == text
+    with zipfile.ZipFile(word) as book:
+        image = book.read(next(n for n in book.namelist() if n.startswith("word/media/")))
+    incoming = received / word.name
+    shutil.copyfile(word, incoming)
+    renamed = saved / "Harbor.v2"
+    saved_file = saved / "Harbor.v2.pretty.txt"
+    imported = run("import-save", original, "docx", incoming, renamed)
+    picture = received / "Market.images" / (hashlib.sha256(image).hexdigest() + ".png")
+    assert picture.read_bytes() == image
+    assert imported == text.replace("display.jpg", str(picture)), imported
+    assert saved_file.read_text(encoding="utf-8").rstrip("\n") == imported
+    assert not renamed.exists()
+    for fmt in ("pdf", "odt"):
+        copy = saved / ("Harbor." + fmt)
+        assert run("export", saved_file, fmt, copy).rstrip("\n") == imported
+        if fmt == "pdf":
+            words = subprocess.check_output(["pdftotext", "-layout", copy, "-"], text=True)
+            assert "Harbor market" in words and "Seed" in words
+            # The source JPEG is solid pink. Check visible pixels on the page too.
+            page = subprocess.check_output(["pdftoppm", "-singlefile", "-scale-to", "600", copy])
+            pixels = page.split(b"\n", 3)[-1]
+            assert sum(r > 210 and g < 45 and 105 < b < 165
+                       for r, g, b in zip(pixels[::3], pixels[1::3], pixels[2::3])) > 500
+        else:
+            with zipfile.ZipFile(copy) as book:
+                root = ET.fromstring(book.read("content.xml"))
+                # OpenDocument can encode a space as a separate text:s element.
+                for space in (e for e in root.iter() if local(e.tag) == "s"):
+                    space.text = " " * int(attribute(space, "c") or 1)
+                assert "Harbor market" in "".join(root.itertext())
+                cells = [e for e in root.iter() if local(e.tag) == "table-cell"]
+                assert ["".join(c.itertext()) for c in cells] == ["Seed"]
+                link = next(attribute(e, "href") for e in root.iter() if local(e.tag) == "image")
+                assert book.read(link) == image
+    assert incoming.read_bytes() == word.read_bytes() and picture.read_bytes() == image
+    print("Word import, Save As, reopening, PDF and OpenDocument passed.", flush=True)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument("binary",type=Path);parser.add_argument("evidence",type=Path)
     args=parser.parse_args(); binary=args.binary.resolve(); out=args.evidence.resolve();out.mkdir(parents=True,exist_ok=True)
     failed=[]
     with tempfile.TemporaryDirectory() as temp:
         home=Path(temp); env=dict(os.environ,XDG_CONFIG_HOME=str(home/"cfg"),XDG_DATA_HOME=str(home/"data"))
+        for test in (test_export_names, test_illustrated_transfer):
+            try:
+                test(binary, home / test.__name__, env)
+            except (AssertionError, OSError, StopIteration, KeyError, ET.ParseError,
+                    subprocess.SubprocessError, zipfile.BadZipFile) as error:
+                failed.append(test.__name__)
+                print(test.__name__, repr(error), file=sys.stderr)
         title_exports(binary,out,home,env,failed)
         for fmt,fil in FORMATS.items():
             for operation in ("import", "export"):

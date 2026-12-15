@@ -2,13 +2,17 @@ In this file, the agents must maintain the change history, record the decisions 
 
 # Pretty Writer™
 
-Version 0.7.0. All six projects passed verification on FreeBSD 15 amd64. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+The latest release is 0.7.0. Work on 0.8.0 is in progress. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
 
 ## Pretty Writer™ 0.8.0, Project 1 in progress · December 15, 2026
 
 We started from [9ccd947](https://github.com/AlfredoLlaquet/prettywriterapp/commit/9ccd9479ea86b2b63d6a910c99466598568efbf1). The program and test sources match version 0.7.0. This first of three projects keeps Pretty Text v2 and leaves the public release at 0.7.0. Project 3 covers release testing and publication.
 
-The ten manuscripts and twenty pictures are ready. The archive contained 282,056 bytes of originals. All twenty pictures opened and each manuscript named both pictures in its folder. We recorded and verified a SHA-256 checksum for every original. The next steps are to reproduce and repair six problems with opening and saving, one with imported pictures and four with PDF and OpenDocument layout. Run the affected tests together, then import an illustrated Word document with a table, save under a new name, reopen and inspect both exports. No project build or desktop check has run yet.
+[The test collection](https://github.com/AlfredoLlaquet/prettywriterapp/commit/a0ea044ca2dcf19cc8faef7b65d508e30a8d76a6) contains 282,056 bytes of originals. All twenty pictures opened and each manuscript named both pictures in its folder. The 30 checksums matched.
+
+The first combined tests on Debian 13 with Qt 6.8.2 and Openbox passed all 31 previous format cases, 16 checks of filenames exported from an untitled tab, and an illustrated Word import followed by Save As, reopening, PDF and OpenDocument export. We also used a Word file created with python-docx. Both rendered pages showed the original red picture above four readable table cells. A blue picture beside the received document and the document itself were unchanged. The six red picture transfers passed with both formats before saving and after reopening. Run `python3 tests/regression/formats.py ./tests/qt/test-formats-regression /tmp/prettywriter-formats` on a test desktop to repeat the combined format checks.
+
+**Work still in progress.** The new window test sometimes waits in vain for a file dialog to become active on X11. Check the activation order and rerun `tests/qt/test-window` with and without a window manager. Check repeated pictures, a wrapped picture beside prose near a page break in LibreOffice and the recovery tests. Run `make check`, the independent format checks and the page measurements on the combined build. Confirm the original checksums, then record the tested commit and remaining tasks for Project 2. All testing so far has been local.
 
 ## Run GitHub workflows only when needed · December 15, 2026
 
@@ -426,6 +430,7 @@ The paths below belong to the current checkout. The [Crumb Writer source map at 
 
 Each entry gives the file’s role. Paired headers and implementations share a row. When adding or moving files, compare these paths with the output of `git ls-files` from the repository root.
 
+- [Files changed for the first 0.8.0 project](#files-changed-for-the-first-080-project)
 - [Ten illustrated test manuscripts](#ten-illustrated-test-manuscripts)
 - [Project 6 command and verification files](#project-6-command-and-verification-files)
 - [Project 5 rendering and appearance files](#project-5-rendering-and-appearance-files)
@@ -445,6 +450,16 @@ Each entry gives the file’s role. Paired headers and implementations share a r
 - [Navigation, search and writing tools](#navigation-search-and-writing-tools)
 - [Tests and desktop fixtures](#tests-and-desktop-fixtures)
 - [Vendored MyThes engine](#vendored-mythes-engine)
+
+### Files changed for the first 0.8.0 project
+
+| Files | Purpose |
+| --- | --- |
+| [Save and Export dialogs](src/qt/savedestination.h), [manuscript sessions](src/qt/manuscriptsession.cpp), [file conversion](src/qt/fileconversion.cpp) | Set the full name in the dialog before checking for another open manuscript or asking about replacement. Finish the Open dialog before giving the selected tab the keyboard. |
+| [Document storage](src/qt/documentstore.cpp), [manuscript paths](src/qt/manuscriptpath.h), [save records](src/qt/formatcompanion.cpp), [lists](src/qt/textcompanion.cpp), [synonyms](src/qt/synonymfile.cpp), [bookmarks](src/qt/bookmarkfile.cpp), [window notices](src/qt/mainwindow.cpp) | Protect companion files across Save As and recovery. Keep save failures visible on the affected tab until the manuscript is saved or the writer dismisses the notice. |
+| [Document conversion](src/qt/documentformats.cpp), [Office documents](src/qt/officeformats.cpp), [picture files](src/qt/officemedia.cpp), [Office tables](src/qt/officetables.cpp) | Read the picture named by the drawing inside a Word or OpenDocument file. Preserve picture options and use the space between the page margins or inside the cell to set the picture size. |
+| [Reference formatting](src/qt/referenceformats.cpp), [PDF pictures](src/qt/pdfimages.cpp), [table layout](src/qt/formattables.cpp) | Give each PDF page its own print colors and keep a following table clear of the picture. |
+| [Format driver](tests/qt/test-formats-regression.cpp) and [independent readers](tests/regression/formats.py) | Use the application’s dialogs and check the filenames, manuscript text, exported pictures, printed page and editable cells. |
 
 ### Ten illustrated test manuscripts
 

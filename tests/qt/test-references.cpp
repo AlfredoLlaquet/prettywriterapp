@@ -1,4 +1,5 @@
 #include "documentformats.h"
+#include "documentstore.h"
 #include "inlinereferences.h"
 #include "mainwindow.h"
 #include "manuscripteditor.h"
@@ -9,16 +10,21 @@
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
+#include <QCryptographicHash>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QElapsedTimer>
+#include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QProgressDialog>
 #include <QTemporaryDir>
+#include <QThread>
 #include <QTimer>
 #include <QBuffer>
 #include <QTcpServer>
@@ -40,6 +46,26 @@ void same(const QString& actual, const QString& expected)
         std::fprintf(stderr,"Expected [%s]\nActual   [%s]\n",qPrintable(expected),qPrintable(actual));
         std::exit(1);
     }
+}
+
+QByteArray contents(const QString &path)
+{
+    QFile input(path);
+    CHECK(input.open(QIODevice::ReadOnly));
+    return input.readAll();
+}
+
+QString extractedPath(const QString &document, const QByteArray &png)
+{
+    const QFileInfo info(document);
+    const auto digest = QString::fromLatin1(QCryptographicHash::hash(png, QCryptographicHash::Sha256).toHex());
+    return info.absoluteDir().absoluteFilePath(info.completeBaseName() + ".images/" + digest + ".png");
+}
+
+void samePixels(const QImage &actual, const QImage &expected)
+{
+    CHECK(actual.size() == expected.size());
+    CHECK(actual.convertToFormat(QImage::Format_ARGB32) == expected.convertToFormat(QImage::Format_ARGB32));
 }
 
 QByteArray member(const QString& path,const char* name)
@@ -213,8 +239,14 @@ void renderingAndExport(const QTemporaryDir& tmp)
     for (auto format : {DocumentFormats::Format::Html,DocumentFormats::Format::Docx,DocumentFormats::Format::Odt,DocumentFormats::Format::Pdf}) {
         const auto dest = tmp.filePath(QStringLiteral("export-%1").arg(int(format)));
         CHECK(DocumentFormats::exportFile(dest,format,{},&editor,&error));
-        if (format != DocumentFormats::Format::Pdf) same(DocumentFormats::importFile(dest,format,{},&error),source);
+        if (format == DocumentFormats::Format::Docx || format == DocumentFormats::Format::Odt) {
+            const auto part = format == DocumentFormats::Format::Docx ? "word/media/image1.png" : "Pictures/image1.png";
+            const auto extracted = extractedPath(dest, member(dest, part));
+            same(DocumentFormats::importFile(dest,format,{},&error), QString(source).replace("harbor image.png", extracted));
+            samePixels(QImage(extracted), pixels);
+        }
         if (format == DocumentFormats::Format::Html) {
+            same(DocumentFormats::importFile(dest,format,{},&error),source);
             QFile html(dest);
             CHECK(html.open(QIODevice::ReadOnly));
             const auto body = html.readAll();
@@ -255,6 +287,181 @@ void renderingAndExport(const QTemporaryDir& tmp)
     editor.loadText("● missing picture.png ○");
     QApplication::processEvents();
     same(DocumentFormats::fromRichText(*DocumentFormats::formattedDocument(&editor)),"● missing picture.png ○");
+}
+
+void waitFor(const std::function<bool()> &finished)
+{
+    QElapsedTimer clock;
+    clock.start();
+    while (!finished() && clock.elapsed() < 5000) {
+        QApplication::processEvents(QEventLoop::AllEvents, 15);
+        QThread::msleep(2);
+    }
+    CHECK(finished());
+}
+
+void chooseFile(QFileDialog *picker, const QString &path)
+{
+    CHECK(picker);
+    picker->setDirectory(QFileInfo(path).absolutePath());
+    auto *name = picker->findChild<QLineEdit *>("fileNameEdit");
+    CHECK(name);
+    name->setText(QFileInfo(path).fileName());
+    static_cast<QDialog *>(picker)->accept();
+}
+
+void importPicture(MainWindow &window, const QString &document, bool throughOpen)
+{
+    if (throughOpen) {
+        QTimer::singleShot(0, [] {
+            auto *question = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+            CHECK(question && question->defaultButton()->text().remove('&') == "Import…");
+            question->defaultButton()->click();
+        });
+        CHECK(window.openDocumentInTab(document));
+    } else {
+        QAction *command = nullptr;
+        for (auto *menu : window.findChildren<QMenu *>())
+            if (menu->title().remove('&') == "File")
+                for (auto *item : menu->actions())
+                    if (item->text().section('\t',0,0).remove('&') == "Import…") command = item;
+        CHECK(command && command->isEnabled());
+        QTimer::singleShot(0, [document] {
+            chooseFile(qobject_cast<QFileDialog *>(QApplication::activeModalWidget()), document);
+        });
+        command->trigger();
+    }
+    CHECK(window.path().isEmpty());
+    CHECK(window.tabCount() == 2);
+    QApplication::processEvents();
+    CHECK(window.findChild<QLabel *>("notice")->isVisible());
+}
+
+void saveCopy(MainWindow &window, const QString &path)
+{
+    QKeyEvent save(QEvent::KeyPress, Qt::Key_S, Qt::ControlModifier | Qt::ShiftModifier);
+    QApplication::sendEvent(window.editor(), &save);
+    chooseFile(window.editor()->findChild<QFileDialog *>(), path);
+    waitFor([&] { return window.path() == path; });
+    same(QString::fromUtf8(contents(path)), window.editor()->manuscriptText());
+}
+
+void pictureTransfers(const QTemporaryDir &tmp)
+{
+    using namespace DocumentFormats;
+    QImage red(90, 40, QImage::Format_RGB32), blue(45, 60, QImage::Format_RGB32);
+    red.fill(QColor(191, 30, 40));
+    blue.fill(QColor(20, 38, 195));
+    const auto original = tmp.filePath("image.png");
+    CHECK(red.save(original));
+    const auto originalBytes = contents(original);
+    const auto source = QStringLiteral("The red postcard.\n● (50%,>,~) image.png ○\nRead ◖notes◗ (https://example.org/).");
+    ManuscriptEditor writer;
+    writer.setManuscriptFile(tmp.filePath("Postcard.pretty.txt"));
+    writer.loadText(source);
+    QString error;
+    for (auto format : {Format::Docx, Format::Odt}) {
+        const auto name = format == Format::Docx ? QStringLiteral("Harbor.docx") : QStringLiteral("Harbor.odt");
+        const auto sent = tmp.filePath(name);
+        CHECK(exportFile(sent, format, {}, &writer, &error));
+        const auto sentBytes = contents(sent);
+        const auto png = member(sent, format == Format::Docx ? "word/media/image1.png" : "Pictures/image1.png");
+        samePixels(QImage::fromData(png), red);
+        for (auto neighbor : {QStringLiteral("absent"), QStringLiteral("red"), QStringLiteral("blue")}) {
+            QDir inbox(tmp.filePath(name + " " + neighbor));
+            CHECK(inbox.mkpath("Elsewhere"));
+            const auto received = inbox.filePath(name);
+            const auto nearby = inbox.filePath("image.png");
+            CHECK(QFile::copy(sent, received));
+            if (neighbor == "red") CHECK(QFile::copy(original, nearby));
+            if (neighbor == "blue") CHECK(blue.save(nearby));
+            const auto previous = neighbor == "absent" ? QByteArray() : contents(nearby);
+            const auto extracted = extractedPath(received, png);
+            const auto expected = QString(source).replace("image.png", extracted);
+            Preferences prefs(inbox.filePath("settings.ini"));
+            prefs.settings().setValue("editor/live-save", false);
+            prefs.settings().setValue("editor/backup", false);
+            prefs.settings().setValue("editor/reopen-last", true);
+
+            auto verify = [&](MainWindow &window, const QString &stage) {
+                auto *editor = window.editor();
+                same(editor->manuscriptText(), expected);
+                CHECK(contents(extracted) == png);
+                editor->jumpTo(0);
+                QApplication::processEvents();
+                const auto screen = editor->viewport()->grab().toImage();
+                bool visible = false;
+                for (int y = 0; y < screen.height() && !visible; ++y)
+                    for (int x = 0; x < screen.width() && !visible; ++x)
+                        visible = screen.pixelColor(x, y) == red.pixelColor(0, 0);
+                CHECK(visible);
+                const auto copy = inbox.filePath(stage + ".docx");
+                CHECK(exportFile(copy, Format::Docx, {}, editor, &error));
+                samePixels(QImage::fromData(member(copy, "word/media/image1.png")), red);
+                CHECK(member(copy, "word/document.xml").contains("wp:wrapSquare"));
+            };
+
+            const auto earlier = DocumentStore::recoveryDrafts();
+            {
+                MainWindow window(prefs);
+                window.setAttribute(Qt::WA_DeleteOnClose, false);
+                window.workspaceChanged = [](bool) {};
+                window.show();
+                importPicture(window, received, neighbor == "red");
+                CHECK(window.findChild<QLabel *>("notice")->text().contains(QDir::toNativeSeparators(inbox.filePath("Harbor.images"))));
+                verify(window, "Immediate");
+                CHECK(!window.close());
+                auto *dialog = window.findChild<QMessageBox *>("confirmClose");
+                CHECK(dialog && dialog->defaultButton()->text().remove('&') == "Save and Close");
+                dialog->defaultButton()->click();
+                waitFor([&] { return !window.isVisible(); });
+            }
+            auto drafts = DocumentStore::recoveryDrafts();
+            for (const auto &old : earlier) drafts.removeAll(old);
+            CHECK(drafts.size() == 1 && contents(drafts.first()) == expected.toUtf8());
+            MainWindow restored(prefs);
+            restored.show();
+            CHECK(restored.openDocumentInTab(drafts.first(), true));
+            verify(restored, "Recovered");
+            const auto saved = inbox.filePath("Mail.pretty.txt");
+            saveCopy(restored, saved);
+            CHECK(!QFileInfo::exists(drafts.first()));
+            restored.closeCurrentTab();
+            waitFor([&] { return restored.path().isEmpty(); });
+            CHECK(restored.openDocumentInTab(saved));
+            verify(restored, "Reopened");
+            CHECK(blue.save(inbox.filePath("Elsewhere/image.png")));
+            saveCopy(restored, inbox.filePath("Elsewhere/Renamed.pretty.txt"));
+            verify(restored, "Renamed");
+            CHECK(contents(original) == originalBytes && contents(sent) == sentBytes && contents(received) == sentBytes);
+            CHECK(neighbor == "absent" ? !QFileInfo::exists(nearby) : contents(nearby) == previous);
+        }
+
+        // A regular file where the picture folder should be prevents extraction
+        // even on systems that grant the test account full write permissions.
+        const QDir blocked(tmp.filePath(name + " blocked"));
+        CHECK(blocked.mkpath("."));
+        CHECK(QFile::copy(sent, blocked.filePath(name)));
+        CHECK(blue.save(blocked.filePath("image.png")));
+        CHECK(QFile::copy(original, blocked.filePath("Harbor.images")));
+        for (bool throughOpen : {false, true}) {
+            Preferences prefs(blocked.filePath("settings.ini"));
+            prefs.settings().setValue("editor/live-save", false);
+            MainWindow window(prefs);
+            window.show();
+            importPicture(window, blocked.filePath(name), throughOpen);
+            CHECK(window.findChild<QLabel *>("notice")->text().contains("Placeholders"));
+            const auto text = window.editor()->manuscriptText();
+            const auto refs = InlineReferences::parse(text);
+            CHECK(refs.size() == 2 && refs.first().kind == InlineReferences::Kind::Image);
+            same(text, QString(source).replace("image.png", refs.first().address));
+            const auto path = blocked.filePath(throughOpen ? "Opened.pretty.txt" : "Imported.pretty.txt");
+            saveCopy(window, path);
+            const auto url = InlineReferences::resolve(refs.first().address, path);
+            CHECK(!url.isLocalFile() && window.editor()->imageCache().load(url).isNull());
+            CHECK(contents(blocked.filePath("Harbor.images")) == originalBytes);
+        }
+    }
 }
 
 void foreignRtf(const QTemporaryDir& tmp)
@@ -427,13 +634,16 @@ void commands(const QTemporaryDir& tmp)
 
 int main(int argc,char** argv)
 {
-    QApplication app(argc,argv);
     QTemporaryDir tmp;
     CHECK(tmp.isValid());
+    qputenv("XDG_DATA_HOME", QFile::encodeName(tmp.filePath("application-data")));
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
+    QApplication app(argc,argv);
     syntax();
     addresses(tmp);
     webImage();
     renderingAndExport(tmp);
+    pictureTransfers(tmp);
     foreignRtf(tmp);
     commands(tmp);
 }

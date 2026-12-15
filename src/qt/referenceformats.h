@@ -5,6 +5,7 @@
 #include <QTextCharFormat>
 
 class ManuscriptEditor;
+class QPalette;
 class QTextCursor;
 class QTextDocument;
 class QXmlStreamWriter;
@@ -32,6 +33,10 @@ void insert(QTextCursor& cursor, const QString& words, QTextCharFormat format, c
 QString fromBlock(const QTextBlock& block, bool markdown = false);
 QString imageSource(const QTextImageFormat& image);
 InlineReferences::ImageOptions options(const QTextImageFormat& image);
+QPalette printPalette();
+bool isPictureParagraph(const QTextBlock& block);
+qreal availableWidth(const QTextCursor& cursor, qreal page, qreal cellPadding);
+QSizeF pictureSize(const QTextDocument& document, const QTextImageFormat& image, qreal available);
 void preparePdf(QTextDocument& document, qreal available);
 QList<QPair<int,int>> centerLines(const QTextBlock& block, int start, int end, qreal sideWidth, qreal height);
 void writeHtmlImage(QXmlStreamWriter& xml, const QTextImageFormat& image, bool inCenterGrid = false);
