@@ -1,5 +1,5 @@
 name: One-time Generic export tests | 15 December 2026
-run-name: "Generic export tests | Export the illustrated sample and inspect Generic controls"
+run-name: "Generic export tests | Check export destinations by keyboard and dialog"
 on:
   push:
     branches: ['test-only/generic-export-20261215']
@@ -70,7 +70,7 @@ jobs:
               Q_OBJECT
               Q_PLUGIN_METADATA(IID QGenericPluginFactoryInterface_iid FILE "generic.json")
               QStringList instructions;
-              QMainWindow *editor=nullptr;
+              QWidget *editor=nullptr;
               QTimer *timer=nullptr;
               int waitCount=0;
               QString currentOutput;
@@ -92,6 +92,9 @@ jobs:
               }
               void inventory(QWidget *window){
                   print("Window "+window->windowTitle());
+                  for(auto bar:visible<QMenuBar>(window))for(auto item:bar->actions())if(item->menu()&&(item->text().remove('&')=="File"||item->text().remove('&')=="Settings")){
+                      for(auto act:item->menu()->actions())print("Item "+act->text());
+                  }
                   for(auto label:visible<QLabel>(window))
                       if(!label->text().isEmpty())print("Label "+label->text().left(160));
                   int i=0;
@@ -106,7 +109,7 @@ jobs:
                       print("Button "+button->text()+(button->isChecked()?" [on]":""));
               }
               bool menu(const QString &heading,const QString &label) {
-                  for(auto group:editor->menuBar()->actions())if(group->menu()&&group->text().remove('&').startsWith(heading,Qt::CaseInsensitive)){
+                  for(auto bar:visible<QMenuBar>(editor))for(auto group:bar->actions())if(group->menu()&&group->text().remove('&').startsWith(heading,Qt::CaseInsensitive)){
                       for(auto action:group->menu()->actions())if(action->text().remove('&').startsWith(label,Qt::CaseInsensitive)){
                           print("Menu "+action->text());
                           QTimer::singleShot(0,action,&QAction::trigger);
@@ -130,10 +133,11 @@ jobs:
                   QCoreApplication::exit(2);
               }
               void tick(){
-                  if(!editor)for(auto w:QApplication::topLevelWidgets())if(w->isVisible() && qobject_cast<QMainWindow*>(w))editor=qobject_cast<QMainWindow*>(w);
+                  if(!editor)for(auto w:QApplication::topLevelWidgets())if(w->isVisible() && !visible<QMenuBar>(w).isEmpty())editor=w;
                   auto window=QApplication::activeModalWidget();
                   if(!window)window=QApplication::activeWindow();
                   if(!window)window=editor;
+                  if(!editor&&window&&window->windowTitle().contains(".pretty.txt"))editor=window;
                   if(!window||!editor){if(++waitCount>70)stop(window,"No main window");return;}
                   if(instructions.isEmpty()){print("End of observations");timer->stop();QCoreApplication::quit();return;}
                   auto instruction=instructions.first();
@@ -143,6 +147,32 @@ jobs:
                   bool done=true;
                   if(verb=="picture"){inventory(window);saveWindow(window,arg);}
                   else if(verb=="pause"){}
+                  else if(verb=="keys"){
+                      auto target=QApplication::focusWidget();
+                      if(!target)target=window;
+                      auto sequence=QKeySequence::fromString(arg);
+                      for(int j=0;j<sequence.count();j++){
+                          auto k=sequence[j];
+                          QCoreApplication::postEvent(target,new QKeyEvent(QEvent::KeyPress,k.key(),k.keyboardModifiers()));
+                          QCoreApplication::postEvent(target,new QKeyEvent(QEvent::KeyRelease,k.key(),k.keyboardModifiers()));
+                      }
+                  }
+                  else if(verb=="paste"){
+                      QApplication::clipboard()->setText(arg);
+                      instructions.insert(1,"keys Ctrl+V");
+                  }
+                  else if(verb=="screen"){
+                      for(auto line:visible<QLineEdit>(window))print("Text "+line->text().left(160));
+                  }
+                  else if(verb=="source"){
+                      done=menu("Format","Pretty Text");
+                  }
+                  else if(verb=="file"){
+                      if(auto dialog=qobject_cast<QFileDialog*>(window)){
+                          dialog->selectFile(QFileInfo(arg).absoluteFilePath());
+                          if(auto line=qobject_cast<QLineEdit*>(QApplication::focusWidget()))line->setText(QFileInfo(arg).absoluteFilePath());
+                      }else done=false;
+                  }
                   else if(verb=="menu")done=window==editor&&menu(arg.section('|',0,0),arg.section('|',1));
                   else if(verb=="tab"){
                       done=false;
@@ -191,6 +221,7 @@ jobs:
                           currentOutput=QFileInfo(value+"."+extension).absoluteFilePath();
                           print("Destination "+dialog->selectedNameFilter()+" => "+currentOutput);
                           dialog->selectFile(currentOutput);
+                          if(auto line=qobject_cast<QLineEdit*>(QApplication::focusWidget()))line->setText(currentOutput);
                       }else done=false;
                   }
                   else if(verb=="options"){
@@ -198,7 +229,7 @@ jobs:
                           if(qobject_cast<QFileDialog*>(window))done=false;
                           else{
                               inventory(window);saveWindow(window,QFileInfo(currentOutput).baseName()+"-choices");
-                              if(!click(window,"OK")&&!click(window,"Export")&&!click(window,"Save")) done=false;
+                              if(!click(window,"OK")&&!click(window,"Export")&&!click(window,"Save")&&!click(window,"Continue")) done=false;
                           }
                       }
                   }
@@ -218,7 +249,7 @@ jobs:
                   print("Reading the visible controls");
                   timer=new QTimer(this);
                   connect(timer,&QTimer::timeout,this,&CheckWindows::tick);
-                  QTimer::singleShot(750,this,[this]{timer->start(100);});
+                  QTimer::singleShot(750,this,[this]{timer->start(110);});
                   return this;
               }
           };
@@ -278,20 +309,42 @@ jobs:
               '● Ship.png ○','Before ● (50%,>,~) Pier.png ○ after. The boat rounds the corner in a strong breeze and takes the ferry route back home.',
               '─'*100,grid(),'━'*100,grid('thick'),'═'*100,grid('mixed'),grid('double'),
               ' ━'*50,'Lane    Clock   Gate','Box     12:45   Six','','  Two spaces. One space.',' ═'*50,'End of voyage.']))
-          from pathlib import Path
           import subprocess as sp
           case=create()
           profile=Path('observations.txt')
-          profile.write_text('picture editor\n'+'\n'.join('export '+str(i)+' base'+str(i) for i in range(10))+'\n')
-          def observe():
-              env=dict(os.environ,QT_PLUGIN_PATH=str(Path.cwd()))
-              result=sp.run(['/tmp/prettywriter','-plugin','inspectexports',str(case)],env=env,timeout=50)
-              print("Application exit",result.returncode)
+          def observe(brief,commands,source=case):
+              user=Path(brief)
+              user.mkdir(exist_ok=True)
+              env=dict(os.environ,QT_PLUGIN_PATH=str(Path.cwd()),HOME=str(user.absolute()))
+              profile.write_text(commands+'\n')
+              try:
+                  result=sp.run(['/tmp/prettywriter','-plugin','inspectexports',str(source)],env=env,timeout=32)
+                  print("Application exit",result.returncode)
+              except sp.TimeoutExpired:print('Timed out while recording choices')
               print('Observed',sorted(p.name for p in Path.cwd().glob('base*')))
-          observe()
-          case=put('Train','━ Last train ━\n\n─ 1. Departure ─\n\nTime\t12:15\n\nA red suitcase.')
-          profile.write_text('menu Settings|Settings\npicture writing-controls\ntab Generic\npicture generic-controls\nclose\n')
-          observe()
+              if Path('stopped.png').exists():Path('stopped.png').rename(brief+'-stopped.png')
+          observe('writing','picture editor\n'+'\n'.join('export '+str(i)+' base'+str(i) for i in range(10)))
+          observe('changes','keys Ctrl+,\npicture writing-controls\ntab Generic\npicture generic-controls\nclose')
+          env=dict(os.environ,HOME='/home/tester')
+          app=sp.Popen(['/tmp/prettywriter',str(case)],env=env)
+          time.sleep(1.7)
+          key('ctrl+comma')
+          key('ctrl+Tab','ctrl+Tab')
+          shot('generic-tab')
+          key('Escape')
+          key('ctrl+shift+p')
+          tool('type','Export')
+          key('Return')
+          key('Tab','alt+Down')
+          shot('formats')
+          key('Escape','Escape')
+          key('ctrl+shift+p')
+          tool('type','Export')
+          key('Return')
+          tool('type','/tmp/proof/keyboard.docx')
+          key('Return',delay=1)
+          shot('keyboard-result')
+          app.terminate()
           PY
           su -s /bin/sh tester -c 'cd /tmp/proof && export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSIBILITY=1 QT_QPA_PLATFORM=xcb QT_STYLE_OVERRIDE=Fusion LANG=C.UTF-8 && dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1200x24 -dpi 96" python3 -u /tmp/exercise.py'
       - uses: actions/upload-artifact@v4
