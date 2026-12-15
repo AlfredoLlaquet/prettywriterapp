@@ -23,7 +23,7 @@ jobs:
       - name: Install tools for the desktop test
         run: |
           apt-get -o Acquire::Retries=3 update -qq
-          apt-get -o Acquire::Retries=3 install -y --no-install-recommends git ca-certificates python3 qt6-qpa-plugins libkf6syntaxhighlighting6 libglib2.0-0t64 libarchive13t64 libhunspell-1.7-0 hunspell-en-us mythes-en-us poppler-utils libxcb-cursor0 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji libqt6printsupport6 dbus-x11 at-spi2-core python3-pyatspi python3-pil xdotool xclip xauth xvfb openbox zstd > /tmp/install.log
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends git ca-certificates python3 qt6-qpa-plugins libkf6syntaxhighlighting6 libglib2.0-0t64 libarchive13t64 libhunspell-1.7-0 hunspell-en-us mythes-en-us poppler-utils libxcb-cursor0 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji libqt6printsupport6 libqt6xml6 libqt6network6 qt6-base-dev g++ pkgconf dbus-x11 at-spi2-core python3-pyatspi python3-pil xdotool xclip xauth xvfb openbox zstd > /tmp/install.log
       - uses: actions/checkout@v4
         with:
           ref: baabe830d55195b793c0df3233a20d5429fbe485
@@ -53,13 +53,15 @@ jobs:
           useradd -m tester
           chown tester /tmp/proof
           install -m755 trial-bin/prettywriter /tmp/prettywriter
-          apt-get -o Acquire::Retries=3 install -y --no-install-recommends g++ pkgconf qt6-base-dev > /tmp/qt.log
           mkdir -p /tmp/proof/generic
           cd /tmp
           echo '{"Keys":["inspectexports"]}' >generic.json
           cat >check_windows.cpp <<'CPP'
           #include <QtWidgets>
           #include <QGenericPlugin>
+          #ifndef QGenericPluginFactoryInterface_iid
+          #define QGenericPluginFactoryInterface_iid "org.qt-project.Qt.QGenericPluginFactoryInterface"
+          #endif
           #include <iostream>
           using namespace std;
           
