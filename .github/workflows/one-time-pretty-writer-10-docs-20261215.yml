@@ -1,5 +1,5 @@
 name: "One time • Pretty Writer • Ten manuscripts • Dec 15, 2026"
-run-name: "Ten manuscripts · Document 5 · A Radio Play for a Rainy Kitchen"
+run-name: "Ten manuscripts · Document 5 · A Radio Play for a Rainy Kitchen · Keep a caption after the cue sheet and examine the final block alone"
 on:
   push:
     branches: ['tests/pretty-writer-10-docs-20261215']
@@ -108,6 +108,12 @@ jobs:
               if usemenu: menu('File','Save')
               else: keys('ctrl+s')
               wait(.22)
+              for check in range(20):
+                  if not current().startswith('•'): break
+                  wait(.12)
+              if current().startswith('•'):
+                  snapshot('Still modified after save')
+                  keys('Escape','ctrl+s',pause=.5)
               print("SAVED",p,current(),p.stat().st_size)
               return p.read_text()
           def paragraph(s):
@@ -256,7 +262,9 @@ jobs:
               paragraph('Cue sheet for the sound crew')
               title(2)
               paragraph('Clock     Player            Sound')
-              keys('ctrl+shift+k','b',pause=.3)
+              keys('ctrl+n',pause=.13)
+              paste('Keep the clock running through the last sound.')
+              keys('ctrl+Up','ctrl+shift+k','b',pause=.3)
               keys('Return',pause=.24)
               for cue in ['00:00     Weather           A slow shower','00:06     Stationmaster     Two notes','00:10     Porter            Wren','00:14     Weather           Train arrives']:
                   keys('Return')
@@ -264,7 +272,9 @@ jobs:
               keys('ctrl+shift+k','c')
               print('COPY BLOCK',repr(run('xclip','-o','-selection','clipboard',timeout=2)))
               snapshot('Fixed width rehearsal plan')
-              keys('ctrl+Page_Down')
+              keys('ctrl+Page_Down',pause=.23)
+              print('CUE FOOT',repr(save(p)[-410:]))
+              print('AFTER BLOCK',copy())
               hyperlink(*case['web'],via=number%2==1)
               hyperlink(case['internal'],'#main"'+paragraphs[0]+'"',via=number%2==0)
               paragraph(case['last'])
@@ -289,7 +299,15 @@ jobs:
               print('MISSING',missing)
               print('ALL HEADINGS AND IMAGES',[s for s in again.splitlines() if s.startswith(('━ ','─ ','●','◖'))])
               finish(p,pictures)
-              
+              keys('ctrl+t',pause=.27)
+              typeit('Clock')
+              keys('ctrl+shift+k','b',pause=.35)
+              keys('Return',pause=.28)
+              keys('ctrl+Page_Down','ctrl+n')
+              paste('Caption')
+              snapshot('Just after Ctrl+N from final block')
+              q=saveas('CueTest')
+              print('MINIMAL BLOCK',repr(q.read_text()))
           trial(write_book)
           PYTHON
           cd /tmp/pages
