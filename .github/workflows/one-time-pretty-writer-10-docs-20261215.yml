@@ -1,5 +1,5 @@
 name: "One time • Pretty Writer • Ten manuscripts • Dec 15, 2026"
-run-name: "Ten manuscripts · Document 5 · A Radio Play for a Rainy Kitchen · Keep a caption after the cue sheet and examine the final block alone"
+run-name: "Ten manuscripts · Document 5 · A Radio Play for a Rainy Kitchen · Check Ctrl+N and File menu after a final fixed-width line"
 on:
   push:
     branches: ['tests/pretty-writer-10-docs-20261215']
@@ -266,6 +266,7 @@ jobs:
               paste('Keep the clock running through the last sound.')
               keys('ctrl+Up','ctrl+shift+k','b',pause=.3)
               keys('Return',pause=.24)
+              keys('End')
               for cue in ['00:00     Weather           A slow shower','00:06     Stationmaster     Two notes','00:10     Porter            Wren','00:14     Weather           Train arrives']:
                   keys('Return')
                   paste(cue)
@@ -303,11 +304,23 @@ jobs:
               typeit('Clock')
               keys('ctrl+shift+k','b',pause=.35)
               keys('Return',pause=.28)
-              keys('ctrl+Page_Down','ctrl+n')
+              keys('ctrl+n')
               paste('Caption')
               snapshot('Just after Ctrl+N from final block')
               q=saveas('CueTest')
               print('MINIMAL BLOCK',repr(q.read_text()))
+              keys('ctrl+shift+k','c')
+              print('COPY AFTER CTRL N',repr(run('xclip','-o','-selection','clipboard',timeout=2)))
+              keys('Down','Down','Down')
+              typeit('After')
+              print('DOWN THREE',repr(save(q)[-210:]))
+              keys('ctrl+t',pause=.24)
+              typeit('Clock')
+              keys('ctrl+shift+k','b',pause=.36)
+              keys('Return',pause=.23)
+              menu('File','New paragraph')
+              typeit('Caption')
+              print('MENU TEST',repr(saveas('MenuTest').read_text()[-210:]))
           trial(write_book)
           PYTHON
           cd /tmp/pages
