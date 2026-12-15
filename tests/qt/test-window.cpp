@@ -1600,6 +1600,8 @@ void testGenericWindow(const QTemporaryDir &tmp)
     auto *stats = window.findChild<QDialog *>("statisticsDialog");
     auto *count = stats ? stats->findChild<QLabel *>("statisticsCrumbs") : nullptr;
     CHECK(count && count->text() == "4" && count->accessibleName() == "Paragraphs");
+    stats->activateWindow();
+    CHECK(until([&] { return stats->isActiveWindow(); }));
     window.activateManuscript(false);
     CHECK(until([&] { return ed->hasFocus(); }));
     ed->jumpTo(0);
