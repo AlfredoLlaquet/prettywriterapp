@@ -4,6 +4,14 @@ In this file, the agents must maintain the change history, record the decisions 
 
 The latest release is 0.7.0. Work on 0.8.0 is in progress. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
 
+## Pretty Writer™ 0.8.0, Project 3 · December 16, 2026
+
+**Verification in progress.** The starting point is [25a04bc](https://github.com/AlfredoLlaquet/prettywriterapp/commit/25a04bcd435c56617ad0eade123accbfda552630). All thirty originals in [the manuscript folders](tests/regression/manuscripts) matched their checksums and totaled 282,056 bytes. Use separate working copies for editing and exporting. Compare the candidate with [0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/tree/baabe830d55195b793c0df3233a20d5429fbe485) on the same desktop.
+
+The coordinator builds both versions, produces one set of 70 exports and maintains the build files, documentation, version and release. One agent checks the nine desktop findings, the ten writing sessions and installed Help. Two others independently inspect the thirty Word, OpenDocument and PDF copies and the forty HTML, Markdown and text copies. Repeat the checks after corrections. The build, installed package, upgrade and publication checks are still pending. No workflow has started. The GitHub integration can read runs but cannot dispatch a manual workflow.
+
+Before publishing, check all 19 results, the ten writing sessions, the 70 exports, the original checksums, the OpenBSD source checksum and the installed packages. Keep the 0.7.0 downloads and the default branch unchanged until the 0.8.0 release has passed verification.
+
 ## Pretty Writer™ 0.8.0, Project 2 · December 15, 2026
 
 **Keep the changes on `development`.** We started with [the Project 1 handoff](https://github.com/AlfredoLlaquet/prettywriterapp/commit/5128733e667c2d374896e52dd36606bf0ffd3819). Its source and tests match [the revision tested in Project 1](https://github.com/AlfredoLlaquet/prettywriterapp/commit/6823dc6aa935667b956400519dd054e2601fcfe3). Preserve the Pretty Text v2 format, the originals in [the manuscript folders](tests/regression/manuscripts) and [their checksums](tests/regression/manuscripts/SHA256SUMS). Keep `main` and the 0.7.0 downloads unchanged. Project 3 handles release verification and publication after Alfredo authorizes it.
