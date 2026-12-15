@@ -81,6 +81,9 @@ const QString picture="● harbor.png ○";
 
 void settle()
 {
+    // Let the display server deliver pending show and resize events before
+    // reading line layouts or marker positions from the last paint.
+    QGuiApplication::sync();
     for (int i=0; i<4; ++i) QApplication::processEvents();
 }
 

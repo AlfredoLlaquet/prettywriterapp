@@ -37,10 +37,10 @@ inline QString companion(const QString &manuscript, const QString &suffix)
                                 ? QStringLiteral(".json") : QStringLiteral(".txt"));
 }
 
-// Existing files have a physical identity, including through hard links. A
-// missing Save As destination has only its pathname. In particular, two null
-// canonicalFilePath() results say nothing about whether the names match.
-inline bool same(const QString &a, const QString &b)
+// Open must recognize two hard links to the same file. Save As replaces
+// just the selected directory entry, which can have its own companion files.
+enum class Identity { File, Name };
+inline bool same(const QString &a, const QString &b, Identity identity = Identity::File)
 {
     if (a.isEmpty() || b.isEmpty()) return false;
     if (a == b) return true;
@@ -48,8 +48,11 @@ inline bool same(const QString &a, const QString &b)
     const auto first = QFileInfo(a).filesystemAbsoluteFilePath();
     const auto second = QFileInfo(b).filesystemAbsoluteFilePath();
     std::error_code error;
-    if (fs::equivalent(first, second, error)) return true;
-    if (!error) return false; // Both names were inspected and identify different files.
+    if (fs::equivalent(first, second, error)) {
+        if (identity == Identity::File) return true;
+    } else if (!error) {
+        return false; // Both names were inspected and identify different files.
+    }
 
     // Resolve all existing parents, including directory symlinks, then compare
     // the still-missing components. Never equate two failed resolutions.

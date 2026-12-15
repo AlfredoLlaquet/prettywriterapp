@@ -522,6 +522,7 @@ void testManuscriptPaths(const QTemporaryDir &tmp)
     std::error_code error;
     fs::create_hard_link(native(sourceA), native(hardLink), error);
     CHECK(!error && ManuscriptPath::same(sourceA, hardLink));
+    CHECK(!ManuscriptPath::same(sourceA, hardLink, ManuscriptPath::Identity::Name));
     const QString linkedDirectory = tmp.filePath("Link to originals");
     fs::create_directory_symlink(native(files.path()), native(linkedDirectory), error);
 #ifdef Q_OS_WIN
@@ -533,6 +534,7 @@ void testManuscriptPaths(const QTemporaryDir &tmp)
 #endif
     if (symlinkAllowed) {
         CHECK(ManuscriptPath::same(sourceA, linkedDirectory + "/Original A.txt"));
+        CHECK(ManuscriptPath::same(sourceA, linkedDirectory + "/Original A.txt", ManuscriptPath::Identity::Name));
         CHECK(ManuscriptPath::same(newA, linkedDirectory + "/New A.pretty.txt"));
     }
 

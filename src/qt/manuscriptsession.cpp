@@ -446,7 +446,7 @@ void ManuscriptSession::chooseFile(bool saving)
                 *message = tr("%1 is a symbolic link. Choose a new name to keep the manuscript and its companion files together.").arg(name);
                 return unusedManuscriptPath(name, available);
             }
-            if (!ManuscriptPath::same(path(), name)) {
+            if (!ManuscriptPath::same(path(), name, ManuscriptPath::Identity::Name)) {
                 const auto occupied = FormatCompanion::occupiedMembers(name, !suggestedImportPath_.isEmpty());
                 if (!occupied.isEmpty()) {
                     *message = tr("These files already exist. Use the suggested name or enter another name to keep them separate.\n%1")

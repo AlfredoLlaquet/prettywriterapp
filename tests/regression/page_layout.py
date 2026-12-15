@@ -64,7 +64,7 @@ def test_print_colors(binary, folder):
                 if reference is None:
                     reference = pages
                 assert pages == reference, (path, "the rendered pages changed with the screen colors or view")
-        print(f"{source.name} printed {len(reference)} identical pages in each of 10 copies.")
+        print(f"All 10 printed copies of {source.name} matched pixel for pixel. Pages per copy: {len(reference)}.")
 
 
 def create_manuscripts(folder):

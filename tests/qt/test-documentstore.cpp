@@ -455,6 +455,30 @@ void importedFamily(const QString &target)
     CHECK(!QFileInfo::exists(orphan));
 }
 
+void saveThroughHardLink(const QTemporaryDir &tmp)
+{
+    const auto original = tmp.filePath("Original.pretty.txt");
+    const auto chosen = tmp.filePath("Other name.pretty.txt");
+    const auto list = ManuscriptPath::companion(chosen, ".recurring");
+    Fixture writer(original, "First edition.");
+    std::error_code error;
+    std::filesystem::create_hard_link(QFileInfo(original).filesystemAbsoluteFilePath(),
+                                      QFileInfo(chosen).filesystemAbsoluteFilePath(), error);
+    CHECK(!error && ManuscriptPath::same(original, chosen));
+    writer.edit("Second edition.");
+    writeFile(list, "Penguins");
+    writer.store.saveAs(chosen, false);
+    WAIT_FOR(writer.store, writer.error, !writer.store.isSaving());
+    CHECK(writer.error.contains(list) && contents(list) == "Penguins");
+    CHECK(contents(original) == "First edition." && contents(chosen) == contents(original));
+    CHECK(QFile::remove(list));
+    writer.error.clear();
+    writer.store.saveAs(chosen, false);
+    WAIT_FOR(writer.store, writer.error, !writer.store.isSaving());
+    CHECK(writer.error.isEmpty() && writer.store.path() == QFileInfo(chosen).canonicalFilePath());
+    CHECK(contents(original) == "First edition." && contents(chosen) == "Second edition.");
+}
+
 void copyCollisions(const QTemporaryDir &tmp)
 {
     const QString source = tmp.filePath("North.pretty.txt");
@@ -770,6 +794,7 @@ int main(int argc, char **argv)
     queuedSaveAsRespectsChosenDestination(work.filePath("existing-destination.txt"), true);
     untitledAndRecovered(work.filePath("recovered.txt"));
     importedFamily(work.filePath("From.Crumb.pretty.txt"));
+    saveThroughHardLink(work);
     copyCollisions(work);
     interruptedCopy(work);
     manuscriptOutput(work.filePath("canonical.txt"));

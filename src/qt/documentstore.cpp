@@ -216,7 +216,7 @@ public:
                 return result;
             }
             const bool copying = request.operation == Operation::SaveAs
-                && !ManuscriptPath::same(source, request.destination);
+                && !ManuscriptPath::same(source, request.destination, ManuscriptPath::Identity::Name);
             const QString target = copying ? request.destination : source;
             const bool named = request.operation != Operation::Draft && !target.isEmpty() && request.format.has_value();
             std::unique_ptr<QLockFile> lock;
