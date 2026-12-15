@@ -1,5 +1,5 @@
 name: One-time Generic export tests | 15 December 2026
-run-name: "Generic export tests | Check export destinations by keyboard and dialog"
+run-name: "Generic export tests | Verify colors, settings, links, tables and text with independent readers"
 on:
   push:
     branches: ['test-only/generic-export-20261215']
@@ -23,7 +23,7 @@ jobs:
       - name: Install tools for the desktop test
         run: |
           apt-get -o Acquire::Retries=3 update -qq
-          apt-get -o Acquire::Retries=3 install -y --no-install-recommends git ca-certificates python3 qt6-qpa-plugins libkf6syntaxhighlighting6 libglib2.0-0t64 libarchive13t64 libhunspell-1.7-0 hunspell-en-us mythes-en-us poppler-utils libxcb-cursor0 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji libqt6printsupport6 libqt6xml6 libqt6network6 qt6-base-dev g++ pkgconf dbus-x11 at-spi2-core python3-pyatspi python3-pil xdotool xclip xauth xvfb openbox zstd > /tmp/install.log
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends git ca-certificates python3 qt6-qpa-plugins libkf6syntaxhighlighting6 libglib2.0-0t64 libarchive13t64 libhunspell-1.7-0 hunspell-en-us mythes-en-us poppler-utils libxcb-cursor0 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji libqt6printsupport6 libqt6xml6 libqt6network6 qt6-base-dev g++ pkgconf libreoffice-writer firefox-esr dbus-x11 at-spi2-core python3-pyatspi python3-pil xdotool xclip xauth xvfb openbox zstd > /tmp/install.log
       - uses: actions/checkout@v4
         with:
           ref: baabe830d55195b793c0df3233a20d5429fbe485
@@ -309,42 +309,101 @@ jobs:
               '● Ship.png ○','Before ● (50%,>,~) Pier.png ○ after. The boat rounds the corner in a strong breeze and takes the ferry route back home.',
               '─'*100,grid(),'━'*100,grid('thick'),'═'*100,grid('mixed'),grid('double'),
               ' ━'*50,'Lane    Clock   Gate','Box     12:45   Six','','  Two spaces. One space.',' ═'*50,'End of voyage.']))
-          import subprocess as sp
-          case=create()
-          profile=Path('observations.txt')
-          def observe(brief,commands,source=case):
-              user=Path(brief)
-              user.mkdir(exist_ok=True)
-              env=dict(os.environ,QT_PLUGIN_PATH=str(Path.cwd()),HOME=str(user.absolute()))
-              profile.write_text(commands+'\n')
+          import os,subprocess as sp,hashlib
+          from pathlib import Path
+          from PIL import Image
+          inputs=Path.cwd()
+          example=create()
+          def capture(name,src,commands):
+              d=inputs/name
+              d.mkdir(exist_ok=True)
+              (d/'reader').mkdir(exist_ok=True)
+              home=inputs/('home-'+name)
+              home.mkdir(exist_ok=True)
+              env=dict(os.environ,QT_PLUGIN_PATH=str(inputs),HOME=str(home))
+              (d/'observations.txt').write_text('\n'.join(commands)+'\n')
+              print('OPEN',name,src.name,flush=True)
+              with (d/'log.txt').open('w') as stream:
+                  r=sp.run(['/tmp/prettywriter','-plugin','inspectexports',str(src.resolve())],env=env,cwd=d,stdout=stream,stderr=sp.STDOUT,timeout=85)
+              log=(d/'log.txt').read_text()
+              print('END',name,r.returncode,log.count('Saved '),[line for line in log.splitlines() if 'Waited' in line or 'Cannot convert' in line],flush=True)
+              return home
+          def output(label,formats=range(7)):
+              return ['export '+str(i)+' '+label+str(i) for i in formats]
+          def setting(section,changes,name,act='Close'):
+              return ['keys Ctrl+,','tab '+section,*changes,'picture '+name,'button '+act]
+          def writing(changes,label,button='Close'):
+              return setting('Writing',changes,label,button)
+          def generic(changes,label):
+              return setting('Generic',changes,label,'OK')
+          case=put('Night','Reading.')
+          colors=[]
+          for label,color in [('light','Light'),('dark','Dark'),('again','Light')]:
+              colors+=writing(['choice 2 '+color],label+'-settings')+['picture '+label+'-window','export 2 '+label]
+          capture('paper',case,colors)
+          for f in sorted(Path('paper').glob('*.pdf')):
+              sp.run(['pdftoppm','-scale-to','1200','-singlefile','-png',str(f),str(f.with_suffix(''))],check=True)
+              print(f,'darkest and lightest pixels',Image.open(f.with_suffix('.png')).convert('L').getextrema())
+          for key,opt in [('right','50%,>,~'),('left','50%,<,~'),('own','50%,>')]:
+              src=put('Table-'+key,'● ('+opt+') Pier.png ○\n┌───────────┬───────────┐\n│ Apples    │ Pears     │\n└───────────┴───────────┘')
+              capture(key,src,['picture editor']+output(key,[0,1,2,3]))
+              f=Path(key)/(key+'2.pdf')
+              if f.exists():
+                  sp.run(['pdftoppm','-scale-to','1200','-singlefile','-png',str(f),str(f.with_suffix(''))],check=True)
+                  print(f,run('pdftotext',f,'-'))
+          capture('return',put('Home','━ Home ━\n◖Top◗ (#main"Home")'),output('return'))
+          capture('relative',put('Photo','● Pier.png ○'),['export 4 reader/photo'])
+          capture('stress',put('Names','─ A ◃blue▹ day ─\n◖◃Blue▹◗ (https://example.org)\n\n◃Blue▹.'),output('example',[3,4]))
+          for p in Path.cwd().glob('**/*.md'):
+              if p.stat().st_size<1000: print('MARKDOWN',p.relative_to(inputs),p.read_text())
+          steps=[]
+          for fmt in [5,6]:
+              steps+=['menu File|Export','destination '+str(fmt)+' letter'+str(fmt),'button Save','choice 0 MacRoman','picture format'+str(fmt),'button OK','pause','picture result'+str(fmt)]
+          capture('legacy',put('Letter','A'),steps)
+          base=put('Numbers','First.\nNext.\n\n─ Morning ─\n\nLater.\n\nEnd.\nA\tB\n'+' ━'*50+'\nGate   Time\n01     12:05\n'+' ═'*50+'\nDone.')
+          cmds=['picture normal']+output('base')
+          cmds+=generic(['number 0 125'],'margin-choice')+['picture more']+output('margin')
+          cmds+=writing(['number 3 12'],'tabs-choice')+['picture stop']+output('tabs')
+          cmds+=writing(['number 4 21'],'size-choice')+output('larger')
+          cmds+=generic(['number 1 160','number 2 120','number 3 140'],'blank-choice')+output('blank')
+          capture('spacing',base,cmds)
+          case=example
+          cmds=output('base')+writing(['choice 0 DejaVu Sans','number 0 18'],'writing')+generic(['button Use a different','choice 0 DejaVu Serif'],'titles')
+          cmds+=['picture styled']+output('styled')+['keys Ctrl+Shift+F9','picture text']+output('source')
+          capture('styles',case,cmds)
+          for label in ['normal','manual']:
+              src=put('Author-'+label,'Start.')
+              prefs=[] if label=='normal' else ['button Auto blank line after paragraph','button Auto blank line after list item','button Insert a blank line before','button Insert a blank line after','button Number titles','button Smart lists']
+              settings=generic(prefs,'behavior')
+              if label=='manual':settings+=writing(['button Use smart punctuation'],'typing')
+              home=capture('settings-'+label,src,settings)
+              app=sp.Popen(['/tmp/prettywriter',str(src)],env=dict(os.environ,HOME=str(home)))
+              time.sleep(2)
+              key('ctrl+End','Return')
+              tool('type','--delay',25,'Chapter')
+              key('ctrl+shift+k')
+              key('1')
+              key('Return')
+              tool('type','--delay',25,'1. Apples')
+              key('Return')
+              tool('type','--delay',25,'Pears--and plums.')
+              key('ctrl+s',delay=.85)
+              shot('typed-'+label)
+              print('Typed through the window',label,repr(src.read_text()))
+              key('ctrl+q')
+              time.sleep(.5)
+              if app.poll() is None:app.terminate();app.wait()
+              capture('typed-'+label,src,output('received'))
+          print('Office reader',run('libreoffice','--version'))
+          office=inputs/'office'
+          office.mkdir(exist_ok=True)
+          files=[str(f) for n in ('right','own','left','styles','spacing') for f in (inputs/n).glob('*') if f.suffix in ('.docx','.odt') and f.stem not in ['source0','source1','tabs0','tabs1','base0','base1']]
+          sp.run(['libreoffice','--headless','--convert-to','pdf','--outdir',str(office),*files],timeout=100)
+          for sub,target in [('styles','styled3'),('spacing','base3'),('spacing','larger3'),('spacing','blank3'),('right','right3')]:
+              src=inputs/sub/(target+'.html')
               try:
-                  result=sp.run(['/tmp/prettywriter','-plugin','inspectexports',str(source)],env=env,timeout=32)
-                  print("Application exit",result.returncode)
-              except sp.TimeoutExpired:print('Timed out while recording choices')
-              print('Observed',sorted(p.name for p in Path.cwd().glob('base*')))
-              if Path('stopped.png').exists():Path('stopped.png').rename(brief+'-stopped.png')
-          observe('writing','picture editor\n'+'\n'.join('export '+str(i)+' base'+str(i) for i in range(10)))
-          observe('changes','keys Ctrl+,\npicture writing-controls\ntab Generic\npicture generic-controls\nclose')
-          env=dict(os.environ,HOME='/home/tester')
-          app=sp.Popen(['/tmp/prettywriter',str(case)],env=env)
-          time.sleep(1.7)
-          key('ctrl+comma')
-          key('ctrl+Tab','ctrl+Tab')
-          shot('generic-tab')
-          key('Escape')
-          key('ctrl+shift+p')
-          tool('type','Export')
-          key('Return')
-          key('Tab','alt+Down')
-          shot('formats')
-          key('Escape','Escape')
-          key('ctrl+shift+p')
-          tool('type','Export')
-          key('Return')
-          tool('type','/tmp/proof/keyboard.docx')
-          key('Return',delay=1)
-          shot('keyboard-result')
-          app.terminate()
+                  sp.run(['firefox-esr','--headless','--offline','--window-size','1000,2200','--screenshot',str(src.with_suffix('.browser.png')),src.as_uri()],timeout=30)
+              except sp.TimeoutExpired: print('Browser timed out')
           PY
           su -s /bin/sh tester -c 'cd /tmp/proof && export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSIBILITY=1 QT_QPA_PLATFORM=xcb QT_STYLE_OVERRIDE=Fusion LANG=C.UTF-8 && dbus-run-session -- xvfb-run -a -s "-screen 0 1600x1200x24 -dpi 96" python3 -u /tmp/exercise.py'
       - uses: actions/upload-artifact@v4
