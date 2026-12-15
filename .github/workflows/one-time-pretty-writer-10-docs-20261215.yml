@@ -1,5 +1,5 @@
 name: "One time • Pretty Writer • Ten manuscripts • Dec 15, 2026"
-run-name: "Ten manuscripts · Check controls with all Qt libraries present"
+run-name: "Ten manuscripts · Check what Save As does with a period inside the name"
 on:
   push:
     branches: ['tests/pretty-writer-10-docs-20261215']
@@ -98,6 +98,8 @@ jobs:
               wait(.26)
               paste(str(Path(stem).absolute()))
               keys('Return',pause=.48)
+              print('FOUND',os.listdir())
+              if Path(stem).is_file(): return Path(stem)
               return Path(stem+'.pretty.txt')
           def current():
               return run('xdotool','getactivewindow','getwindowname')
@@ -149,10 +151,23 @@ jobs:
               finally:
                   program.terminate()
           def practice():
+              typeit('abc')
+              keys('ctrl+s',pause=.6)
+              snapshot('Initial save dialog')
+              typeit('/tmp/pages/a.b')
+              keys('Return',pause=.55)
+              print('DOTTED',os.listdir())
+              keys('ctrl+shift+s',pause=.52)
+              keys('ctrl+a')
+              typeit('Harbor.v2')
+              snapshot('Just the name')
+              keys('Return',pause=.54)
+              print('RELATIVE',os.listdir(),current())
+              keys('ctrl+t',pause=.28)
               typeit('Route')
               title('m')
-              p=saveas('Harbor.v2')
-              print("NAME",list(Path('.').glob('*')),p.read_text())
+              p=saveas('Sample')
+              print("NAME",list(Path('.').glob('*')),p.read_text() if p.exists() else current())
               paragraph('The long way')
               keys('ctrl+shift+Home')
               menu('Format','Bold')
