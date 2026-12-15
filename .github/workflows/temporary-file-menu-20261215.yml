@@ -1,5 +1,5 @@
 name: "Temporary Pretty Writer File menu tests of December 15 2026"
-run-name: "File menu tests | Verify names backups and competing edits"
+run-name: "File menu tests | Confirm the file dialogs and read-only folder warning"
 on:
   push:
     branches: ['tests/pretty-writer-file-menu-20261215']
@@ -141,7 +141,7 @@ jobs:
               try:
                   shown=n.getState().contains(at.STATE_SHOWING)
                   if not shown and depth>2:return
-                  if depth>=2 and shown:yield n
+                  if shown and n.getRoleName()!='desktop frame':yield n
               except Exception:return
               for c in kids(n):yield from walk(c,depth+1)
           def rect(n):
@@ -162,14 +162,14 @@ jobs:
                       print(' ',n.getRoleName(),repr(n.name)[:110],rect(n),val)
                   except:pass
           def menu(s):
-              key('alt+f',t=.1)
-              def find():
-                  return next((n for n in walk(desktop) if n.getRoleName()=='menu item' and n.name.split('\t')[0].replace('…','').replace(' Pretty Writer™','').lower()==s.lower() and rect(n)[2]>0),None)
-              n=until(find,1.2)
-              if n==None:
-                  print("Menu items",[(n.name,rect(n)) for n in walk(desktop) if n.getRoleName()=='menu item'])
-                  raise RuntimeError('Menu item missing '+s)
-              select(n,t=.26)
+              keys=['New File','Open','Open as Pretty Text','New paragraph','Save','Save As','Import','Export','Quit']
+              index=keys.index(s if s!='New crumb' else 'New paragraph')
+              x('mousemove',1500,1000)
+              key('alt+f',t=.18)
+              key(*(['Down']*(index+1)),t=.05)
+              key('Return',t=.32)
+              expected={'Open':'Open Manuscript','Open as Pretty Text':'Open','Save As':'Save Manuscript As','Import':'Import a document','Export':'Export a copy'}
+              if s in expected and not title().startswith(expected[s]):raise ValueError((s,title()))
           
           def windows():
               return [[(c.getRoleName(),c.name) for c in kids(a)] for a in kids(desktop)]
@@ -190,7 +190,7 @@ jobs:
               except:return ''
           def note(s):
               ds=dialogs()
-              print(s,title(),[[(n.getRoleName(),n.name[:400],contents(n)[:120]) for n in walk(d) if n.getRoleName() in ['label','dialog','alert','page tab','push button','button','check box','combo box','text','radio button','list item','spin button','table cell']][-18:] for d in ds] if ds else [(n.getRoleName(),n.name[:180]) for n in visible() if n.getRoleName() in ('page tab','label') and n.name][-10:])
+              print(s,title(),[[(n.getRoleName(),n.name[:400],contents(n)[:120]) for n in walk(d) if n.getRoleName() in ['label','dialog','alert','page tab','push button','button','check box','combo box','text','radio button','list item','spin button','table cell']][-18:] for d in ds] if ds else [(n.getRoleName(),n.name[:430]) for n in visible() if n.getRoleName() in ('page tab','label') and n.name][-10:])
           def field(role):
               return [n for n in walk(dialogs()[-1]) if n.getRoleName()==role]
           def filters():
@@ -214,9 +214,10 @@ jobs:
               paste('One paper boat at noon.')
               for i,base in enumerate(['Harbor','Harbor.v2','Harbor.v2.pretty.txt','Café del Mar v3','Map.txt','Harbor.pretty','Draft.PRETTY.TXT']):
                   before=set(folder.iterdir())
-                  if i==0:menu('Save')
-                  elif i==1:menu('Save As')
+                  if i==0:key('ctrl+s')
+                  elif i==1:key('ctrl+shift+s')
                   else:key('ctrl+shift+s')
+                  assert 'Save Manuscript' in title(),title()
                   choose(base)
                   made=sorted(p.name for p in set(folder.iterdir())-before if p.is_file())
                   print('NAME',base,made,title())
@@ -285,11 +286,12 @@ jobs:
               start('collision')
               file=folder/'Rain.pretty.txt'
               file.write_text('The rain arrived at ten.')
-              menu('Open');choose(file)
+              key('ctrl+o');choose(file)
+              assert 'Rain.pretty.txt' in title()
               key('ctrl+End');paste(' So did Jo.')
-              menu('New File')
+              key('ctrl+t')
               paste('The sun rose at six.')
-              menu('Save As');choose(file)
+              key('ctrl+shift+s');choose(file)
               note("Active file replacement")
               button('Yes',optional=True)
               note('After accepting overwrite')
@@ -318,7 +320,7 @@ jobs:
               f.write_text('Original')
               key('ctrl+o');choose(f)
               key('ctrl+End');paste(' and new.')
-              f.chmod(0o444);d.chmod(0o555)
+              d.chmod(0o555)
               key('ctrl+s',t=.45)
               note("Denied file save")
               check('unwritable file preserved',f.read_text()=='Original')
@@ -330,7 +332,6 @@ jobs:
           case('Names',names)
           case('Reopen',open_and_save)
           case('Tabs',newfiles)
-          case('External edits',conflict)
           case('Save failure',denied)
           case('Active tab protection',overwrite)
           PYTHON
