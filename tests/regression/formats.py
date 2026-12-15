@@ -281,7 +281,41 @@ def test_illustrated_transfer(binary, work, env):
                 link = next(attribute(e, "href") for e in root.iter() if local(e.tag) == "image")
                 assert book.read(link) == image
     assert incoming.read_bytes() == word.read_bytes() and picture.read_bytes() == image
-    print("Word import, Save As, reopening, PDF and OpenDocument passed.", flush=True)
+    # A same-named picture beside the Markdown copy must never take over.
+    from PIL import Image
+    folder = work / "Copies"
+    folder.mkdir()
+    neighbor = folder / picture.name
+    Image.new("RGB", (45, 60), "blue").save(neighbor)
+    original_neighbor = neighbor.read_bytes()
+    markdown = folder / "Market.markdown"
+    assert run("export", saved_file, "md", markdown).rstrip("\n") == imported
+    address = "../Receiver/Market.images/" + picture.name
+    assert f"![image]({address})" in markdown.read_text(encoding="utf-8")
+    assert (folder / address).read_bytes() == image
+    assert str(picture) in run("import", saved_file, "md", markdown)
+    assert neighbor.read_bytes() == original_neighbor and picture.read_bytes() == image
+    print("Word import, Save As, reopening, PDF, OpenDocument and Markdown passed.", flush=True)
+
+
+def test_markdown_warnings(binary, work, env):
+    """Keep the text and report broken references without blocking the writer."""
+    work.mkdir()
+    source = work / "Book.pretty.txt"
+    text = '◖Read the notes◗ (#tit2"Notes")'
+    for label, extra in (("one", ""), ("several", "\n● Absent.png ○\n● Other.png ○")):
+        source.write_text(text + extra, encoding="utf-8")
+        observed = work / "observed.pretty.txt"
+        markdown = work / (label + ".md")
+        message = subprocess.check_output([binary, "export-notices", source, FORMATS["md"], markdown, observed],
+                                          timeout=25, env=env, encoding="utf-8")
+        assert "Notes" in message and markdown.name in message, message
+        if extra:
+            assert "Absent.png" in message and "Other.png" in message, message
+        first = markdown.read_text(encoding="utf-8").splitlines()[0]
+        assert first == "Read the notes", first
+        assert observed.read_bytes() == source.read_bytes() == (text + extra).encode("utf-8")
+    print("The writer sees missing Markdown destinations and pictures after export.", flush=True)
 
 
 def main():
@@ -290,7 +324,7 @@ def main():
     failed=[]
     with tempfile.TemporaryDirectory() as temp:
         home=Path(temp); env=dict(os.environ,XDG_CONFIG_HOME=str(home/"cfg"),XDG_DATA_HOME=str(home/"data"))
-        for test in (test_export_names, test_illustrated_transfer):
+        for test in (test_export_names, test_illustrated_transfer, test_markdown_warnings):
             try:
                 test(binary, home / test.__name__, env)
             except (AssertionError, OSError, StopIteration, KeyError, ET.ParseError,

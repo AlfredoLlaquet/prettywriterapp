@@ -2,6 +2,7 @@
 #include "commandshortcuts.h"
 #include "manuscripteditor.h"
 #include "manuscriptpath.h"
+#include "monoblock.h"
 #include "preferences.h"
 #include "spellwords.h"
 
@@ -129,6 +130,75 @@ void replaceLiteralExamples(const QTemporaryDir &directory, Preferences &prefs)
         action(window, "Save")->trigger();
         require(until([&] { return read(path) == expected.toUtf8(); }), "save all replacement bytes");
     }
+}
+
+void saveBulletSuggestion(const QTemporaryDir &directory, Preferences &prefs)
+{
+    const auto path = directory.filePath("List.pretty.txt");
+    const auto first = QStringLiteral("• One").toUtf8();
+    write(path, first);
+    MainWindow window(prefs);
+    require(window.loadDocument(path), "Open the first bullet");
+    window.activateManuscript(false);
+    auto *editor = window.editor();
+    require(until([&] { return editor->hasFocus(); }), "Focus the first bullet");
+    editor->setSmartLists(false, false);
+    action(window, "Continue list")->trigger();
+    require(editor->suggestion() == QStringLiteral("• "), "Continue list proposes the same round bullet");
+    const auto pending = editor->manuscriptText().toUtf8();
+    require(pending == first + "\n\n", "Only the paragraph breaks are part of the manuscript");
+    action(window, "Save")->trigger();
+    require(until([&] { return read(path) == pending; }), "Save leaves the pending bullet out of the copy on disk");
+    for (QChar ch : QStringLiteral("Two")) key(editor, ch.toUpper().unicode(), {}, QString(ch));
+    const auto complete = pending + QStringLiteral("• Two").toUtf8();
+    action(window, "Save")->trigger();
+    require(until([&] { return read(path) == complete; }), "Save writes the accepted bullet exactly once");
+}
+
+void saveCaption(const QTemporaryDir &directory, Preferences &prefs, bool shortcut, bool inside, bool finalBreak)
+{
+    const auto path = directory.filePath("Caption.pretty.txt");
+    const auto block = "Before\n" + Monoblock::opening() + "\nClock\n" + Monoblock::closing();
+    const auto ending = finalBreak ? QStringLiteral("\n") : QString();
+    const auto expected = block + QStringLiteral("\n◖Caption◗ (https://example.org)") + ending;
+    write(path, (block + ending).toUtf8());
+    {
+        MainWindow window(prefs);
+        require(window.loadDocument(path), "Open the final block");
+        window.activateManuscript(false);
+        auto *editor = window.editor();
+        require(until([&] { return editor->hasFocus(); }), "Focus the manuscript before New paragraph");
+        auto *status = window.findChild<QLabel *>("documentStatus");
+        require(status && status->accessibleName() == QStringLiteral("Fixed-width block · Text"),
+                "The status bar identifies the last visible line as Text");
+        if (!inside) editor->jumpTo(2, false);
+        if (shortcut) key(editor, Qt::Key_N, Qt::ControlModifier);
+        else action(window, "New paragraph")->trigger();
+        require(!editor->inMonospacedBlock() && !status->accessibleName().contains("Fixed-width block"),
+                "New paragraph leaves the block and its status behind");
+        for (QChar ch : QStringLiteral("Caption")) key(editor, ch.toUpper().unicode(), {}, QString(ch));
+        require(editor->manuscriptText() == block + "\nCaption" + ending,
+                "The caption follows the closing line and preserves the final line break");
+        editor->selectRange(editor->textCursor().block().position(), editor->textCursor().position(), false);
+        QTimer::singleShot(0, &window, [] {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            require(dialog && dialog->objectName() == "hyperlinkDialog", "Hyperlink opens for the caption");
+            require(dialog->findChild<QLineEdit *>("linkWords")->text() == "Caption", "Only the caption is selected");
+            dialog->findChild<QLineEdit *>("linkAddress")->setText("https://example.org");
+            dialog->accept();
+        });
+        action(window, "Hyperlink…")->trigger();
+        require(editor->manuscriptText() == expected, "The caption accepts an ordinary hyperlink");
+        action(window, "Save")->trigger();
+        require(until([&] { return read(path) == expected.toUtf8(); }), "Save writes the linked caption after the block");
+    }
+    MainWindow reopened(prefs);
+    require(reopened.loadDocument(path) && reopened.editor()->manuscriptText() == expected,
+            "The linked caption survives reopening");
+    reopened.editor()->jumpTo(block.indexOf("Clock"), false);
+    QApplication::clipboard()->clear();
+    action(reopened, "Copy Block Contents")->trigger();
+    require(QApplication::clipboard()->text() == "Clock", "Copy Block Contents excludes the linked caption");
 }
 
 void writingCommands(const QTemporaryDir &dir, Preferences &prefs)
@@ -364,6 +434,11 @@ int main(int argc, char **argv)
     Preferences prefs(tmp.filePath("settings.ini"));
     prefs.settings().setValue("editor/backup", false);
     require(prefs.enabled("live-save") && !prefs.enabled("copy-deleted") && prefs.saveDelay() == 300, "factory writing defaults");
+    saveBulletSuggestion(tmp, prefs);
+    for (bool shortcut : {false, true})
+        for (bool inside : {false, true})
+            for (bool finalBreak : {false, true})
+                saveCaption(tmp, prefs, shortcut, inside, finalBreak);
     writingCommands(tmp, prefs);
     replaceLiteralExamples(tmp, prefs);
     directAddAtTop(tmp, prefs);

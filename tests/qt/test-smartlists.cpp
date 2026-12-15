@@ -1,5 +1,6 @@
 #include "genericlist.h"
 #include "manuscripteditor.h"
+#include "monoblock.h"
 #include "prettytext.h"
 
 #include <QApplication>
@@ -53,6 +54,46 @@ void roundTripUndo(ManuscriptEditor &e, const QString &before, const QString &af
 {
     e.undo(); equal(e.manuscriptText(), before, name);
     e.redo(); equal(e.manuscriptText(), after, name);
+}
+
+void roundBullets(ManuscriptEditor &e)
+{
+    const QString first = QStringLiteral("• One"), both = first + QStringLiteral("\n• Two");
+    for (const auto &indent : {QString(), QStringLiteral("   "), QStringLiteral("\t")}) {
+        fixture(e, indent + first, 0);
+        key(e, Qt::Key_Return);
+        equal(e.suggestion(), indent + QStringLiteral("• "), "Repeat the original indentation and bullet");
+        equal(e.manuscriptText(), indent + first + u'\n', "The proposed bullet stays out of the manuscript");
+        type(e, "Two");
+        const auto expected = indent + first + u'\n' + indent + QStringLiteral("• Two");
+        equal(e.manuscriptText(), expected, "Typing accepts a single round bullet");
+        roundTripUndo(e, indent + first, expected, "Undo and Redo keep the new bullet with its text");
+    }
+    for (const auto &source : {first, QStringLiteral("1. One")}) {
+        fixture(e, source, 0);
+        key(e, Qt::Key_Return);
+        paste(e, QStringLiteral("• Two"));
+        equal(e.manuscriptText(), source + QStringLiteral("\n• Two"), "A pasted round bullet replaces the suggestion");
+        fixture(e, source, 0);
+        key(e, Qt::Key_Return);
+        type(e, QStringLiteral("• Two"));
+        equal(e.manuscriptText(), source + QStringLiteral("\n• Two"), "A typed round bullet replaces the suggestion");
+    }
+    fixture(e, first, 0);
+    e.setSmartLists(false, false);
+    key(e, Qt::Key_Return);
+    equal(e.suggestion(), {}, "Turning off Smart lists stops automatic bullets");
+    key(e, Qt::Key_Return, {}, Qt::ControlModifier | Qt::ShiftModifier);
+    equal(e.suggestion(), QStringLiteral("• "), "Continue list works with automatic bullets turned off");
+    type(e, "Two");
+    equal(e.manuscriptText(), both, "The manual command keeps the round bullet");
+
+    fixture(e, Monoblock::opening() + u'\n' + first + u'\n' + Monoblock::closing(), 1);
+    key(e, Qt::Key_Return);
+    key(e, Qt::Key_Return, {}, Qt::ControlModifier | Qt::ShiftModifier);
+    type(e, "Two");
+    equal(e.manuscriptText(), Monoblock::opening() + u'\n' + first + "\nTwo\n" + Monoblock::closing(),
+          "Neither Enter nor Continue list adds a bullet inside a fixed-width block");
 }
 }
 
@@ -178,7 +219,9 @@ int main(int argc, char **argv)
     key(e, Qt::Key_Return); type(e, "New");
     equal(e.manuscriptText(), "1. A\n1.1. A1\n1.2. A2\n2. New\n3. B\n3.1. B1", "body outline inherits parent changes");
 
+    roundBullets(e);
     const QList<QPair<QString,QString>> markers = {
+        {"• A", "• "},
         {"* A", "* "}, {"- A", "- "}, {"(*) A", "(*) "}, {"9. A", "10. "}, {"(09) A", "(10) "},
         {"1.9. A", "1.10. "}, {"a) A", "b) "}, {"Z. A", "AA. "}, {"iii. A", "iv. "},
         {"IX) A", "X) "}, {"h. A\ni. B","j. "}, {"ZZ. A\nAAA. B", "AAB. "}, {"i. A\nii. B","iii. "}

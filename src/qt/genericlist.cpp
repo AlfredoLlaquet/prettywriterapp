@@ -37,7 +37,7 @@ Item readItem(const QString &text)
     if (space < 0 || QStringView(text).mid(space + 1).trimmed().isEmpty()) return item;
     item.indent = text.left(first);
     QString token = text.mid(first, space - first);
-    if (token == "-" || token == "*" || token == "(*)") {
+    if (token == "-" || token == "*" || token == "(*)" || token == u"•") {
         item.bullet = true;
     } else {
         if (token.startsWith(u'(')) {
@@ -182,12 +182,13 @@ QString generatedAtStart(const QTextBlock &block)
 }
 
 // Bare letters are ambiguous in prose. Only accept one when confirming the
-// proposed token. A punctuated pasted number is allowed to override numbering.
+// proposed token. A round bullet is unambiguous on its own, even before
+// the next keystroke supplies the space in a table cell.
 bool GenericList::suppliedPrefix(const QString &text, const QString &proposal)
 {
     static const QRegularExpression marked(QStringLiteral(
-        R"(^ *(?:[-*]|\(\*\)|\([A-Za-z0-9.]+\)|[0-9]+(?:\.[0-9]+)*[.)]|[0-9]+(?:\.[0-9]+)+|[A-Za-z]+[.)]) )"));
-    return (!proposal.isEmpty() && text.startsWith(proposal)) || marked.match(text).hasMatch();
+        R"(^[ \t]*(?:[-*•]|\(\*\)|\([A-Za-z0-9.]+\)|[0-9]+(?:\.[0-9]+)*[.)]|[0-9]+(?:\.[0-9]+)+|[A-Za-z]+[.)]) )"));
+    return text == u"•" || (!proposal.isEmpty() && text.startsWith(proposal)) || marked.match(text).hasMatch();
 }
 
 void GenericList::resolveTypedPrefix(QTextCursor &cursor)

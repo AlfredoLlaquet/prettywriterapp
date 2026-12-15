@@ -103,6 +103,9 @@ bool textOptions(QWidget* parent, const QByteArray& bytes, Conversion mode,
     auto* encoding = new QComboBox(&dialog);
     encoding->setObjectName("textEncoding");
     encoding->setEditable(true);
+    const auto hint = QObject::tr("Choose an encoding or type another name your system recognizes.");
+    encoding->setToolTip(hint);
+    encoding->setAccessibleDescription(hint);
     encoding->addItems({"UTF-8", "UTF-16", "UTF-16LE", "UTF-16BE", "UTF-32", "UTF-32LE", "UTF-32BE",
         "Windows-1252", "ISO-8859-1", "ISO-8859-15", "Windows-1250", "Windows-1251", "MacRoman",
         "CP437", "CP850", "Shift_JIS"});
@@ -116,7 +119,7 @@ bool textOptions(QWidget* parent, const QByteArray& bytes, Conversion mode,
         label->setWordWrap(true);
         form->addRow(label);
     }
-    auto* join = new QCheckBox(QObject::tr("Fixed cols."), &dialog);
+    auto* join = new QCheckBox(QObject::tr("Join lines of wrapped prose"), &dialog);
     join->setChecked(options.fixed);
     if (mode == Conversion::Import) form->addRow(join);
     else join->hide();
@@ -140,11 +143,11 @@ bool textOptions(QWidget* parent, const QByteArray& bytes, Conversion mode,
                 ? (mode == Conversion::Open ? sample : DocumentFormats::importText(sample, join->isChecked())).left(16384)
                 : error);
         }
-        buttons->button(QDialogButtonBox::Ok)->setEnabled(error.isEmpty() && !encoding->currentText().isEmpty());
+        buttons->button(QDialogButtonBox::Ok)->setEnabled(error.isEmpty() && !encoding->currentText().trimmed().isEmpty());
     };
     auto updateEncoding = [&] {
         if (reading)
-            decoded = DocumentFormats::decode(bytes, encoding->currentText(), &error);
+            decoded = DocumentFormats::decode(bytes, encoding->currentText().trimmed(), &error);
         updatePreview();
     };
     QObject::connect(join, &QCheckBox::toggled, &dialog, updatePreview);
@@ -154,10 +157,20 @@ bool textOptions(QWidget* parent, const QByteArray& bytes, Conversion mode,
     updateEncoding();
     if (dialog.exec() != QDialog::Accepted)
         return false;
-    options.encoding = encoding->currentText();
+    options.encoding = encoding->currentText().trimmed();
     options.columns = columns->value();
     options.fixed = join->isChecked();
     return true;
+}
+
+void showConversionWarnings(QWidget *parent, const QString &title, const QString &summary, const QString &warnings)
+{
+    auto *details = new QMessageBox(QMessageBox::Warning, title, summary, QMessageBox::Close, parent);
+    details->setTextFormat(Qt::PlainText);
+    details->setDetailedText(warnings);
+    details->setWindowModality(Qt::NonModal);
+    details->setAttribute(Qt::WA_DeleteOnClose);
+    details->show();
 }
 }
 
@@ -237,20 +250,15 @@ void MainWindow::importCrumbWriter(const QString &path)
     if (!warnings.isEmpty()) summary << warnings.first();
     showNotice(summary.join(u' '));
     if (warnings.size() > 1) {
-        auto *details = new QMessageBox(QMessageBox::Warning, tr("Crumb Writer import summary"),
+        showConversionWarnings(this, tr("Crumb Writer import summary"),
             tr("%1 import warnings for %2. Choose Show Details to read them.").arg(warnings.size()).arg(QFileInfo(path).fileName()),
-            QMessageBox::Close, this);
-        details->setTextFormat(Qt::PlainText);
-        details->setDetailedText(warnings.join(u'\n'));
-        details->setWindowModality(Qt::NonModal);
-        details->setAttribute(Qt::WA_DeleteOnClose);
-        details->show();
+            warnings.join(u'\n'));
     }
 }
 
 void MainWindow::exportDocument()
 {
-    QString destination, error;
+    QString destination, error, notice;
     const auto *choice = chooseFile(this, true, &destination, nullptr,
         [](const QString &name) { return findOpen(name) != nullptr; });
     if (!choice) return;
@@ -261,8 +269,21 @@ void MainWindow::exportDocument()
         return;
     const auto activity = showActivity(tr("Exporting %1…").arg(QFileInfo(destination).fileName()));
     editor()->finishTyping();
-    if (!DocumentFormats::exportFile(destination, choice->format, options, editor(), &error)) showNotice(error);
-    else showNotice(tr("Exported %1.").arg(destination));
+    if (!DocumentFormats::exportFile(destination, choice->format, options, editor(), &error, &notice)) {
+        showNotice(error);
+        return;
+    }
+    QString summary = tr("Exported %1.").arg(destination);
+    // A long list of missing pictures or passages could hide the editor.
+    if (notice.contains(u'\n') || notice.size() > 240) {
+        summary += u' ' + tr("Check the links and pictures in the copy.");
+        showConversionWarnings(this, tr("Markdown export summary"),
+            tr("Pretty Writer exported %1 with warnings. Choose Show Details to read them.")
+                .arg(QFileInfo(destination).fileName()), notice);
+    } else if (!notice.isEmpty()) {
+        summary += u'\n' + notice;
+    }
+    showNotice(summary);
 }
 
 bool MainWindow::offerTextImport(const QString& path, bool& handled)

@@ -10,6 +10,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPointer>
+#include <QScopedValueRollback>
 #include <QScreen>
 #include <QSettings>
 #include <QSet>
@@ -33,7 +34,10 @@ QList<WindowLayouts *> &controllers()
 QVariantMap geometryOf(const QWidget *window)
 {
     const QScreen *screen = window->screen();
-    return {{"size", window->size()}, {"position", window->frameGeometry().topLeft()},
+    const auto frame = window->frameGeometry();
+    const auto inside = window->geometry();
+    return {{"size", inside.size()}, {"position", frame.topLeft()}, {"frameSize", frame.size()},
+            {"clientOffset", inside.topLeft() - frame.topLeft()},
             {"screen", screen ? screen->name() : QString()}};
 }
 
@@ -99,13 +103,18 @@ void applyGeometry(QWidget *window, const QVariantMap &saved)
     }
     if (!screen) return;
     const QRect available = screen->availableGeometry();
-    const QSize bounded = size.boundedTo(available.size());
-    window->resize(bounded);
+    const auto frameSize = saved.value("frameSize", size).toSize().expandedTo(size);
+    const auto frame = frameSize.boundedTo(available.size());
+    const auto inside = (frame - (frameSize - size)).expandedTo(QSize(1, 1));
     if (sameScreen && saved.contains("position") && !QGuiApplication::platformName().startsWith("wayland")) {
-        const QPoint p = saved.value("position").toPoint();
-        window->move(qBound(available.left(), p.x(), available.right()-bounded.width()+1),
-                     qBound(available.top(), p.y(), available.bottom()-bounded.height()+1));
-    }
+        const auto p = saved.value("position").toPoint();
+        const QPoint corner(qBound(available.left(), p.x(), available.right() - frame.width() + 1),
+                            qBound(available.top(), p.y(), available.bottom() - frame.height() + 1));
+        // Before the desktop adds a title bar, move() can put the inside
+        // corner at the saved frame corner. Restore the inside rectangle
+        // explicitly so each fresh dialog keeps the same frame position.
+        window->setGeometry(QRect(corner + saved.value("clientOffset").toPoint(), inside));
+    } else window->resize(inside);
 }
 
 bool belongsToLayout(QWidget *widget, QWidget *window)
@@ -153,7 +162,6 @@ public:
 #endif
             connect(shortcut, &QShortcut::activated, this, [this] { arrange(); });
         }
-        window->installEventFilter(this);
         const auto saved = settings_.value(prefix_ + "geometry").toMap();
         // Additional manuscripts must receive fresh placement from the
         // compositor. In particular, replaying a sibling's last tile sends
@@ -163,6 +171,7 @@ public:
             saved.value("floating").toBool()))
             applyGeometry(window, saved);
         lastGeometry_ = geometryOf(window);
+        window->installEventFilter(this);
     }
 
     void releaseParts()
@@ -224,6 +233,7 @@ public:
         if (!previouslyHidden_) return;
         previouslyHidden_ = false;
         restoreParts();
+        QScopedValueRollback<bool> restoring(applying_, true);
         // Retained tools (for example the bookmark manager) share preferences
         // with windows of the same type opened by a second manuscript.
         if (viewMode_) viewMode_->setCurrentIndex(settings_.value(prefix_ + "viewMode", 0).toInt());

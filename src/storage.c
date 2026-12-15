@@ -1,4 +1,5 @@
 #include "storage-platform.h"
+#include "macroman.h"
 #include "spacing.h"
 
 #include <string.h>
@@ -187,7 +188,7 @@ load_target(const gchar *path, gboolean allow_new, gboolean backup, const CwTarg
     g_autofree gchar *decoded = NULL;
     gsize size = file->disk.size;
     if (encoding && *encoding && g_ascii_strcasecmp(encoding, "UTF-8") != 0) {
-        decoded = g_convert(file->disk.bytes, size, "UTF-8", encoding, NULL, &size, error);
+        decoded = pw_convert_text(file->disk.bytes, size, "UTF-8", encoding, &size, error);
         if (!decoded) {
             cw_file_free(file);
             return NULL;

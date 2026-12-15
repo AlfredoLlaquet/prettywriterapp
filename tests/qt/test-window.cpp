@@ -34,7 +34,9 @@
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QPushButton>
+#include <QScreen>
 #include <QScrollBar>
 #include <QSplitter>
 #include <QTextDocument>
@@ -49,6 +51,7 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QTreeWidget>
+#include <QWindow>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
@@ -1627,6 +1630,97 @@ void testGenericWindow(const QTemporaryDir &tmp)
     CHECK(window.close());
 }
 
+// Run with --statistics on a floating desktop. A new process reads the saved
+// position after the last close so an in-memory copy cannot mask a failed save.
+void statisticsPlacement(const QString &settingsPath, bool restart)
+{
+    const QString keyName = "layouts/v1/statisticsDialog/geometry";
+    Preferences prefs(settingsPath);
+    auto saved = [&] { return prefs.settings().value(keyName).toMap(); };
+    MainWindow window(prefs);
+    auto *editor = window.editor();
+    editor->loadText("Clock");
+    window.activateManuscript(false);
+    CHECK(until([&] { return editor->hasFocus(); }));
+    QGuiApplication::sync();
+    const auto editorFrame = window.frameGeometry();
+    const auto summary = QStringLiteral("Paragraphs: 1\nTotal words: 1\nAverage words per paragraph: %1")
+        .arg(QLocale().toString(1.0, 'f', 2));
+    const bool positionsKnown = !QGuiApplication::platformName().startsWith("wayland");
+    auto open = [&] {
+        window.activateManuscript(false);
+        CHECK(until([&] { return editor->hasFocus(); }));
+        key(Qt::Key_I, Qt::ControlModifier | Qt::ShiftModifier);
+        auto *dialog = window.findChild<QDialog *>("statisticsDialog");
+        CHECK(dialog && until([&] { return dialog->isActiveWindow() && dialog->windowHandle()->isExposed(); }));
+        QGuiApplication::sync();
+        return dialog;
+    };
+    auto close = [&] {
+        key(Qt::Key_Escape);
+        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        CHECK(!window.findChild<QDialog *>("statisticsDialog"));
+    };
+    auto report = [&](int cycle, const char *event, const QPoint &frame, const QSize &size, const QPoint &copy) {
+        const auto position = saved().value("position").toPoint();
+        std::printf("Statistics %d %s: frame (%d,%d), inside %dx%d, Copy (%d,%d), saved (%d,%d)\n",
+                    cycle, event, frame.x(), frame.y(), size.width(), size.height(), copy.x(), copy.y(),
+                    position.x(), position.y());
+    };
+    QPoint originalFrame, originalCopy;
+    QSize originalSize;
+    bool steady = true;
+    for (int cycle = 1; cycle <= (restart ? 1 : 20); ++cycle) {
+        const auto previous = saved();
+        auto *dialog = open();
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        CHECK(buttons);
+        QPushButton *copy = nullptr;
+        for (auto *button : buttons->buttons())
+            if (buttons->buttonRole(button) == QDialogButtonBox::ActionRole) copy = qobject_cast<QPushButton *>(button);
+        CHECK(copy && copy->isVisible());
+        const auto frame = dialog->frameGeometry().topLeft();
+        const auto size = dialog->size();
+        const auto corner = copy->mapToGlobal(QPoint());
+        report(cycle, restart ? "restarted" : "opened", frame, size, corner);
+        if (cycle == 1) {
+            originalFrame = frame;
+            originalCopy = corner;
+            originalSize = size;
+        }
+        CHECK(window.frameGeometry() == editorFrame);
+        CHECK(size == originalSize);
+        if (positionsKnown) steady &= frame == originalFrame && corner == originalCopy;
+        QApplication::clipboard()->clear();
+        copy->click();
+        CHECK(QApplication::clipboard()->text() == summary);
+        close();
+        report(cycle, "closed", frame, size, corner);
+        if (restart || cycle > 1) {
+            CHECK(previous.value("size").toSize() == size);
+            if (positionsKnown) steady &= previous.value("position").toPoint() == frame && previous == saved();
+        }
+    }
+    CHECK(steady);
+    if (restart) return;
+
+    QPointer<QDialog> moved = open();
+    const auto screen = moved->screen()->availableGeometry();
+    moved->resize(originalSize + QSize(50, 20));
+    moved->move(screen.topLeft() + QPoint(screen.width()/8, screen.height()/8));
+    QGuiApplication::sync();
+    const auto frame = moved->frameGeometry().topLeft();
+    const auto size = moved->size();
+    CHECK(size != originalSize && (!positionsKnown || frame != originalFrame));
+    moved->hide();
+    CHECK(saved().value("size").toSize() == size);
+    CHECK(!positionsKnown || saved().value("position").toPoint() == frame);
+    CHECK(open() == moved && moved->size() == size);
+    CHECK(!positionsKnown || moved->frameGeometry().topLeft() == frame);
+    close();
+    prefs.settings().sync();
+}
+
 void testDialogs(const QTemporaryDir &tmp)
 {
     const auto path = tmp.filePath("Stats.pretty.txt");
@@ -1786,6 +1880,20 @@ int main(int argc, char **argv)
     qputenv("XDG_DATA_HOME", QFile::encodeName(tmp.filePath("application-data")));
     QApplication app(argc, argv);
     QApplication::setQuitOnLastWindowClosed(false);
+    if (argc == 3 && QByteArray(argv[1]) == "--statistics-restart") {
+        statisticsPlacement(app.arguments().at(2), true);
+        return 0;
+    }
+    if (argc == 2 && QByteArray(argv[1]) == "--statistics") {
+        const auto path = tmp.filePath("statistics.ini");
+        statisticsPlacement(path, false);
+        std::fflush(stdout);
+        QProcess child;
+        child.setProcessChannelMode(QProcess::ForwardedChannels);
+        child.start(app.applicationFilePath(), {"--statistics-restart", path});
+        CHECK(child.waitForFinished() && child.exitStatus() == QProcess::NormalExit && child.exitCode() == 0);
+        return 0;
+    }
     testTypedSaveNames(tmp);
     testExportDialog(tmp);
     testOpenDialogFocus(tmp);

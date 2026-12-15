@@ -174,6 +174,31 @@ int main(int argc, char** argv)
     settings.autoListBlank = false;
     editor.setWritingSpacing(settings);
     const auto blank = PrettyTable::Table::create(2, 2, 29, PrettyTable::Border::Mixed).value();
+    for (const auto &first : {QStringLiteral("• One"), QStringLiteral("1. One")}) {
+        auto table = blank;
+        table.rows[0][0] = first;
+        editor.loadText(table.render().lines.join(u'\n'));
+        place(editor, 0, 0, int(first.size()));
+        key(editor, Qt::Key_Return);
+        const auto proposed = first.startsWith(u'•') ? QStringLiteral("• ") : QStringLiteral("2. ");
+        require(editor.suggestion() == proposed && grid(editor).parsed.table.rows[0][0] == first + u'\n',
+                "The proposed marker stays outside the cell text");
+        QApplication::clipboard()->setText(QStringLiteral("• Two"));
+        editor.paste();
+        const auto expected = first + QStringLiteral("\n• Two");
+        require(grid(editor).parsed.table.rows[0][0] == expected, "A pasted cell item keeps only its own round bullet");
+        editor.undo();
+        require(grid(editor).parsed.table.rows[0][0] == first + u'\n', "Undo removes the pasted cell item");
+        key(editor, Qt::Key_Return, Qt::ControlModifier | Qt::ShiftModifier);
+        require(editor.suggestion() == proposed, "Continue list works in a blank cell paragraph");
+        type(editor, QStringLiteral("•"));
+        type(editor, " Two");
+        require(grid(editor).parsed.table.rows[0][0] == expected, "A typed cell bullet replaces the suggestion");
+        key(editor, Qt::Key_Return);
+        type(editor, "Three");
+        require(grid(editor).parsed.table.rows[0][0] == expected + QStringLiteral("\n• Three"),
+                "Typing the next cell item continues the round bullet");
+    }
     editor.loadText(QStringLiteral("Before\n\nAfter"));
     editor.writeTable(7, 7, blank, {0, 0, 0});
     at(editor, 0, 0, 0);

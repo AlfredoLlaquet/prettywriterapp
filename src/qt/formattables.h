@@ -23,6 +23,7 @@ void containPicturesBeforePdfTables(QTextDocument &document);
 std::optional<PrettyTable::Table> prettyTable(const QTextTable &table);
 void insertFormattedTable(QTextCursor &cursor, const PrettyTable::Parsed &table, bool unusedParagraph, const ManuscriptEditor* editor = nullptr);
 QString joinCellParagraphs(const QStringList &paragraphs);
-QString tableMarkdown(const QTextDocument &document);
-QString fromMarkdown(const QString &text);
+QString tableMarkdown(const QTextDocument &document, const QString &destination,
+                      const QString &manuscript, QString *notice = nullptr);
+QString fromMarkdown(const QString &text, const QString &sourcePath);
 }

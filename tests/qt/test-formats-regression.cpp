@@ -11,6 +11,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMessageBox>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QThread>
@@ -61,10 +62,13 @@ int main(int argc, char **argv)
     const bool titles = args.size() == 8;
     const bool untitled = args[1] == "export-untitled";
     const bool saveImport = args[1] == "import-save";
-    if ((untitled || saveImport) != (args.size() == 7)) return 2;
-    const bool exporting = args[1] == "export" || untitled;
+    const bool useSettings = args[1] == "export-settings";
+    if ((untitled || saveImport || useSettings) != (args.size() == 7)) return 2;
+    const bool notices = args[1] == "export-notices";
+    const bool exporting = args[1] == "export" || untitled || useSettings || notices;
     const QString baseline = args[2], filter = args[3], selected = args[4], observation = args[5];
     QTemporaryDir directory;
+    if (useSettings && !QFile::copy(args[6], directory.filePath("writer.ini"))) return 13;
     Preferences preferences(directory.filePath("writer.ini"));
     preferences.settings().setValue("editor/live-save", false);
     if (titles) {
@@ -116,6 +120,15 @@ int main(int argc, char **argv)
     command->trigger();
     answer.stop();
     if (!choseFile) return 5;
+    if (notices) {
+        if (auto *notice = window.findChild<QLabel *>("notice"); notice && notice->isVisible())
+            std::puts(notice->text().toUtf8().constData());
+        for (auto *box : window.findChildren<QMessageBox *>()) {
+            if (!box->isVisible()) continue;
+            if (box->isModal()) return 14;
+            std::puts(box->detailedText().toUtf8().constData());
+        }
+    }
     QElapsedTimer clock;
     clock.start();
     while (!exporting && window.tabCount() < 2 && clock.elapsed() < 4000) {

@@ -199,6 +199,18 @@ void webImage()
     CHECK(cache.waitForExport({address},nullptr));
     CHECK(cache.load(address).size() == original.size());
     CHECK(cache.load(address).pixelColor(0,0) == original.pixelColor(0,0));
+    QTemporaryDir directory;
+    CHECK(directory.isValid());
+    ManuscriptEditor writer;
+    const auto web = address.toString() + "?name=deck%20view&size=100#image";
+    writer.loadText(InlineReferences::picture(web, {}));
+    const auto copy = directory.filePath("Web.md");
+    QString error, notice;
+    CHECK(DocumentFormats::exportFile(copy, DocumentFormats::Format::Markdown, {}, &writer, &error, &notice));
+    CHECK(notice.isEmpty() && error.isEmpty());
+    same(QString::fromUtf8(contents(copy)).trimmed(), "![image](" + web + ")");
+    same(DocumentFormats::importFile(copy, DocumentFormats::Format::Markdown, {}, &error),
+         InlineReferences::picture(web, {}));
     QTcpServer stalled;
     CHECK(stalled.listen(QHostAddress::LocalHost));
     const QUrl slow(QStringLiteral("http://127.0.0.1:%1/wait.png").arg(stalled.serverPort()));
@@ -299,6 +311,70 @@ void renderingAndExport(const QTemporaryDir& tmp)
         same(DocumentFormats::importFile(path, format, {}, &error, &notice), "● " + tmp.filePath("missing picture.png") + " ○");
         CHECK(error.isEmpty() && notice.isEmpty());
     }
+}
+
+void markdown(const QTemporaryDir &tmp)
+{
+    using namespace DocumentFormats;
+    const QDir folder(tmp.filePath("Markdown #1"));
+    CHECK(folder.mkpath("Copies"));
+    QImage red(90, 40, QImage::Format_RGB32), blue(45, 60, QImage::Format_RGB32);
+    red.fill(QColor(192, 19, 41));
+    blue.fill(Qt::blue);
+    const auto picture = folder.filePath("deck view.png");
+    CHECK(red.save(picture) && blue.save(folder.filePath("Copies/deck view.png")));
+    const auto copy = folder.filePath("Copies/Harbor.markdown");
+    const QString source = QStringLiteral(
+        "● deck view.png ○● deck view.png ○\n"
+        "─ A ◃blue▹ day ─\n─ ─ Notes\n─ ─ ◃Notes▹\n"
+        "◂Open▸ the door\n"
+        "◖◃Blue▹◗ (https://example.org)◖A ◃blue▹ day◗ (https://example.org)\n"
+        "◖Notes◗ (#tit2\"Notes\"[2])\n◖Read◗ (#p\"Open the door\")");
+    ManuscriptEditor writer;
+    writer.setManuscriptFile(folder.filePath("Harbor.pretty.txt"));
+    QString error, notice;
+    auto write = [&](const QString &text) {
+        writer.loadText(text);
+        CHECK(exportFile(copy, Format::Markdown, {}, &writer, &error, &notice) && error.isEmpty());
+        same(writer.manuscriptText(), text);
+        return QString::fromUtf8(contents(copy));
+    };
+    const auto prose = write(source);
+    CHECK(notice.isEmpty());
+    CHECK(prose.startsWith("![image](<../deck view.png>)![image](<../deck view.png>)"));
+    CHECK(prose.contains("# A *blue* day\n"));
+    CHECK(prose.contains("[*Blue*](https://example.org)[A *blue* day](https://example.org)"));
+    auto checkTarget = [&](const QString &label, const QString &before, const QString &after) {
+        const auto id = prose.section("[" + label + "](#", 1).section(u')', 0, 0);
+        CHECK(id.startsWith("PW_"));
+        CHECK(prose.contains(before + "<a id=\"" + id + "\"></a>" + after));
+    };
+    checkTarget("Notes", "## Notes\n\n## ", "*Notes*");
+    checkTarget("Read", "\n\n", "**Open** the door");
+    const auto imported = importFile(copy, Format::Markdown, {}, &error);
+    CHECK(error.isEmpty());
+    CHECK(imported.startsWith(InlineReferences::picture(picture, {}).repeated(2)));
+    ManuscriptEditor reader;
+    reader.resize(600, 350);
+    reader.loadText(imported);
+    reader.show();
+    reader.jumpTo(0);
+    QApplication::processEvents();
+    const auto screen = reader.viewport()->grab().toImage();
+    bool visible = false;
+    for (int y = 0; y < screen.height() && !visible; ++y)
+        for (int x = 0; x < screen.width() && !visible; ++x) visible = screen.pixelColor(x,y) == red.pixelColor(0,0);
+    CHECK(visible);
+
+    // Adding a divider must not switch to a different formatter.
+    const auto divided = write(source + u'\n' + PrettyText::rule(PrettyText::DividerStyle::Double));
+    CHECK(divided.startsWith(prose) && divided.contains("<hr data-pretty-divider=\"double\""));
+    const auto missing = write("◖◃Gone▹◗ (#tit1\"Absent\")\n● absent picture.png ○");
+    CHECK(missing.startsWith("*Gone*\n") && missing.contains("![image](<../absent picture.png>)"));
+    CHECK(notice.contains("Absent") && notice.contains("absent picture.png"));
+    writer.setManuscriptFile({});
+    const auto unknown = write("● deck view.png ○");
+    CHECK(!unknown.contains("![image]") && notice.contains("deck view.png"));
 }
 
 void waitFor(const std::function<bool()> &finished)
@@ -411,6 +487,16 @@ void pictureTransfers(const QTemporaryDir &tmp)
                 CHECK(exportFile(copy, Format::Docx, {}, editor, &error));
                 samePixels(QImage::fromData(member(copy, "word/media/image1.png")), red);
                 CHECK(member(copy, "word/document.xml").contains("wp:wrapSquare"));
+                const auto decoy = inbox.filePath("Elsewhere/" + QFileInfo(extracted).fileName());
+                CHECK(blue.save(decoy));
+                const auto markdownCopy = inbox.filePath("Elsewhere/" + stage + ".md");
+                CHECK(exportFile(markdownCopy, Format::Markdown, {}, editor, &error));
+                const auto text = importFile(markdownCopy, Format::Markdown, {}, &error);
+                const auto references = InlineReferences::parse(text);
+                CHECK(error.isEmpty() && !references.isEmpty() && references.first().kind == InlineReferences::Kind::Image);
+                same(references.first().address, extracted);
+                samePixels(QImage(references.first().address), red);
+                samePixels(QImage(decoy), blue);
             };
 
             const auto earlier = DocumentStore::recoveryDrafts();
@@ -655,6 +741,7 @@ int main(int argc,char** argv)
     addresses(tmp);
     webImage();
     renderingAndExport(tmp);
+    markdown(tmp);
     pictureTransfers(tmp);
     foreignRtf(tmp);
     commands(tmp);

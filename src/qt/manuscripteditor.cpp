@@ -617,12 +617,22 @@ QString ManuscriptEditor::manuscriptText() const
     return ManuscriptText::documentText(document());
 }
 
-QTextCursor ManuscriptEditor::writingEnd() const
+namespace {
+// A final line break terminates the last paragraph. Insert before that
+// break, but after a fixed-width block's closing line, even when hidden.
+QTextCursor endOfLastSourceLine(QTextDocument *document)
 {
-    QTextCursor cursor(document());
+    QTextCursor cursor(document);
     cursor.movePosition(QTextCursor::End);
     if (cursor.atBlockStart() && cursor.blockNumber() > 0)
         cursor.movePosition(QTextCursor::PreviousCharacter);
+    return cursor;
+}
+}
+
+QTextCursor ManuscriptEditor::writingEnd() const
+{
+    auto cursor = endOfLastSourceLine(document());
     if (!showManuscriptMarkup_ && !cursor.block().isVisible()) {
         const auto previous = ManuscriptText::adjacentVisibleBlock(cursor.block(), true);
         if (previous.isValid()) {
@@ -1102,10 +1112,8 @@ void ManuscriptEditor::appendCrumb(const QString &genre)
     QScopedValueRollback<bool> guard(editing_, true);
     QTextCursor c = textCursor();
     c.beginEditBlock();
-    c.setPosition(writingEnd().position());
+    c.setPosition((generic ? endOfLastSourceLine(document()) : writingEnd()).position());
     if (generic) {
-        // A final LF terminates the last physical paragraph. Keep it after
-        // the appended paragraph, including when the last paragraph is blank.
         if (!document()->isEmpty()) {
             const QString prefix = smartLists_ && !showManuscriptMarkup_ ? GenericList::nextPrefix(c.block()) : QString();
             const auto members = GenericList::beforeEdit(c, QStringLiteral("\n"), !prefix.isEmpty());

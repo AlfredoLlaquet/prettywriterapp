@@ -13,7 +13,7 @@ jobs:
       - name: Install the test desktop and independent document readers
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates build-essential pkgconf qt6-base-dev qt6-qpa-plugins libkf6syntaxhighlighting-dev libglib2.0-dev libarchive-dev libhunspell-dev hunspell-en-us mythes-en-us poppler-utils python3 python3-pil xvfb xauth libxcb-cursor0 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
+          apt-get install -y --no-install-recommends git ca-certificates build-essential pkgconf qt6-base-dev qt6-qpa-plugins libkf6syntaxhighlighting-dev libglib2.0-dev libarchive-dev libhunspell-dev hunspell-en-us mythes-en-us poppler-utils pandoc python3 python3-pil python3-markdown-it xvfb xauth libxcb-cursor0 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -41,6 +41,12 @@ jobs:
       - name: Check every supported file format with independent readers
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: xvfb-run -a python3 tests/regression/formats.py ./tests/qt/test-formats-regression evidence/formats
+      - name: Check Markdown links, pictures, emphasis, text encodings and export settings
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          python3 tests/regression/markdown.py ./tests/qt/test-formats-regression evidence/markdown
+          xvfb-run -a python3 tests/regression/text_encodings.py ./tests/qt/test-interchange
+          xvfb-run -a python3 tests/regression/export_settings.py ./tests/qt/test-formats-regression evidence/settings
       - name: Run the full batch of generated editing sessions
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: xvfb-run -a sh tests/regression/generated.sh /tmp/test-install/bin/prettywriter /tmp/driver/run.py evidence/generated

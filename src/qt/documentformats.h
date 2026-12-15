@@ -42,7 +42,8 @@ QString decode(const QByteArray &bytes, const QString &encoding, QString *error)
 QString readCrumbWriterSource(const QString &path, QString *error);
 QString importFile(const QString &path, Format format, const TextOptions &options, QString *error,
                    QString *pictureNotice = nullptr);
-bool exportFile(const QString &path, Format format, const TextOptions &options, ManuscriptEditor *editor, QString *error);
+bool exportFile(const QString &path, Format format, const TextOptions &options, ManuscriptEditor *editor,
+                QString *error, QString *notice = nullptr);
 std::unique_ptr<QTextDocument> formattedDocument(ManuscriptEditor *editor);
 QString fromRichText(const QTextDocument &document, bool markdown = false);
 QString fromOffice(const QString &path, bool odt, QString *error, QString *pictureNotice = nullptr);

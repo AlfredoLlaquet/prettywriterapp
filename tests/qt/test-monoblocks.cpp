@@ -39,6 +39,40 @@ void key(ManuscriptEditor& editor, int code, const QString& text = {})
     QKeyEvent release(QEvent::KeyRelease, code, Qt::NoModifier, text);
     QApplication::sendEvent(&editor, &release);
 }
+
+void proseBelowBlock(ManuscriptEditor &editor)
+{
+    editor.loadText("Clock");
+    editor.createMonospacedBlock("Text");
+    const auto block = Monoblock::opening() + "\nClock\n" + Monoblock::closing();
+    check(editor.manuscriptText() == block + u'\n', "Creating a final Text block leaves its closing line intact");
+    for (const auto &ending : {QString(), QStringLiteral("\n")}) {
+        const auto source = block + ending;
+        editor.loadText(source);
+        const auto caret = editor.textCursor().position();
+        editor.appendCrumb();
+        check(!editor.inMonospacedBlock() && editor.textCursor().block().isVisible()
+            && editor.manuscriptText() == block + u'\n' + ending,
+            "The new paragraph starts after the hidden closing line and before any final line break");
+        editor.undo();
+        check(editor.manuscriptText() == source && editor.textCursor().position() == caret && editor.inMonospacedBlock(),
+            "Undo returns the caret to the last word of the original block");
+        editor.redo();
+        key(editor, Qt::Key_A, "a");
+        check(editor.manuscriptText() == block + "\na" + ending, "Redo puts the caret back in ordinary prose");
+        key(editor, Qt::Key_Up);
+        editor.copyMonospacedBlock();
+        check(editor.inMonospacedBlock() && QApplication::clipboard()->text() == "Clock",
+              "Up crosses the hidden closing line and Copy Block Contents leaves out the new paragraph");
+        key(editor, Qt::Key_Down);
+        check(!editor.inMonospacedBlock() && editor.textCursor().block().text() == "a",
+              "Down returns to the caption below the block");
+        editor.loadText(source);
+        key(editor, Qt::Key_Down);
+        key(editor, Qt::Key_B, "b");
+        check(editor.manuscriptText() == block + "\nb", "Down also starts prose below a block without a caption");
+    }
+}
 }
 
 int main(int argc, char** argv)
@@ -59,6 +93,7 @@ int main(int argc, char** argv)
     editor.show();
     editor.setSmartLists(true, true);
     editor.setSmartPunctuation(true);
+    proseBelowBlock(editor);
     const auto writingFont = editor.font(), originalMonoFont = editor.prettyTextFont();
     auto monoFont = originalMonoFont;
     monoFont.setPointSize(20);

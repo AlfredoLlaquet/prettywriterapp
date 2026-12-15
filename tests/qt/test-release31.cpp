@@ -209,6 +209,17 @@ void offlineHelp(MainWindow &window)
           page->toPlainText().contains("blank line between consecutive titles") &&
           page->toPlainText().contains("Smart lists continue across blank lines"),
           "filtered writing help covers shared spacing and nonconsecutive list items");
+    filter->setText("Import and export");
+    const auto exportHelp = page->toPlainText();
+    check(exportHelp.contains("MacRoman") && exportHelp.contains("Join lines of wrapped prose") &&
+          exportHelp.contains("../Pier.png") && exportHelp.contains("HTML anchor") &&
+          exportHelp.contains("tab stops"), "Offline Help covers text conversion, Markdown links and export settings");
+    filter->setText("Smart lists");
+    check(page->toPlainText().contains("• Two") && page->toPlainText().contains("Continue list"),
+          "Offline Help explains how to continue a round bullet");
+    filter->setText("Fixed-width blocks");
+    check(page->toPlainText().contains("File → New paragraph") && page->toPlainText().contains("write below it"),
+          "Offline Help distinguishes a line in a block from a caption below it");
     guide->close();
     check(editor->manuscriptText() == savedText && editor->textCursor().anchor() == selection.anchor() &&
           editor->textCursor().position() == selection.position() &&
@@ -243,7 +254,7 @@ void editing()
         key(&ed, Qt::Key_Left, Qt::ControlModifier);
         check(ed.textCursor().position() == pos, "backward em-dash boundary");
     }
-    for (const auto &marker : {QString("*"), QString("-"), QString("(*)")}) {
+    for (const auto &marker : {QString("*"), QString("-"), QString("(*)"), QStringLiteral("•")}) {
         ed.loadText(marker + " one");
         ed.openAtEnd();
         key(&ed, Qt::Key_Return, {}, "\n");

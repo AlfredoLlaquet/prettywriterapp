@@ -1,12 +1,9 @@
 #include "formattables.h"
-#include <QXmlStreamWriter>
-#include "monoblock.h"
-#include "monoblockexport.h"
 #include "referenceformats.h"
 #include "documentformats.h"
 #include "prettytext.h"
 
-#include <QTextDocumentFragment>
+#include <QTextDocument>
 #include <QTextTable>
 
 namespace DocumentFormats {
@@ -168,141 +165,5 @@ std::optional<PrettyTable::Table> prettyTable(const QTextTable &table)
         for (int col = 0; col < table.columns(); ++col)
             value->rows[row][col] = richCellText(table.cellAt(row, col));
     return value->fitImportedContents() ? value : std::nullopt;
-}
-
-QString tableMarkdown(const QTextDocument &document)
-{
-    if (document.rootFrame()->childFrames().isEmpty()) {
-        bool special = false;
-        for (auto b = document.begin(); b.isValid() && !special; b = b.next())
-            special = MonoblockExport::isCode(b.blockFormat()) || b.blockFormat().hasProperty(DividerStyleProperty);
-        if (!special) return document.toMarkdown();
-    }
-    QStringList parts;
-    QTextBlock first, last;
-    auto flush = [&] {
-        if (!first.isValid()) return;
-        QTextCursor prose(first);
-        prose.setPosition(last.position() + last.length() - 1, QTextCursor::KeepAnchor);
-        QTextDocument chunk;
-        QTextCursor(&chunk).insertFragment(QTextDocumentFragment(prose));
-        QString md = chunk.toMarkdown();
-        // Qt terminates a Markdown paragraph with two newlines. We supply the
-        // blank separator between block elements once, including adjacent tables.
-        if (md.endsWith("\n\n")) md.chop(2);
-        parts.append(md);
-        first = {};
-    };
-    QStringList code;
-    for (const auto &element : documentElements(document)) {
-        const auto block = element.paragraph;
-        if (block.isValid() && block.blockFormat().hasProperty(DividerStyleProperty)) {
-            flush();
-            QString html;
-            QXmlStreamWriter xml(&html);
-            writeHtmlDivider(xml, PrettyText::DividerStyle(block.blockFormat().intProperty(DividerStyleProperty)));
-            xml.writeEndDocument();
-            parts.append(html.trimmed());
-            continue;
-        }
-        if (block.isValid() && MonoblockExport::isCode(block.blockFormat())) {
-            flush();
-            code.append(block.text());
-            if (!block.next().isValid() || !MonoblockExport::same(block.blockFormat(), block.next().blockFormat())) {
-                const auto language = MonoblockExport::language(block.blockFormat());
-                const QChar mark = language.contains(u'`') ? u'~' : u'`';
-                const auto words = code.join(u'\n');
-                int longest = 0, run = 0;
-                for (const auto ch : words) {
-                    run = ch == mark ? run + 1 : 0;
-                    longest = qMax(longest, run);
-                }
-                // Three backticks around a complete plain grid identify an editable
-                // table on import. Give a literal grid in a code example its own fence.
-                const bool gridExample = (language.isEmpty() || language == u"text") && PrettyTable::isOpening(code.first());
-                const QString fence(qMax(gridExample ? 4 : 3, longest + 1), mark);
-                parts.append(fence + language + u'\n' + words + u'\n' + fence);
-                code.clear();
-            }
-            continue;
-        }
-        if (element.table) {
-            flush();
-            const auto lines = element.table->format().property(TableSourceProperty).toStringList();
-            parts.append(QStringLiteral("```text\n") + lines.join(u'\n') + QStringLiteral("\n```"));
-        } else {
-            if (!first.isValid()) first = element.paragraph;
-            last = element.paragraph;
-        }
-    }
-    flush();
-    return parts.join(QStringLiteral("\n\n")) + u'\n';
-}
-
-QString fromMarkdown(const QString &text)
-{
-    // CommonMark fenced blocks keep the grid's explicit spaces, borders and
-    // individual lines, including a one-column table or an empty cell.
-    const auto lines = text.split(u'\n');
-    QStringList result, prose;
-    auto flush = [&](bool boundary) {
-        if (prose.isEmpty()) return;
-        QTextDocument chunk;
-        const QString content = prose.join(u'\n');
-        if (!boundary || !content.trimmed().isEmpty()) {
-            chunk.setMarkdown(content);
-            result.append(fromRichText(chunk, true));
-        }
-        prose.clear();
-    };
-    for (int i = 0; i < lines.size(); ++i) {
-        if (lines[i].startsWith(QStringLiteral("<hr data-pretty-divider=\""))) {
-            const auto style = lines[i].section(u'"', 1, 1);
-            if (style == "fine" || style == "thick" || style == "double") {
-                flush(true);
-                result.append(PrettyText::rule(style == "double" ? PrettyText::DividerStyle::Double
-                    : style == "thick" ? PrettyText::DividerStyle::Thick : PrettyText::DividerStyle::Fine));
-                continue;
-            }
-        }
-        if ((lines[i] == u"```text" || lines[i] == u"```") && i + 1 < lines.size() && PrettyTable::isOpening(lines[i + 1])) {
-            const auto grid = PrettyTable::parse(lines, i + 1);
-            const int end = grid ? i + 1 + grid->layout.lines.size() : i;
-            if (grid && end < lines.size() && lines[end] == u"```") {
-                flush(true);
-                result.append(grid->table.render().lines.join(u'\n'));
-                i = end;
-                continue;
-            }
-        }
-        const auto line = QStringView(lines[i]);
-        int indent = 0;
-        while (indent < 3 && indent < line.size() && line[indent] == u' ') ++indent;
-        const auto trim = line.mid(indent);
-        if (!trim.isEmpty() && (trim[0] == u'`' || trim[0] == u'~')) {
-            int length = 0;
-            while (length < trim.size() && trim[length] == trim[0]) ++length;
-            const auto label = trim.mid(length).trimmed();
-            if (length >= 3 && !(trim[0] == u'`' && label.contains(u'`'))) {
-                QStringList body;
-                int end = i + 1;
-                for (; end < lines.size(); ++end) {
-                    const auto tail = QStringView(lines[end]).trimmed();
-                    if (tail.size() >= length && std::all_of(tail.cbegin(), tail.cend(), [&](QChar ch) { return ch == trim[0]; })) break;
-                    int leading = 0;
-                    while (leading < indent && leading < lines[end].size() && lines[end][leading] == u' ') ++leading;
-                    body.append(lines[end].mid(leading));
-                }
-                flush(true);
-                const auto open = label.compare(u"text", Qt::CaseInsensitive) ? Monoblock::opening(label) : Monoblock::opening();
-                result.append(Monoblock::enclose(open.isEmpty() ? Monoblock::opening() : open, body));
-                i = end;
-                continue;
-            }
-        }
-        prose.append(lines[i]);
-    }
-    flush(!result.isEmpty());
-    return result.join(u'\n');
 }
 }

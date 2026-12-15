@@ -4,6 +4,7 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDialog>
+#include <QElapsedTimer>
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QListWidget>
@@ -13,6 +14,7 @@
 #include <QSpinBox>
 #include <QSplitter>
 #include <QTemporaryDir>
+#include <QThread>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 #include <cstdio>
@@ -33,6 +35,19 @@ void events()
     QApplication::processEvents();
     QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     QApplication::processEvents();
+}
+
+void activate(QWidget &window)
+{
+    window.activateWindow();
+    QElapsedTimer clock;
+    clock.start();
+    while (!window.isActiveWindow() && clock.elapsed() < 5000) {
+        events();
+        QThread::msleep(2);
+    }
+    CHECK(window.isActiveWindow());
+    QGuiApplication::sync();
 }
 
 QWidget *pane(QSplitter *split, const char *id, const char *label)
@@ -61,6 +76,7 @@ struct Fixture : QWidget {
         split->setSizes({130, 380, 140});
         layouts = new WindowLayouts(this, settings);
         show();
+        activate(*this);
         events();
     }
     WindowLayouts *layouts;
@@ -123,7 +139,6 @@ void panelAndColumnLayouts(QSettings &settings)
     int savedWidth = 0;
     {
         Fixture first(settings);
-        first.activateWindow();
         first.setFocus();
         events();
         QKeyEvent shortcut(QEvent::KeyPress, Qt::Key_F10, Qt::ControlModifier | Qt::ShiftModifier);
@@ -268,6 +283,33 @@ void unavailableDisplay(QSettings &settings)
     window.resize(575, 385);
     events();
     CHECK(window.size() == QSize(575, 385));
+
+    // Measure the actual desktop frame. A screen can shrink or disappear
+    // between sessions, and a title bar can take up part of the available area.
+    const auto dialogKey = "layouts/v1/statisticsDialog/geometry";
+    {
+        QDialog sample(&window);
+        sample.setObjectName("statisticsDialog");
+        sample.show();
+        activate(sample);
+        sample.resize(410, 210);
+        QGuiApplication::sync();
+        sample.hide();
+    }
+    auto geometry = settings.value(dialogKey).toMap();
+    CHECK(geometry.value("size").toSize() == QSize(410, 210));
+    geometry.insert("position", QPoint(25000, 20000));
+    for (bool missing : {false, true}) {
+        if (missing) geometry.insert("screen", "missing monitor");
+        settings.setValue(dialogKey, geometry);
+        QDialog restored(&window);
+        restored.setObjectName("statisticsDialog");
+        restored.show();
+        activate(restored);
+        CHECK(restored.size() == QSize(410, 210));
+        if (!QGuiApplication::platformName().startsWith("wayland"))
+            CHECK(restored.screen()->availableGeometry().contains(restored.frameGeometry()));
+    }
 }
 }
 

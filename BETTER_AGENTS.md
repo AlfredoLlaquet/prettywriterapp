@@ -4,9 +4,27 @@ In this file, the agents must maintain the change history, record the decisions 
 
 The latest release is 0.7.0. Work on 0.8.0 is in progress. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
 
+## Pretty Writer™ 0.8.0, Project 2 · December 15, 2026
+
+**Work on development only.** We started with [the Project 1 handoff](https://github.com/AlfredoLlaquet/prettywriterapp/commit/5128733e667c2d374896e52dd36606bf0ffd3819). Its source and tests match [the revision tested in Project 1](https://github.com/AlfredoLlaquet/prettywriterapp/commit/6823dc6aa935667b956400519dd054e2601fcfe3). Keep the Pretty Text v2 format, the originals in [the manuscript folders](tests/regression/manuscripts) and [their checksums](tests/regression/manuscripts/SHA256SUMS) unchanged. Leave main and the 0.7.0 downloads alone. Project 3 handles release verification and publication after Alfredo authorizes it.
+
+### Work in progress
+
+All eight failures reproduced in 0.7.0. The first independent checks of the fixes passed for Markdown, editing and text conversion. The ten Markdown copies now have ten working return links and twenty correct pictures. The Openbox dialog stayed still for twenty openings. All 128 high MacRoman bytes matched Python in both directions. The original thirty checksums passed before testing. No GitHub Actions run has started.
+
+Before handing off, check internal destinations when Pretty Writer imports its own Markdown, finish the Down key test, and repeat the eleven Project 1 cases and these eight on the combined build. Run the Project 1 commands below plus the new tests in the file map. Record the results, revision and any remaining failures here. FreeBSD with KDE Plasma still needs a native desktop run.
+
+### Decisions for both projects
+
+- Give the Markdown writer the approved export name and the manuscript path. Resolve each local picture from the manuscript first. Make its address relative to the copy whenever possible. An unrelated picture beside the copy must never replace it. A reader that removes HTML anchors may disable links within the document. Explain both limitations in Help.
+- Use the destination that Pretty Writer already matched, including repeated titles and paragraphs. Use the same Markdown writer for short manuscripts and for passages around tables, dividers and fixed-width blocks. Keep an entire link together while changing the emphasis inside it.
+- Store window placement relative to the frame the desktop actually supplied. Continue a round bullet just like the other list markers. Keep Enter inside a fixed-width block, Down on its last line moves below it, and File → New paragraph appends after the last block.
+- Use the same MacRoman table in the preview, import and both text exporters. The operating system’s alternative names for MacRoman can give the wrong characters for two bytes even though converting back recovers those bytes. Python provides an independent test reference. Pretty Writer does not need Python to run.
+- Keep the existing rules for type sizes, blank lines, margins, picture gaps and tabs. [Settings](src/qt/preferences.cpp) and [Help](README.md) explain which choices affect exported copies.
+
 ## Pretty Writer™ 0.8.0, Project 1 · December 15, 2026
 
-**Start Project 2 on `development`.** [6823dc6](https://github.com/AlfredoLlaquet/prettywriterapp/commit/6823dc6aa935667b956400519dd054e2601fcfe3) is the combined revision we tested. The commit immediately after it updates this record only. Both branches started at [9ccd947](https://github.com/AlfredoLlaquet/prettywriterapp/commit/9ccd9479ea86b2b63d6a910c99466598568efbf1). The application and tests there matched [0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/tree/v0.7.0). We reproduced the eleven problems on 0.7.0 and kept Pretty Text v2 unchanged.
+**Project 1 handoff.** [6823dc6](https://github.com/AlfredoLlaquet/prettywriterapp/commit/6823dc6aa935667b956400519dd054e2601fcfe3) is the combined revision we tested. The commit immediately after it updates this record only. Both branches started at [9ccd947](https://github.com/AlfredoLlaquet/prettywriterapp/commit/9ccd9479ea86b2b63d6a910c99466598568efbf1). The application and tests there matched [0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/tree/v0.7.0). We reproduced the eleven problems on 0.7.0 and kept Pretty Text v2 unchanged.
 
 Keep `main` at the starting revision throughout Projects 1 and 2. Project 3 verifies all 19 repairs, the ten writing sessions, the 70 exports and the packages. After Alfredo authorizes publication, verify the release and its downloads, update the download links, remove the development notice from the installation guide, then fast-forward `main`. Version 0.7.0 remains the public release.
 
@@ -30,9 +48,9 @@ Tester 01’s first report and Tester 02’s fourth report describe the same Sav
 
 **Two filenames for one file.** Open checks file identity to avoid opening a second copy in another tab. Save As checks the name to replace. Two hard links can point to the same manuscript but have different companion files. The new storage test failed when Save As updated the open name instead of checking the selected name. It now confirms that a conflicting list blocks replacement and that, once the list is removed, only the chosen name changes. For a symbolic link to a file, Save As suggests an unused name so the manuscript and lists stay together. A directory reached through a symbolic link still works.
 
-### Information for Project 2
+### How Project 1 passed paths to Project 2
 
-**Use the approved export destination.** In [fileconversion.cpp](src/qt/fileconversion.cpp), `chooseFile` applies the selected format to the whole name. [SaveDestinationDialog](src/qt/savedestination.h) updates the focused filename field and checks Qt’s selected path before asking about replacement. `MainWindow::exportDocument` passes that approved `destination` to [DocumentFormats::exportFile](src/qt/documentformats.cpp) as `path`. Pass `path` to the Markdown writer in [formattables.cpp](src/qt/formattables.cpp). The current `tableMarkdown(*doc)` call does not tell the writer where the copy will be saved.
+**Use the approved export destination.** In [fileconversion.cpp](src/qt/fileconversion.cpp), `chooseFile` applies the selected format to the whole name. [SaveDestinationDialog](src/qt/savedestination.h) updates the focused filename field and checks Qt’s selected path before asking about replacement. `MainWindow::exportDocument` passes that approved `destination` to [DocumentFormats::exportFile](src/qt/documentformats.cpp) as `path`. Project 2 passes that path on to [the Markdown writer](src/qt/markdown.cpp).
 
 **Locate the picture before writing its Markdown address.** [The Office importer](src/qt/officeformats.cpp) reads the drawing’s embedded data before considering a genuine external link. [OfficeMedia::extract](src/qt/officemedia.cpp) puts the bytes of a picture from `Harbor.docx` in `Harbor.images` beside the received document. The name contains the SHA-256 digest and image extension. If an existing file has different contents, the importer tries a numbered name and leaves the existing file alone.
 
@@ -486,6 +504,17 @@ These priorities take precedence over architecture and style. Give each componen
 Maintain extensive, detailed, organized, navigable documentation for human readers. Exercise both changed and existing behavior exhaustively. Use each feature through the same entry points a writer uses. Review the result against the request, repair substantive defects or omissions, and update the change history, decisions, directives, and affected file descriptions together.
 
 ## Repository file map
+
+### Files changed for the second 0.8.0 project
+
+- [Makefile](Makefile) builds the new Markdown writer and tracks the shared conversion table. CMake already collects the Qt source files.
+- [documentformats.cpp](src/qt/documentformats.cpp) and [its header](src/qt/documentformats.h) pass the source and destination paths, conversion notices and text encoding to the relevant readers and writers. [fileconversion.cpp](src/qt/fileconversion.cpp) shows the preview and collects warnings at the end of a conversion.
+- [markdown.cpp](src/qt/markdown.cpp) handles Markdown paragraphs, headings, links, styles, pictures and special blocks. [formattables.cpp](src/qt/formattables.cpp) retains the table helpers. [formattables.h](src/qt/formattables.h) declares the common entry points. [referenceformats.cpp](src/qt/referenceformats.cpp) and [its header](src/qt/referenceformats.h) handle picture references and Markdown addresses.
+- [genericlist.cpp](src/qt/genericlist.cpp) recognizes typed and pasted round bullets. [manuscripteditor.cpp](src/qt/manuscripteditor.cpp) finds the end of a final block. [windowlayout.cpp](src/qt/windowlayout.cpp) handles window placement.
+- [macroman.h](src/macroman.h) supplies one conversion table for the C and C++ readers and writers. [storage.c](src/storage.c) uses the same conversion when opening text. [preferences.cpp](src/qt/preferences.cpp) and [README.md](README.md) describe export settings and writing commands in Settings and offline Help.
+- In [tests/qt](tests/qt), test-references.cpp checks destinations and pictures. test-window.cpp records statistics window positions and a restart. test-layout.cpp checks desktop placement. test-smartlists.cpp, test-tableediting.cpp, test-monoblocks.cpp and test-writingcommands.cpp exercise list and block editing. test-interchange.cpp and test-manuscriptoptions.cpp check conversion and the settings dialogs. test-release31.cpp checks Help. test-formats-regression.cpp supplies the chosen settings and reports warnings for the independent readers.
+- Under [tests/regression](tests/regression), [formats.py](tests/regression/formats.py) follows an embedded picture from an imported document to a Markdown copy and back. [markdown.py](tests/regression/markdown.py) produces ten copies and checks their rendered content. [export_settings.py](tests/regression/export_settings.py) compares seven formats as individual settings change. [text_encodings.py](tests/regression/text_encodings.py) compares MacRoman and the other menu choices with Python.
+- [The desktop test](tests/gui-audit-x11.sh) checks the position of Manuscript Statistics under a window manager. [The manual manuscript workflow](.github/workflows/regression.yml) installs the independent Markdown readers and runs the new format and encoding checks.
 
 The paths below belong to the current checkout. The [Crumb Writer source map at the fork](https://github.com/AlfredoLlaquet/crumbwriter/blob/2e1e85d82920cf66d398d7a0b4e84593e95b0a38/BETTER_AGENTS.md#repository-file-map) describes the original tree.
 

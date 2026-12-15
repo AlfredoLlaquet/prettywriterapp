@@ -287,7 +287,9 @@ If Pretty Writer™ can’t save a picture, it keeps the text and shows a placeh
 
 **Checking the text preview.** The **Encoding** setting tells Pretty Writer™ how to interpret the characters in a text file. If `Café` looks like `CafÃ©`, try another encoding and check the accents and punctuation in **Preview**.
 
-Select **Fixed cols.** if the old program broke each paragraph into lines of a fixed width. Pretty Writer™ joins consecutive lines of prose. It keeps the line breaks around blank lines, marked headings, dividers, list items, crumbs, Pretty Text tables, and fixed-width blocks. Clear the box to keep deliberate line breaks in verse. Check the preview even if the box was already selected.
+For a text file written in the classic Macintosh Roman encoding, choose **MacRoman**. Pretty Writer™ uses the same character table for the preview, **Open as text**, **Import…**, and both text exports. You can also type the name of another encoding your system supports in the **Encoding** box.
+
+Select **Join lines of wrapped prose** if the old program broke each paragraph into lines of a fixed width. Pretty Writer™ joins consecutive lines of prose. It keeps the line breaks around blank lines, marked headings, dividers, list items, crumbs, Pretty Text tables, and fixed-width blocks. Clear the box to keep deliberate line breaks in verse. Check the preview even if the box was already selected.
 
 An underline of at least three matching strokes, about as wide as the words above it, can turn those words into a title. For example, `Harbor` above `======` becomes a Main Title. A row of hyphens gives you Title 1.
 
@@ -301,7 +303,15 @@ PDF copies use dark text on white paper even when you write in Dark mode. The pi
 
 In PDF and OpenDocument copies, a table immediately after a wrapped picture starts below the picture. A picture alone in a paragraph keeps its alignment and occupies its own line in the copy. Your manuscript keeps the wrapping option you chose.
 
+**Which settings travel with the copy?** Word, OpenDocument, HTML, and PDF keep the heights you chose for blank lines before titles, after titles, and between ordinary paragraphs. Fixed-width blocks use the **Pretty Text font** and **Pretty Text size** in Word, OpenDocument, and PDF. HTML specifies the font and leaves the size to the browser.
+
+The writing area width, the gap around wrapped pictures, the extra paragraph margin, and the tab stops affect only the editor. The program you use to read an exported text file decides where the tabs line up. Turning smart lists or smart punctuation on or off affects future edits and leaves existing text alone.
+
 To see the same fonts in an editable copy, install those fonts on the computer where you’ll open it. If a font won’t allow Pretty Writer™ to include it in a PDF, change the writing font under **Settings → Writing** or the title font under **Settings → Generic mode**.
+
+**Markdown links and pictures.** A link to a title or paragraph in your manuscript uses an HTML anchor in the Markdown copy. For example, a link to the second heading named *Notes* goes to that heading even if the first one has the same wording. A reader that removes HTML anchors may display the link without taking you to the passage. If Pretty Writer™ can’t find a passage, the copy keeps the words you linked. Check the export notice. If a summary window opens, choose **Show Details** to see the warnings. Correct the addresses in the manuscript and export again.
+
+Markdown links to pictures. Suppose `Pier.png` sits beside your manuscript and you export `Harbor.md` to a subfolder called `Copies`. The picture address in `Harbor.md` is `../Pier.png`, which points one folder up. **To share the copy, send both the picture and the Markdown document, keeping them in the same relative locations.** The same rule applies to pictures from an imported document’s `.images` folder. If a picture is on another drive, the copy may need its full file address. Change that address when moving the picture. Pictures on the web keep their web addresses.
 
 | Table export | What you get |
 | --- | --- |
@@ -430,7 +440,7 @@ When you paste from another program, Pretty Writer™ can keep bold, italics, an
 
 ### Paragraph spacing, tabs, and lists
 
-A blank line between consecutive titles can serve both titles. Smart lists continue across blank lines. In **Settings**, the options for inserting blank lines add lines to your manuscript. The height and margin settings change the space you see on screen. These preferences apply to all your manuscripts.
+A blank line between consecutive titles can serve both titles. Smart lists continue across blank lines. In **Settings**, the options for inserting blank lines add lines to your manuscript. The height settings also apply to blank lines in [formatted exports](#import-and-export). The extra paragraph margin appears only in the editor. These preferences apply to all your manuscripts.
 
 | Settings tab | Control | Default and effect |
 | --- | --- | --- |
@@ -475,13 +485,15 @@ Afterward, a dialog reports how many groups of spaces the editor shortened and h
 
 ### Smart lists
 
-In Generic mode, start a list by typing a bullet or number followed by a space and the item. Press <kbd data-command="paragraph-break">Enter</kbd> after the item. Pretty Writer™ suggests the next bullet or number in dim text.
+In Generic mode, start a list by typing a bullet or number followed by a space and the item. Press <kbd data-command="paragraph-break">Enter</kbd> after the item. Pretty Writer™ suggests the next bullet or number in dim text. The suggestion stays out of the saved manuscript until you accept it.
 
 - Start typing to accept the suggestion. If you type or paste an item that already has a bullet or number, the editor uses yours once.
 - Press Enter again without typing to start a new, unnumbered line. Press Backspace to dismiss the suggestion and stay on the same line.
-- Choose **Edit → Continue list** (<kbd data-command="continue-list">Ctrl+Shift+Enter</kbd>) to request the next item yourself.
+- Choose **Edit → Continue list** (<kbd data-command="continue-list">Ctrl+Shift+Enter</kbd>) to request the next item yourself, even with **Smart lists** turned off.
 
-Bullets repeat. Numbered lists keep their punctuation, capitalization, and leading zeros. For example, `(09)` continues as `(10)`, `Z.` as `AA.`, and `iii.` as `iv.`. A list can continue across any number of blank lines. Ordinary prose, a title, a divider, or a different kind of bullet or number ends a list in the body of the manuscript.
+Pretty Writer™ repeats the bullet you used, whether you typed `•`, `-`, `*`, or `(*)`. For example, after `• One`, press Enter and type `Two` or paste `• Two`. Either way, the next item reads `• Two`. The same rules apply in a table cell.
+
+Numbered lists keep their punctuation, capitalization, and leading zeros. For example, `(09)` continues as `(10)`, `Z.` as `AA.`, and `iii.` as `iv.`. A list can continue across any number of blank lines. Ordinary prose, a title, a divider, or a different kind of bullet or number ends a list in the body of the manuscript.
 
 Under **Settings → Generic mode**, **Smart lists** controls automatic continuation and renumbering. Clear **Number titles in smart lists** if you want automatic numbering only in the body. Opening a document leaves the existing numbers as written.
 
@@ -622,7 +634,9 @@ Use a fixed-width block when spaces and indentation matter, as in a timetable or
 
 The language list starts at **Text**. Choose a language such as **JavaScript** to show different parts of the code in different colors. The status bar shows **Fixed-width block · Text** or the language you chose.
 
-A thin vertical line marks the left edge in Writing View. It continues past blank lines and lines that wrap to fit the window. Pretty Text shows each line in full and lets you scroll sideways. <kbd data-command="paragraph-break">Enter</kbd> inserts one line break. Tabs, indentation, repeated spaces, and blank lines stay as written. Pretty Writer™ suspends smart punctuation and automatic list continuation inside the block.
+A thin vertical line marks the left edge in Writing View. It continues past blank lines and lines that wrap to fit the window. Pretty Text shows each line in full and lets you scroll sideways. Tabs, indentation, repeated spaces, and blank lines stay as written. Pretty Writer™ suspends smart punctuation and automatic list continuation inside the block.
+
+Press <kbd data-command="paragraph-break">Enter</kbd> to add a line inside a fixed-width block. Press <kbd data-command="line-down">Down</kbd> on its last line to write below it. In Generic mode, use **File → New paragraph** (<kbd data-command="new-crumb">Ctrl+N</kbd>) to start a paragraph at the end of the manuscript.
 
 Creating a block preserves the selected lines as they appear in Pretty Text. A title reveals its strokes and a hyperlink reveals its address. Typing, pasting, and copying inside the block preserve each backslash and formatting mark.
 
@@ -952,7 +966,7 @@ Select a phrase or put the cursor on a word. Press <kbd data-command="dictionary
 
 ## Statistics and daily count
 
-<kbd data-command="manuscript-statistics">Ctrl+Shift+I</kbd> opens **Manuscript Statistics** for the current tab. It shows the number of crumbs or nonblank paragraphs, the total word count, and the average words per crumb or paragraph to two decimal places. <kbd data-command="statistics-copy">Ctrl+C</kbd> copies all three figures with their labels and your usual thousands separators.
+<kbd data-command="manuscript-statistics">Ctrl+Shift+I</kbd> opens **Manuscript Statistics** for the current tab. It shows the number of crumbs or nonblank paragraphs, the total word count, and the average words per crumb or paragraph to two decimal places. <kbd data-command="statistics-copy">Ctrl+C</kbd> copies all three figures with their labels and your usual thousands separators. You can move or resize the window. Pretty Writer™ remembers your choice when you reopen Manuscript Statistics, subject to your desktop’s window placement rules.
 
 In Generic mode, the daily counter shows the change in your word count. Add 100 words and cut 120, and the counter shows −20. In Crumb mode, it counts the new crumbs you wrote today that are still in the manuscript. Pretty Writer™ remembers each manuscript’s count on this computer and starts a new count when the local date changes.
 
@@ -1038,7 +1052,7 @@ Suggested endings and list numbers use the same [contrast calculation](https://g
 
 ### Runtime dependencies and platform support
 
-Qt 6 provides the windows, text layout, networking, and XML support. KDE Syntax Highlighting supplies the language definitions for fixed-width blocks. GLib and GIO handle file operations and character conversion. The editor uses libarchive to read and write document archives. Hunspell checks American English spelling. The built-in MyThes reader looks up words in the English thesaurus. Both word tools work offline once their data files are installed.
+Qt 6 provides the windows, text layout, networking, and XML support. KDE Syntax Highlighting supplies the language definitions for fixed-width blocks. GLib and GIO handle file operations and most character conversions. Pretty Writer™ supplies its own MacRoman table because some systems reject the name and others disagree about two characters. The tests compare the encoded bytes with Python’s `mac_roman` table. Pretty Writer™ itself needs no Python installation for the conversion. The editor uses libarchive to read and write document archives. Hunspell checks American English spelling. The built-in MyThes reader looks up words in the English thesaurus. Both word tools work offline once their data files are installed.
 
 | Package | Expected compatibility | How Pretty Writer™ reads text from a PDF |
 | --- | --- | --- |

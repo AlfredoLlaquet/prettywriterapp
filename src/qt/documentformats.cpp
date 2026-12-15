@@ -2,6 +2,7 @@
 #include "crumbwriterimport.h"
 #include "referenceformats.h"
 #include "formattables.h"
+#include "macroman.h"
 #include "inlinereferences.h"
 #include "monoblock.h"
 #include "manuscripttext.h"
@@ -17,7 +18,6 @@
 #include <QPdfWriter>
 #include <QPainter>
 #include <QTextBlock>
-#include "prettytext.h"
 #include <QProcess>
 #include <QRawFont>
 #include <QRegularExpression>
@@ -35,7 +35,7 @@ QByteArray convert(const QByteArray &input, const QByteArray &from, const QByteA
 {
     GError *failure = nullptr;
     gsize size = 0;
-    char *result = g_convert(input.constData(), input.size(), to.constData(), from.constData(), nullptr, &size, &failure);
+    char *result = pw_convert_text(input.constData(), input.size(), to.constData(), from.constData(), &size, &failure);
     if (!result) {
         *error = QObject::tr("Cannot convert %1 to %2. %3").arg(QString::fromLatin1(from), QString::fromLatin1(to),
                                                                 QString::fromUtf8(failure->message));
@@ -366,7 +366,7 @@ QString importFile(const QString &path, Format format, const TextOptions &option
     } else if (format == Format::Markdown) {
         const auto markdown = decode(bytes, options.encoding, error);
         if (!error->isEmpty()) return {};
-        return fromMarkdown(markdown);
+        return fromMarkdown(markdown, path);
     } else {
         const auto text = decode(bytes, options.encoding, error);
         return importText(text, options.fixed || format == Format::FixedText);
@@ -374,9 +374,11 @@ QString importFile(const QString &path, Format format, const TextOptions &option
     return fromRichText(document, format == Format::Markdown);
 }
 
-bool exportFile(const QString &path, Format format, const TextOptions &options, ManuscriptEditor *editor, QString *error)
+bool exportFile(const QString &path, Format format, const TextOptions &options, ManuscriptEditor *editor,
+                QString *error, QString *notice)
 {
     error->clear();
+    if (notice) notice->clear();
     QSaveFile target(path);
     if (!target.open(QIODevice::WriteOnly)) { *error = target.errorString(); return false; }
     bool ok = true;
@@ -397,7 +399,7 @@ bool exportFile(const QString &path, Format format, const TextOptions &options, 
             break;
         }
         case Format::Markdown: {
-            const auto bytes = tableMarkdown(*doc).toUtf8();
+            const auto bytes = tableMarkdown(*doc, path, editor->manuscriptFile(), notice).toUtf8();
             ok = target.write(bytes) == bytes.size();
             break;
         }

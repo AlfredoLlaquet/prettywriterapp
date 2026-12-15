@@ -1,6 +1,7 @@
 #include <QLabel>
 #include <QPushButton>
 #include <climits>
+#include <initializer_list>
 #include "preferences.h"
 #include "mainwindow.h"
 #include "controltheme.h"
@@ -247,6 +248,12 @@ void Preferences::show(QWidget *parent)
     tabs->addTab(crumb, "&Crumb mode");
     auto *genericLayout = new QFormLayout(generic);
     auto *crumbLayout = new QFormLayout(crumb);
+    auto explain = [](QFormLayout *layout, const QString &text, std::initializer_list<QWidget *> fields) {
+        auto *note = new QLabel(text);
+        note->setWordWrap(true);
+        layout->addRow(note);
+        for (auto *field : fields) field->setAccessibleDescription(text);
+    };
     auto percentField = [dialog](const QString& id, const QString& name, int value) {
         auto *field = new QSpinBox(dialog);
         field->setObjectName(id);
@@ -305,6 +312,9 @@ void Preferences::show(QWidget *parent)
     genericLayout->addRow(before, beforeHeight);
     genericLayout->addRow(after, afterHeight);
     genericLayout->addRow(QObject::tr("Blank line height"), blankHeight);
+    explain(genericLayout, QObject::tr("The extra paragraph margin appears only in the editor. "
+        "Word, OpenDocument, PDF and HTML copies keep your title font and all three blank line heights."),
+        {genericGap, titleFont, beforeHeight, afterHeight, blankHeight});
     auto *restoreGeneric = new QPushButton(QObject::tr("Restore defaults"), generic);
     restoreGeneric->setObjectName("restoreGenericSpacing");
     genericLayout->addRow(restoreGeneric);
@@ -326,6 +336,7 @@ void Preferences::show(QWidget *parent)
     const auto crumbLabel = QObject::tr("Margin after paragraph (% of regular line height)");
     auto *crumbGap = percentField("crumbGapPercent", crumbLabel, spacing.crumbGap);
     crumbLayout->addRow(crumbLabel, crumbGap);
+    explain(crumbLayout, QObject::tr("The paragraph margin appears only in the editor."), {crumbGap});
     auto *restoreCrumb = new QPushButton(QObject::tr("Restore defaults"), crumb);
     restoreCrumb->setObjectName("restoreCrumbSpacing");
     crumbLayout->addRow(restoreCrumb);
@@ -370,7 +381,10 @@ void Preferences::show(QWidget *parent)
     spin("Font &size (points)", "font-size", manuscriptFont().pointSize(), 6, 96);
     form->addRow(widthLabel, maximumWidth);
     form->addRow(imageLabel, imageSpacing);
-    spin(QObject::tr("Tab width (columns)"), "tab-width", spacing.tabWidth, 1, 256)->setObjectName("tabWidthColumns");
+    auto *tabWidth = spin(QObject::tr("Tab width (columns)"), "tab-width", spacing.tabWidth, 1, 256);
+    tabWidth->setObjectName("tabWidthColumns");
+    explain(form, QObject::tr("Writing width, picture spacing and tab stops affect only the editor. "
+        "The program that opens your copy sets its own tab stops."), {maximumWidth, imageSpacing, tabWidth});
     auto* mono = new QFontComboBox(dialog);
     mono->setFontFilters(QFontComboBox::MonospacedFonts);
     mono->setCurrentFont(rawFont());
@@ -378,7 +392,10 @@ void Preferences::show(QWidget *parent)
     QObject::connect(mono, &QFontComboBox::currentFontChanged, dialog, [this](const QFont& font) {
         set("raw-family", font.family());
     });
-    spin("Pretty Text size (points)", "raw-size", rawFont().pointSize(), 6, 96);
+    auto *monoSize = spin(QObject::tr("Pretty Text size (points)"), "raw-size", rawFont().pointSize(), 6, 96);
+    monoSize->setObjectName("prettyTextSize");
+    explain(form, QObject::tr("Fixed-width blocks use the Pretty Text font and size in Word, OpenDocument and PDF. "
+        "HTML uses the font and leaves the size to the browser."), {mono, monoSize});
     auto *theme = new QComboBox(dialog);
     theme->addItem("Follow desktop", "desktop");
     theme->addItem("Light", "light");

@@ -88,6 +88,9 @@ void insert(QTextCursor& cursor, const QString& words, QTextCharFormat format, c
         format.setAnchorHref(ref.address);
         format.setFontUnderline(true);
         format.setProperty(BareLinkProperty,span->bare);
+        // A label can span several styles. Two adjacent labels can also
+        // share one address. Keep the start of each label to tell them apart.
+        format.setProperty(LinkStartProperty, span->first);
         cursor.insertText(words,format);
         return;
     }
@@ -116,6 +119,21 @@ void insert(QTextCursor& cursor, const QString& words, QTextCharFormat format, c
 QString imageSource(const QTextImageFormat& img)
 {
     return img.hasProperty(ImageAddressProperty) ? img.stringProperty(ImageAddressProperty) : img.name();
+}
+
+static QString importedPicture(const QTextImageFormat &image, const QUrl &base)
+{
+    const auto address = imageSource(image);
+    if (address.isEmpty() || !base.isLocalFile()) return address;
+    // The new tab is untitled. Resolve Markdown pictures against the copy
+    // while we still know where the writer opened it.
+    const auto location = base.resolved(QUrl(address));
+    if (!location.isLocalFile()) return address;
+    const auto path = location.toLocalFile();
+    if (path.contains(" ○") || path.contains(u'\n') || path.contains(u'\r')
+        || path.contains(QChar::ParagraphSeparator) || path.contains(QChar::LineSeparator))
+        return location.toString(QUrl::FullyEncoded);
+    return path;
 }
 
 ImageOptions options(const QTextImageFormat& img)
@@ -171,6 +189,7 @@ void resolveDestinations(QTextDocument& doc, const QString& manuscript)
             const bool local = target && (target->file.isEmpty() || (url.isLocalFile() && ManuscriptPath::same(url.toLocalFile(),manuscript)));
             QString href = address;
             if (local) {
+                href.clear();
                 int matched = 0;
                 for (auto block=doc.begin(); block.isValid(); block=block.next()) {
                     auto format = block.blockFormat();
@@ -192,6 +211,9 @@ void resolveDestinations(QTextDocument& doc, const QString& manuscript)
                     auto names = format.property(BookmarksProperty).toStringList();
                     names.append(name);
                     format.setProperty(BookmarksProperty,names);
+                    auto addresses = format.property(BookmarkAddressesProperty).toMap();
+                    addresses.insert(name, target->fragment());
+                    format.setProperty(BookmarkAddressesProperty, addresses);
                     QTextCursor mark(block);
                     mark.setBlockFormat(format);
                     mark.movePosition(QTextCursor::NextCharacter,QTextCursor::KeepAnchor);
@@ -215,8 +237,13 @@ void resolveDestinations(QTextDocument& doc, const QString& manuscript)
         select.setPosition(item.from);
         select.setPosition(item.to,QTextCursor::KeepAnchor);
         QTextCharFormat replacement;
-        replacement.setAnchorHref(href);
-        replacement.setProperty(OriginalAddressProperty,address);
+        if (href.isEmpty()) {
+            // Keep the original address when there is no matching passage.
+            replacement.setProperty(UnresolvedLinkProperty, true);
+        } else {
+            replacement.setAnchorHref(href);
+            replacement.setProperty(OriginalAddressProperty,address);
+        }
         select.mergeCharFormat(replacement);
     }
 }
@@ -247,7 +274,7 @@ QString fromBlock(const QTextBlock& block, bool markdown)
             // literal backslash. A space preserves both when converting to v2.
             if (out.endsWith(u'\\')) out += u' ';
             // Qt can group consecutive identical pictures into one fragment.
-            out += picture(imageSource(img), options(img)).repeated(run.length());
+            out += picture(importedPicture(img, block.document()->baseUrl()), options(img)).repeated(run.length());
             address.clear();
             continue;
         }

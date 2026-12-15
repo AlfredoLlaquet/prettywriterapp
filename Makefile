@@ -20,11 +20,11 @@ CXX_FLAGS = -std=c++17 -fPIC -pthread -Wall -Wextra -Wpedantic -DQT_NO_KEYWORDS 
 LIBS = -larchive $(QT_LIBS) $(KF6_SYNTAX_LIBS) $(HUNSPELL_LIBS) $(CORE_LIBS) -pthread $(LDLIBS)
 
 CORE_OBJECTS = src/crumb.o src/spacing.o src/storage.o src/storage-posix.o src/draft.o
-CORE_HEADERS = src/crumb.h src/spacing.h src/storage.h src/storage-platform.h src/draft.h
+CORE_HEADERS = src/macroman.h src/crumb.h src/spacing.h src/storage.h src/storage-platform.h src/draft.h
 PRETTY_OBJECTS = src/qt/prettytext.o src/qt/inlinereferences.o
 MODEL_OBJECTS = $(PRETTY_OBJECTS) src/qt/monoblock.o src/qt/prettytable.o src/qt/crumbmodel.o src/qt/dailycount.o src/qt/manuscripttext.o
 V1_TEXT_OBJECTS = src/qt/crumbwriterimport.o src/qt/crumbwritertable.o
-FORMAT_OBJECTS = $(V1_TEXT_OBJECTS) src/qt/referenceformats.o src/qt/officemedia.o src/qt/pdfimages.o src/qt/formattables.o src/qt/formatprose.o src/qt/rtfimport.o src/qt/officeformats.o src/qt/officetables.o src/qt/documentformats.o src/qt/textimport.o
+FORMAT_OBJECTS = $(V1_TEXT_OBJECTS) src/qt/referenceformats.o src/qt/officemedia.o src/qt/pdfimages.o src/qt/formattables.o src/qt/markdown.o src/qt/formatprose.o src/qt/rtfimport.o src/qt/officeformats.o src/qt/officetables.o src/qt/documentformats.o src/qt/textimport.o
 EDITOR_OBJECTS = $(FORMAT_OBJECTS) src/qt/manuscriptreferences.o src/qt/manuscriptimages.o src/qt/editorillustrations.o src/qt/editoraccessible.o src/qt/imageflow.o src/qt/monohighlighter.o src/qt/editormonoblock.o $(RESOURCE) $(MODEL_OBJECTS) src/qt/manuscripteditor.o src/qt/editorinput.o src/qt/editorclipboard.o src/qt/manuscriptwhitespace.o src/qt/editortable.o src/qt/editortableview.o src/qt/tableview.o \
                  src/qt/searchtext.o src/qt/editorviewport.o src/qt/manuscriptlinks.o src/qt/committedpunctuation.o src/qt/genericlist.o src/qt/guillemetediting.o src/qt/wordselection.o src/qt/vimotion.o src/qt/viselection.o
 SEARCH_OBJECTS = $(EDITOR_OBJECTS) src/qt/searchpanel.o src/qt/searchengine.o src/qt/searchhistory.o

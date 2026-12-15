@@ -242,6 +242,69 @@ void formats(const QTemporaryDir& tmp)
     same(importFile(dest, Format::Docx, {}, &error), "Bordered prose\n"+PrettyText::rule(), "paragraph border never consumes prose");
 }
 
+struct EncodingSample { const char *encoding; const char *text; };
+const EncodingSample menuSamples[] = {
+    {"UTF-8", "船"}, {"UTF-16", "船"}, {"UTF-16LE", "船"}, {"UTF-16BE", "船"},
+    {"UTF-32", "船"}, {"UTF-32LE", "船"}, {"UTF-32BE", "船"},
+    {"Windows-1252", "“Café”"}, {"ISO-8859-1", "Café"}, {"ISO-8859-15", "10 €"},
+    {"Windows-1250", "Łódź"}, {"Windows-1251", "Книга"}, {"MacRoman", "Piñata"},
+    {"CP437", "π"}, {"CP850", "ø"}, {"Shift_JIS", "日本"}
+};
+
+void textEncodings(const QTemporaryDir &tmp, bool report)
+{
+    using namespace DocumentFormats;
+    ManuscriptEditor editor;
+    QString error;
+    const auto path = tmp.filePath("exported-text.txt");
+    QJsonArray results;
+    auto check = [&](const QString &encoding, const QString &text, const QByteArray &expected = {}) {
+        editor.loadText(text);
+        const TextOptions options{encoding, 512};
+        for (auto format : {Format::Text, Format::FixedText}) {
+            const auto description = encoding + (format == Format::Text ? " plain text" : " fixed-width text");
+            const bool saved = exportFile(path, format, options, &editor, &error);
+            require(saved && error.isEmpty(), description + " export failed. " + error);
+            const auto bytes = read(path);
+            if (!expected.isEmpty())
+                require(bytes == expected, description + " wrote incorrect bytes " + bytes.toHex());
+            same(importFile(path, format, options, &error), text, description + " changed on import");
+            require(error.isEmpty(), error);
+            if (report)
+                results.append(QJsonObject{{"encoding", encoding}, {"text", text},
+                    {"fixed", format == Format::FixedText}, {"bytes", QString::fromLatin1(bytes.toHex())}});
+        }
+    };
+    for (const auto &sample : menuSamples) check(sample.encoding, sample.text);
+    check("ISO-8859-2", "Łódź"); // An encoding entered by hand.
+    check("MacRoman", "A", QByteArray::fromHex("41"));
+    check("MacRoman", "Café", QByteArray::fromHex("4361668e"));
+    QByteArray high;
+    for (int i = 128; i <= 255; ++i) high.append(char(i));
+    const auto decoded = decode(high, "MacRoman", &error);
+    require(error.isEmpty() && decoded.size() == 128 && decoded[0xc6 - 128] == u'\u2206' &&
+            decoded[0xf0 - 128] == u'\uf8ff', "MacRoman reads the increment sign and the Apple character");
+    check("MacRoman", decoded, high);
+    require(decode(QByteArray("a\0b", 3), "MacRoman", &error).isEmpty() && !error.isEmpty(),
+            "MacRoman must still reject a NUL in manuscript text");
+    same(decode("a\rb\r\nc", "macroman", &error), "a\nb\nc", "MacRoman normalizes both older line endings");
+
+    const QByteArray original("Keep this version.");
+    put(path, original);
+    for (auto format : {Format::Text, Format::FixedText}) {
+        // The two alternate mappings used by some system converters must not
+        // silently replace the increment sign or the Apple character.
+        for (const EncodingSample failure : {EncodingSample{"MacRoman", "Δ"}, {"MacRoman", "\ue01e"},
+                 {"MacRoman", "🌱"}, {"ISO-8859-1", "🌱"}, {"NotAnEncoding", "A"}}) {
+            editor.loadText(QStringLiteral("Text before ") + failure.text);
+            require(!exportFile(path, format, {failure.encoding}, &editor, &error) &&
+                    !error.isEmpty() && read(path) == original,
+                    QStringLiteral("A failed %1 export must preserve the previous file").arg(failure.encoding));
+        }
+    }
+    if (report) std::puts(QJsonDocument(results).toJson(QJsonDocument::Compact).constData());
+}
+
 void openDialog(const QTemporaryDir& tmp)
 {
     Preferences prefs(tmp.filePath("settings.ini"));
@@ -287,6 +350,34 @@ void openDialog(const QTemporaryDir& tmp)
     require(window.openDocumentInTab(path) && window.path() == path, "open keeps the original manuscript path");
     same(window.editor()->manuscriptText(), source, "open preserves source lines");
     require(read(path) == original, "all open/import decisions preserve the original bytes until an edit is saved");
+
+    const auto mac = tmp.filePath("old-mac.txt");
+    const auto macBytes = QByteArray::fromHex("4361668e0dc6f0");
+    const auto macText = QStringLiteral("Café\n\u2206\uf8ff");
+    put(mac, macBytes);
+    auto selectMacRoman = [&](QDialog *dialog) {
+        auto *encoding = dialog->findChild<QComboBox *>("textEncoding");
+        auto *display = dialog->findChild<QPlainTextEdit *>("textPreview");
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        require(encoding && encoding->isEditable() && encoding->count() == 16 && display && buttons,
+                "The preview lists all 16 encodings and accepts custom names");
+        for (const auto &sample : menuSamples)
+            require(encoding->findText(sample.encoding) >= 0, QString("Missing encoding %1").arg(sample.encoding));
+        auto *ok = buttons->button(QDialogButtonBox::Ok);
+        encoding->setCurrentText("NotAnEncoding");
+        require(!ok->isEnabled(), "A failed preview blocks conversion");
+        encoding->setCurrentText("MacRoman");
+        same(display->toPlainText(), macText, "The preview uses MacRoman after an invalid choice");
+        require(ok->isEnabled(), "A valid preview clears the error");
+        ok->click();
+    };
+    choose(QStringLiteral("Import…"), selectMacRoman);
+    require(window.openDocumentInTab(mac) && window.path().isEmpty(), "Import creates a separate manuscript");
+    same(window.editor()->manuscriptText(), macText, "Import matches the MacRoman preview");
+    choose("Open as text", selectMacRoman);
+    require(window.openDocumentInTab(mac) && window.path() == mac, "Open as text opens the original MacRoman file");
+    same(window.editor()->manuscriptText(), macText, "Open as text matches the MacRoman preview");
+    require(read(mac) == macBytes, "Opening and importing leave the original MacRoman bytes untouched");
 
     const auto legacy = tmp.filePath("legacy-encoded.txt");
     const auto oldBytes = utf16(QStringLiteral("Café\r\n=\r\nAt «night»."));
@@ -630,6 +721,9 @@ int main(int argc, char** argv)
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc, argv);
     require(tmp.isValid(), "temporary directory");
+    const bool report = app.arguments().contains("--encoding-report");
+    textEncodings(tmp, report);
+    if (report) return 0;
     detection();
     formats(tmp);
     exportedParagraphSizes(tmp);

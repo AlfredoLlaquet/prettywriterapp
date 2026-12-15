@@ -21,6 +21,12 @@ until xprop -root _NET_SUPPORTING_WM_CHECK | grep -Eq 'window id # 0x[1-9a-fA-F]
     attempt=$((attempt + 1))
     sleep 0.1
 done
+# A bare X server cannot reproduce a moving dialog caused by the title bar.
+# Run this check after Openbox or KWin has taken control of the display.
+if ! "$(dirname "$audit")/test-window" --statistics >"$output/statistics.log" 2>&1; then
+    cat "$output/statistics.log" >&2
+    exit 1
+fi
 "$audit" --output "$output" --platform-name xcb
 if [ -n "${QT_STYLE_OVERRIDE:-}" ]; then
     python3 - "$output" "$QT_STYLE_OVERRIDE" <<'PY'

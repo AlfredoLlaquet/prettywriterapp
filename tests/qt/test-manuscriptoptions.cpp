@@ -86,7 +86,8 @@ void key(QWidget *widget, int key, Qt::KeyboardModifiers modifiers = {}, const Q
 void testSettingsTabs(const QTemporaryDir &directory)
 {
     const auto first = directory.filePath("First.pretty.txt"), second = directory.filePath("Second.pretty.txt");
-    write(first, "First manuscript.");
+    const auto source = QStringLiteral("1. \"Short\" -- dash...\n3. Another\n• A bullet");
+    write(first, source.toUtf8());
     write(second, "Second manuscript.");
     const auto obsolete = QByteArray("obsolete spacing");
     write(first + ".fmt", obsolete);
@@ -125,6 +126,21 @@ void testSettingsTabs(const QTemporaryDir &directory)
           "the active interval is visible beneath live saving");
     live->setChecked(liveOn);
     auto *generic = tabs->widget(2), *crumb = tabs->widget(3);
+    auto *tabWidth = tabs->widget(0)->findChild<QSpinBox *>("tabWidthColumns");
+    auto *codeSize = tabs->widget(0)->findChild<QSpinBox *>("prettyTextSize");
+    auto *margin = generic->findChild<QSpinBox *>("genericGapPercent");
+    check(tabWidth && tabWidth->accessibleDescription().contains("tab stops") &&
+          codeSize && codeSize->accessibleDescription().contains("browser") &&
+          margin && margin->accessibleDescription().contains("blank line heights"),
+          "Settings explains which program controls exported tabs, block sizes and paragraph spacing");
+    auto setting = [](QWidget *page, const QString &caption) {
+        for (auto *option : page->findChildren<QCheckBox *>())
+            if (option->text().remove(u'&') == caption) return option;
+        qFatal("Missing setting %s", qPrintable(caption));
+    };
+    auto *punctuation = setting(tabs->widget(0), "Use smart punctuation");
+    punctuation->setChecked(false);
+    setting(generic, "Smart lists")->setChecked(false);
     check(generic->findChildren<QSpinBox *>().size() == 4 && crumb->findChildren<QSpinBox *>().size() == 1,
           "Generic has three blank-line heights and a paragraph margin, and Crumb has one paragraph gap");
     auto *before = generic->findChild<QSpinBox *>("beforeTitlePercent");
@@ -158,6 +174,9 @@ void testSettingsTabs(const QTemporaryDir &directory)
     check(prefs.writingSpacing() == expected && firstEditor->writingSpacing() == expected &&
           secondEditor->writingSpacing() == expected && Preferences(settingsFile).writingSpacing() == expected,
           "Apply updates both open files and persists the app preferences");
+    check(!prefs.enabled("smart-punctuation") && !prefs.enabled("smart-lists") &&
+          firstEditor->manuscriptText() == source, "Turning off smart punctuation and smart lists preserves existing text");
+    punctuation->setChecked(true);
     check(read(first + ".fmt") == obsolete && !QFile::exists(second + ".fmt"),
           "app preferences leave file companions alone");
     gap->setValue(19);
@@ -174,6 +193,9 @@ void testSettingsTabs(const QTemporaryDir &directory)
     dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
     check(prefs.writingSpacing() == defaults && firstEditor->writingSpacing() == defaults &&
           secondEditor->writingSpacing() == defaults, "both mode pages restore the factory settings");
+    check(prefs.enabled("smart-punctuation") && prefs.enabled("smart-lists") &&
+          firstEditor->manuscriptText() == source && read(first) == source.toUtf8(),
+          "Turning on automatic punctuation and numbering leaves the manuscript and its saved copy intact");
 }
 
 void testEmphasisControls(const QTemporaryDir &directory)
