@@ -3,9 +3,6 @@ name: Windows installer
 on:
   workflow_call:
   workflow_dispatch:
-  push:
-    branches: [main, 'appearance/**', 'feature/**']
-  pull_request:
 
 permissions:
   contents: read
