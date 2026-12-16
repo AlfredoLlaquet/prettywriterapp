@@ -66,7 +66,8 @@ jobs:
     if: needs.targets.outputs.flatpak_only != 'true'
     name: Build and test on FreeBSD ${{ matrix.release }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Downloading the Qt and KDE dependencies can take longer than building the editor.
+    timeout-minutes: 105
     strategy:
       fail-fast: false
       matrix:
@@ -229,7 +230,8 @@ jobs:
       contents: read
       actions: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # A slow mirror can take 40 minutes just to install the Plasma desktop.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

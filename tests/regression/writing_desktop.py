@@ -217,8 +217,15 @@ class Desktop:
             wait(lambda: "New File" in self.state()["menu"], "File")
             keys("Right")
             wait(lambda: "Select All" in self.state()["menu"], "Edit")
-            # Leave the menu, then the menu bar, as in other Qt programs.
-            keys("Escape", "Escape")
+            # Breeze returns directly to Find. Fusion leaves the menu bar
+            # selected. A second Escape in Find would close the search panel.
+            keys("Escape")
+            wait(lambda: not self.state()["menu"], "the Edit menu to close")
+            target = self.window(lambda w: w.get("focused widget") in ("cw-find", "manuscriptMenuBar"),
+                                 "Find or the menu bar")
+            self.results["focus after closing Edit"] = target["focused widget"]
+            if target["focused widget"] == "manuscriptMenuBar":
+                keys("Escape")
             self.window(lambda w: w.get("focused widget") == "cw-find", "the previous Find field")
             x("type", "ock")
             self.window(lambda w: w.get("find") == "ock" and w["text"] == "Clock", "typing in Find")
