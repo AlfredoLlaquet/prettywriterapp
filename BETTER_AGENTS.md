@@ -79,6 +79,10 @@ The Debian 13 build with Qt 6.8.2 passed all 42 CMake checks, the Make checks, e
 
 ### Publication record
 
+**Corrected candidate.** [d8058c71478b1e33a56315ac9d3c457a5a7f9d6b](https://github.com/AlfredoLlaquet/prettywriterapp/commit/d8058c71478b1e33a56315ac9d3c457a5a7f9d6b) started [Manuscript regression tests, run 33](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49687673984) and [Publish desktop installers, run 8](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49687729213). The application and tests match the first candidate. Only the FreeBSD test environment, this guide and the OpenBSD source checksum changed. The rebuilt source archive has 5,590,576 bytes and its checksum matched a second build. Check all installed applications and upgrades, especially the two Plasma color schemes. Wait for both workflows to succeed and verify the immutable downloads before promoting the release.
+
+### First candidate
+
 Both manual workflows started from [024f63c9b67c3528ae4e276adeb6089f9e82b944](https://github.com/AlfredoLlaquet/prettywriterapp/commit/024f63c9b67c3528ae4e276adeb6089f9e82b944). The release branch holds that exact commit while we record the results here. The first OpenBSD source archive contained 5,587,528 bytes. Each revision includes its own copy of this guide, so a new release candidate also needs a new source checksum.
 
 - [Manuscript regression tests, run 32](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49674346993) passed both jobs on December 16, 2026.
