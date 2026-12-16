@@ -79,7 +79,9 @@ The Debian 13 build with Qt 6.8.2 passed all 42 CMake checks, the Make checks, e
 
 ### Publication record
 
-**Next verification.** Repeat both manual workflows on the revision with the menu test correction below. Record the commit and both run numbers here. Check all four FreeBSD installations, including Find, Save As, Statistics and the folder permission tests under both Plasma color schemes. Check the other installers, verify the immutable downloads and update the guide before advancing the default branch. Neither of the first two attempts published a release.
+**Third candidate.** [Manuscript regression tests, run 34](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706244954) and [Publish desktop installers, run 9](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978) started on [6f80ed654867bb40798b8d33f6e735bf8e2a10a9](https://github.com/AlfredoLlaquet/prettywriterapp/commit/6f80ed654867bb40798b8d33f6e735bf8e2a10a9). The OpenBSD source archive contains 5,590,744 bytes. A clean checkout produced the same checksum. The application, settings and offline Help match the previous candidate. All desktop cases passed under Breeze on Openbox and IceWM. The Find test also passed with the Fusion and Windows styles on Debian.
+
+Check both workflows before advancing the default branch. Verify the four installed FreeBSD systems, especially the keyboard, Save As, Statistics and folder permission tests in both Plasma color schemes. Review every installer and the immutable downloads. Update the guide and record any remaining gaps. Neither earlier attempt published a release.
 
 ### Second candidate
 
