@@ -2,11 +2,11 @@ In this file, the agents must maintain the change history, record the decisions 
 
 # Pretty Writer™
 
-The latest release is 0.7.0. Work on 0.8.0 is in progress. Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+The latest release is [0.8.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.8.0). Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
 
 ## Pretty Writer™ 0.8.0, Project 3 · December 16, 2026
 
-**All 19 repairs passed on Debian 13, Qt 6.8.2 and X11.** We started from [25a04bc](https://github.com/AlfredoLlaquet/prettywriterapp/commit/25a04bcd435c56617ad0eade123accbfda552630). We compared [0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/tree/baabe830d55195b793c0df3233a20d5429fbe485) and [the combined application](https://github.com/AlfredoLlaquet/prettywriterapp/tree/024f63c9b67c3528ae4e276adeb6089f9e82b944) using an ordinary account and the same inputs. The desktop tests used Openbox, with the two-window and keyboard tests repeated under IceWM. The window manager delivered the keystrokes. The observer read the Qt dialogs and both editors. Platform-specific file pickers were outside this comparison.
+**All 19 repairs passed on Debian 13, Qt 6.8.2 and X11.** We started from [25a04bc](https://github.com/AlfredoLlaquet/prettywriterapp/commit/25a04bcd435c56617ad0eade123accbfda552630). We compared [0.7.0](https://github.com/AlfredoLlaquet/prettywriterapp/tree/baabe830d55195b793c0df3233a20d5429fbe485) and [the combined application](https://github.com/AlfredoLlaquet/prettywriterapp/tree/6f80ed654867bb40798b8d33f6e735bf8e2a10a9) using an ordinary account and the same inputs. The desktop tests used Openbox, with the two-window and keyboard tests repeated under IceWM. The window manager delivered the keystrokes. The observer read the Qt dialogs and both editors. Platform-specific file pickers were outside this comparison.
 
 ### Results by original report
 
@@ -75,13 +75,41 @@ The coordinator builds the program and makes one shared export set. The desktop 
 | [web_copies.py](tests/regression/web_copies.py), [markdown.py](tests/regression/markdown.py), [text_encodings.py](tests/regression/text_encodings.py) | Use Firefox, Pandoc, cmark, markdown-it and Python to check the web pages, Markdown, wrapping, table grids, cue sheet, bytes and rejected conversions. |
 | [packagesmoke.cpp](src/qt/packagesmoke.cpp), [test-installed-x11.sh](packaging/unix/test-installed-x11.sh) | Check Statistics, Help, saving a recovered draft and MacRoman in each installed build. Repeat desktop checks under an ordinary FreeBSD Plasma account with both light and dark colors. |
 
-The Debian 13 build with Qt 6.8.2 passed all 42 CMake checks, the Make checks, eight release checks and 127 installed editing states. The ten writing sessions totaled 14,087 words. Both additional defects passed independent checks. The final package installations, upgrades and publication are pending. Microsoft Word has not been run.
+The Debian 13 build with Qt 6.8.2 passed all 42 CMake checks, the Make checks, eight release checks and 127 installed editing states. The ten writing sessions totaled 14,087 words. Both additional defects passed independent checks.
 
 ### Publication record
 
-**Third candidate.** [Manuscript regression tests, run 34](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706244954) and [Publish desktop installers, run 9](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978) started on [6f80ed654867bb40798b8d33f6e735bf8e2a10a9](https://github.com/AlfredoLlaquet/prettywriterapp/commit/6f80ed654867bb40798b8d33f6e735bf8e2a10a9). The OpenBSD source archive contains 5,590,744 bytes. A clean checkout produced the same checksum. The application, settings and offline Help match the previous candidate. All desktop cases passed under Breeze on Openbox and IceWM. The Find test also passed with the Fusion and Windows styles on Debian.
+**GitHub published [Pretty Writer™ 0.8.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.8.0) as an immutable release.** The six downloads came from [6f80ed654867bb40798b8d33f6e735bf8e2a10a9](https://github.com/AlfredoLlaquet/prettywriterapp/commit/6f80ed654867bb40798b8d33f6e735bf8e2a10a9). [Manuscript regression tests, run 34](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706244954) and [Publish desktop installers, run 9](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978) passed on that revision. GitHub keeps the [manuscripts, exports, screenshots and measurements](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706244954/artifacts/16958113157) for fourteen days, through December 30, 2026.
 
-Check both workflows before advancing the default branch. Verify the four installed FreeBSD systems, especially the keyboard, Save As, Statistics and folder permission tests in both Plasma color schemes. Review every installer and the immutable downloads. Update the guide and record any remaining gaps. Neither earlier attempt published a release.
+The [publication job](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978/job/153129608271) verified the signed build records, release and tag. It downloaded the six installers and [SHA256SUMS](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/SHA256SUMS) from the public release and compared each download byte for byte with its tested copy. The names, sizes and checksums below match GitHub’s published records. The [OpenBSD port](packaging/openbsd/port/distinfo) refers to the [5,590,744-byte source archive](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0.tar.xz) from the tag. Later edits to this record and the online guide leave the source archive and installed Help unchanged.
+
+| Download | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [prettywriter-0.8.0-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0-FreeBSD-15-amd64.pkg) | 2,481,282 | `70f35dc9548fc256b1dab71da8ef4be8e90146c90dde884b55e4464b4bcf2b3f` |
+| [prettywriter-0.8.0-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0-FreeBSD-14-amd64.pkg) | 2,524,885 | `b984a56a247797d60af5ba0eed17dd224ec599b390924ff9cfe0b27d21a2342c` |
+| [prettywriter-0.8.0.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0.tgz) | 7,849,951 | `18a2fb30589fe20585455bd010025fff10086869367c1c3953096398e5b176ed` |
+| [PrettyWriter-0.8.0-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/PrettyWriter-0.8.0-Linux-x86_64.flatpak) | 8,528,800 | `52c1517dd80521e398643289a718d25798d4f16ecd38f1d7703c5a250c2b986a` |
+| [PrettyWriter-0.8.0-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/PrettyWriter-0.8.0-Windows-x64-Setup.exe) | 42,110,158 | `fc9468a75e6bc3ef517a41a38dbc1fc7f86f7c059f11881c1574c1a453807118` |
+| [PrettyWriter-0.8.0-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/PrettyWriter-0.8.0-macOS-Universal.dmg) | 46,027,888 | `035e3208cc0864f2b91603121ff676cb1421b2511be8fab17e87f7a950a4b12c` |
+
+### Installed applications
+
+On each platform we checked the installed editor’s dialogs, saved a recovered draft and tested MacRoman in both text formats. The upgrade tests used different starting points on each platform.
+
+| System | What passed |
+| --- | --- |
+| FreeBSD [14.4](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978/job/153124649653), [14.5](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978/job/153124649677) and [15.1](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978/job/153124649669) | Installed an earlier test package and upgraded it. The manuscript, its companion files and the writer’s settings survived. Both 15.1 desktops also ran editing tests on X11 and Wayland. |
+| [FreeBSD 15.1 with KDE Plasma](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978/job/153124649575) | With Follow desktop selected, the installed editor ran the keyboard, Save As, Statistics, writing and folder permission tests under Breeze Light and Breeze Dark. The test also checked the dark palette in the editor. |
+| [OpenBSD 8.0](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978/job/153120568557) | Upgraded the published 0.7.0 package and tested a fresh installation of the package built using the OpenBSD ports infrastructure. |
+| [Linux Flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978/job/153118938045) | Installed the bundle, then updated a test installation and removed the program. The writer’s files and preferences remained intact. |
+| macOS 15.8.3 on [Apple silicon](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978/job/153123945633) and [Intel](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978/job/153123945708) | Installed the universal application from the disk image, opened manuscripts, replaced the app with a fresh copy of the same build and removed it. The manuscripts and preferences matched their original checksums. |
+| [Windows Server 2025](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978/job/153119867814) and [Windows 11 Arm](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978/job/153119867898) | Upgraded a test installation on x64. Reopened the manuscript, removed the application and checked that the writer’s files and settings survived. The Arm machine ran the x64 program under emulation. |
+
+We did not test Windows 10, Microsoft Word or an upgrade from an older release on macOS. The keyboard comparisons used Qt’s file dialogs. The Flatpak test machine lacked the desktop file chooser service. Flatpak reported library warnings during the local import, and OpenBSD logged GLib warnings while running the installed editor. The tests completed and the file comparisons passed.
+
+The [Plasma test files](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978/artifacts/16958837548) include screenshots and the focus and recovery records for both color schemes. GitHub retains these files for seven days, through December 23, 2026. The standard FreeBSD 15.1 installation matched 3,041 expected states on Wayland and 3,142 on X11. The Plasma installation matched 3,132 on Wayland and 3,023 on X11. The sessions include different display and desktop checks.
+
+We also repeated all 42 CMake tests, the eight release checks and the two desktop comparisons on a clean checkout of the published revision. We checked the 70 exports, 30 additional copies at three other column widths and 56 settings comparisons again. All thirty originals matched their checksums before and after verification. Both manual workflows passed on their first attempt with this revision. After publication we added the download sizes and the test results to the online guide. We rebuilt the editor with the revised guide and reran the release, Help navigation and installed application checks. All passed.
 
 ### Second candidate
 
@@ -104,7 +132,9 @@ The [Intel Mac job](https://github.com/AlfredoLlaquet/prettywriterapp/actions/ru
 
 **Correction to the FreeBSD desktop installation.** The [Plasma test in run 7](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49674425269/job/153050131678) stopped during setup. The FreeBSD 15.1 release_1 catalog lists two packages for the same port. [The installation job](.github/workflows/check.yml) must request `plasma6-plasma-integration-qt6` to get the Qt 6 desktop theme. We checked the catalog, package hashes, theme plugin, color scheme command and both Breeze color schemes. No application source, test assertions, or Help content changed. Run 8 uses the corrected package name.
 
-Start [Manuscript regression tests](.github/workflows/regression.yml) on the candidate commit. The workflow lists the exact commands and readers and keeps screenshots, changed manuscripts, printed pages and measurements. Test the packages from the same commit using [Publish desktop installers](.github/workflows/release.yml). It checks for a successful manuscript run on that exact commit before publishing. The full package checks include an upgrade from the verified 0.7.0 OpenBSD package. Keep the candidate branch fixed while jobs run. Record their numbers and links here. If source changes are necessary, repeat the checks with a fresh source checksum. Verify the immutable downloads before advancing the default branch.
+### Verifying a future release
+
+Start [Manuscript regression tests](.github/workflows/regression.yml) on the candidate commit. The workflow lists the exact commands and readers and keeps screenshots, changed manuscripts, printed pages and measurements. Test the packages from the same commit using [Publish desktop installers](.github/workflows/release.yml). It checks for a successful manuscript run on that exact commit before publishing. For the OpenBSD upgrade check, use the preceding published package and verify its checksum first. Keep the candidate branch fixed while jobs run. Record their numbers and links here. If source changes are necessary, repeat the checks with a fresh source checksum. Verify the immutable downloads before advancing the default branch.
 
 ## Pretty Writer™ 0.8.0, Project 2 · December 15, 2026
 

@@ -79,20 +79,20 @@ You can follow a character through a book, find a half-remembered sentence acros
 
 ## Install
 
-Select your system in the first column to read the installation instructions. Each link in the last column downloads a package or installer from [Pretty Writer™ 0.8.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.8.0). If you already have Pretty Writer™, see [Update](#update).
+Select your system in the first column to read the installation instructions. The last column gives the download link and size of each package or installer for [Pretty Writer™ 0.8.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.8.0). If you already have Pretty Writer™, see [Update](#update).
 
 | System | Expected compatibility | Download |
 | --- | --- | --- |
-| [FreeBSD 14.x](#install-on-freebsd) | 14.4 and later releases in the 14.x series, amd64 | [prettywriter-0.8.0-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0-FreeBSD-14-amd64.pkg) |
-| [FreeBSD 15.x](#install-on-freebsd) | 15.1 and later releases in the 15.x series, amd64 | [prettywriter-0.8.0-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0-FreeBSD-15-amd64.pkg) |
-| [OpenBSD](#install-on-openbsd) | 8.0, amd64 | [prettywriter-0.8.0.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0.tgz) |
-| [Linux](#install-on-linux) | Distributions that can run Flatpak and the KDE 6.11 runtime, x86_64 | [PrettyWriter-0.8.0-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/PrettyWriter-0.8.0-Linux-x86_64.flatpak) |
-| [macOS](#install-on-macos) | macOS 15 or later, Apple silicon or Intel | [PrettyWriter-0.8.0-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/PrettyWriter-0.8.0-macOS-Universal.dmg) |
-| [Windows](#install-on-windows) | Windows 10 version 1903 or later and Windows 11, x64 | [PrettyWriter-0.8.0-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/PrettyWriter-0.8.0-Windows-x64-Setup.exe) |
+| [FreeBSD 14.x](#install-on-freebsd) | 14.4 and later releases in the 14.x series, amd64 | [prettywriter-0.8.0-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0-FreeBSD-14-amd64.pkg) (2.5 MB) |
+| [FreeBSD 15.x](#install-on-freebsd) | 15.1 and later releases in the 15.x series, amd64 | [prettywriter-0.8.0-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0-FreeBSD-15-amd64.pkg) (2.5 MB) |
+| [OpenBSD](#install-on-openbsd) | 8.0, amd64 | [prettywriter-0.8.0.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0.tgz) (7.8 MB) |
+| [Linux](#install-on-linux) | Distributions that can run Flatpak and the KDE 6.11 runtime, x86_64 | [PrettyWriter-0.8.0-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/PrettyWriter-0.8.0-Linux-x86_64.flatpak) (8.5 MB) |
+| [macOS](#install-on-macos) | macOS 15 or later, Apple silicon or Intel | [PrettyWriter-0.8.0-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/PrettyWriter-0.8.0-macOS-Universal.dmg) (46.0 MB) |
+| [Windows](#install-on-windows) | Windows 10 version 1903 or later and Windows 11, x64 | [PrettyWriter-0.8.0-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/PrettyWriter-0.8.0-Windows-x64-Setup.exe) (42.1 MB) |
 
 The names **amd64**, **x86_64**, and **x64** all refer to 64-bit Intel and AMD processors. Windows 11 on Arm can also run the x64 program through emulation. The table gives the systems we expect the downloads to work on. You can read [what we tested](#source-and-testing) and [what changed in 0.8.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.8.0).
 
-[Check the download](#verify-a-download) before installing it. Leave the package or installer intact. After installation, open Pretty Writer™ and choose **Help → About Pretty Writer™** to check the version. On a Mac, look in the **Pretty Writer™** application menu. You’re ready to [write and save a manuscript](#write-and-save-a-manuscript).
+Before installing, [check the download](#verify-a-download) against the [published checksums](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/SHA256SUMS). Leave the package or installer intact. After installation, open Pretty Writer™ and choose **Help → About Pretty Writer™** to check the version. On a Mac, look in the **Pretty Writer™** application menu. You’re ready to [write and save a manuscript](#write-and-save-a-manuscript).
 
 ### Install on FreeBSD
 
@@ -1028,7 +1028,9 @@ Each manuscript also goes through **File → Export…** in all seven formats. T
 
 A PDF can look right and still give you the wrong text when you copy a passage. In eight of the ten test manuscripts, a paragraph continued on the next page and Qt drew a line from the preceding page again above the top margin. The margin hid the ink. A program reading the PDF could still recover both copies of the line. Pretty Writer™ now uses the position of each line to draw it on the correct page. We compared the 52 pages before and after the change. Every rendered pixel and link matched, and the extracted text contained each line once.
 
-The [installer tests](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/.github/workflows/release.yml) run the installed application on FreeBSD, OpenBSD, Linux, macOS, and Windows. The [maintenance guide](BETTER_AGENTS.md) records the exact systems tested, the results, and any combinations still untested.
+The [0.8.0 manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706244954) passed for all ten manuscripts and their 70 exports. We opened the Word documents in LibreOffice Writer. We did not test them in Microsoft Word.
+
+The [installer tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978) passed on FreeBSD 14.4, 14.5, and 15.1, OpenBSD 8.0, Linux with Flatpak, macOS 15.8.3 on Intel and Apple silicon, Windows Server 2025 on x64, and Windows 11 on Arm. We did not test Windows 10. The [maintenance guide](BETTER_AGENTS.md) describes the installation and upgrade tests and lists the checksums of the six downloads.
 
 ### How the editor works
 
