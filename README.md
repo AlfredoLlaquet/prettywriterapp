@@ -87,16 +87,16 @@ You can follow a character through a book, find a half-remembered sentence acros
 
 ## Install
 
-Select your system in the first column to read the installation instructions. The last column gives the download link for each package or installer for [Pretty Writer™ 0.9.1](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.1). If you already have Pretty Writer™, see [Update](#update).
+Select your system in the first column to read the installation instructions. The last column gives the download link and size of each package or installer for [Pretty Writer™ 0.9.1](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.1). If you already have Pretty Writer™, see [Update](#update).
 
 | System | Expected compatibility | Download |
 | --- | --- | --- |
-| [FreeBSD 14.x](#install-on-freebsd) | 14.4 and later releases in the 14.x series, amd64 | [prettywriter-0.9.1-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/prettywriter-0.9.1-FreeBSD-14-amd64.pkg) |
-| [FreeBSD 15.x](#install-on-freebsd) | 15.1 and later releases in the 15.x series, amd64 | [prettywriter-0.9.1-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/prettywriter-0.9.1-FreeBSD-15-amd64.pkg) |
-| [OpenBSD](#install-on-openbsd) | 8.0, amd64 | [prettywriter-0.9.1.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/prettywriter-0.9.1.tgz) |
-| [Linux](#install-on-linux) | Distributions that can run Flatpak and the KDE 6.11 runtime, x86_64 | [PrettyWriter-0.9.1-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/PrettyWriter-0.9.1-Linux-x86_64.flatpak) |
-| [macOS](#install-on-macos) | macOS 15 or later, Apple silicon or Intel | [PrettyWriter-0.9.1-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/PrettyWriter-0.9.1-macOS-Universal.dmg) |
-| [Windows](#install-on-windows) | Windows 10 version 1903 or later and Windows 11, x64 | [PrettyWriter-0.9.1-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/PrettyWriter-0.9.1-Windows-x64-Setup.exe) |
+| [FreeBSD 14.x](#install-on-freebsd) | 14.4 and later releases in the 14.x series, amd64 | [prettywriter-0.9.1-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/prettywriter-0.9.1-FreeBSD-14-amd64.pkg) (2.6 MB) |
+| [FreeBSD 15.x](#install-on-freebsd) | 15.1 and later releases in the 15.x series, amd64 | [prettywriter-0.9.1-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/prettywriter-0.9.1-FreeBSD-15-amd64.pkg) (2.6 MB) |
+| [OpenBSD](#install-on-openbsd) | 8.0, amd64 | [prettywriter-0.9.1.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/prettywriter-0.9.1.tgz) (8.0 MB) |
+| [Linux](#install-on-linux) | Distributions that can run Flatpak and the KDE 6.11 runtime, x86_64 | [PrettyWriter-0.9.1-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/PrettyWriter-0.9.1-Linux-x86_64.flatpak) (8.7 MB) |
+| [macOS](#install-on-macos) | macOS 15 or later, Apple silicon or Intel | [PrettyWriter-0.9.1-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/PrettyWriter-0.9.1-macOS-Universal.dmg) (46.4 MB) |
+| [Windows](#install-on-windows) | Windows 10 version 1903 or later and Windows 11, x64 | [PrettyWriter-0.9.1-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/PrettyWriter-0.9.1-Windows-x64-Setup.exe) (42.3 MB) |
 
 The names **amd64**, **x86_64**, and **x64** all refer to 64-bit Intel and AMD processors. Windows 11 on Arm can also run the x64 program through emulation. The table gives the systems we expect the downloads to work on. You can read [what we tested](#source-and-testing) and [what changed in 0.9.1](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.1).
 
@@ -1128,9 +1128,9 @@ A PDF can look right and still give you the wrong text when you copy a passage. 
 
 The [cloud storage tests](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.1/tests/qt/test-cloudprovider.cpp) simulate a provider. They check that the editor requests a copy of the expected revision, reports a failed copy and keeps the local backup. Google Drive receives a `files.copy` request. Proton Drive CLI runs `filesystem copy` with the backup name. Neither operation requires uploading the manuscript again. The tests don’t establish whether an account can sign in or reconnect on a particular system.
 
-For version 0.9.0, the [manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51605471510) passed for all ten manuscripts and their 70 exports. We opened the Word documents in LibreOffice Writer. We did not test them in Microsoft Word.
+For version 0.9.1, the [manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51629382719) passed for all ten manuscripts and their 70 exports. We opened the Word documents in LibreOffice Writer. We did not test them in Microsoft Word.
 
-The [0.9.0 installer tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51605524475) passed on FreeBSD 14.4, 14.5, and 15.1, OpenBSD 8.0, Linux with Flatpak, macOS 15.8.3 on Intel and Apple silicon, Windows Server 2025 on x64, and Windows 11 on Arm. We did not test Windows 10. The [maintenance guide](BETTER_AGENTS.md) describes the installation and upgrade tests.
+The [0.9.1 installer tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51629385803) passed on FreeBSD 14.4, 14.5, and 15.1, OpenBSD 8.0, Linux with Flatpak, macOS 15.8.3 on Intel and Apple silicon, Windows Server 2025 on x64, and Windows 11 on Arm. We did not test Windows 10. The [maintenance guide](BETTER_AGENTS.md) describes the installation and upgrade tests.
 
 ### How the editor works
 

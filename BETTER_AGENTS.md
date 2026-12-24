@@ -2,7 +2,7 @@ In this file, the agents must maintain the change history, record the decisions 
 
 # Pretty Writer™
 
-The latest release is [0.9.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.0). Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+The latest release is [0.9.1](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.1). Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
 
 ## Pretty Writer™ 0.9.1 · December 24, 2026
 
@@ -15,11 +15,24 @@ The latest release is [0.9.0](https://github.com/AlfredoLlaquet/prettywriterapp/
 - `windowcommands.cpp` and `referencecommands.cpp` put Symbol at the end of Insert. Keep the identifier `insert-symbol` for saved bindings and the context menu. Keyboard Shortcuts and the Command Palette use the menu path. `panelsearch.cpp` draws flat list labels at a common inset. The Titles tree uses the native delegate.
 - `tests/qt/test-cloudprovider.cpp` and `cloudqueue.h` check tools, transfers and backups. `test-manuscriptoptions.cpp` exercises both warnings at minimum size. `test-shortcuts.cpp` checks the menu and command registry. `tests/regression/control-observations.h` measures the footer. `command-coverage.tsv` names the command. The Command Palette test in `tests/qt/palette-controls.h` checks the visible menu location. `packaging/windows/test-install.ps1` checks that Setup creates the tools directory and leaves an existing tool intact. The reader guide also supplies Help. [Release notes](packaging/release/changes/0.9.1.md) describe this version.
 
-### Verification in progress
+### Verification
 
 On Debian 13 under QEMU, the editor passed the package smoke test and the tests for cloud storage, Settings, shortcuts, navigation, synonyms, windows and menus. A short label and a truncated label each started four pixels from the left edge. The transfer test checked the position of the manuscript pane during download. The Google Drive and Proton Drive simulations checked the copy requests. Reopening the manuscript produced a second dated backup. The provider test rejected a changed revision. The official Proton Drive CLI 0.9.0 confirmed the command syntax. No live drive account was used.
 
-Run Manuscript regression tests and Publish desktop installers manually on the same development commit as the OpenBSD port checksum. The release workflow checks all six packages and signs and verifies the downloads. Record the two run links, verify the immutable tag and downloads, then update the publication record on development and advance main to the same commit.
+### 0.9.1 publication record
+
+GitHub published [Pretty Writer™ 0.9.1](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.1) from [the tested source](https://github.com/AlfredoLlaquet/prettywriterapp/commit/3458bb0774589e53f72c0301123012e304689526). The [manuscript workflow](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51629382719) checked all ten manuscripts, their 70 exports and 30 additional fixed-width exports. The [installer workflow](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51629385803) tested six packages on five operating systems. The first Apple silicon build and the first two disk image jobs timed out waiting for a Mac. Retrying those jobs on the same commit succeeded. The [publication job](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51629385803/job/159630680416) verified the signed build records, the immutable release, the tag and the published downloads.
+
+The OpenBSD port checksum belongs to the tagged source. The following sizes and checksums come from the published downloads. The README and this publication record were updated afterward.
+
+| Installer | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [prettywriter-0.9.1-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/prettywriter-0.9.1-FreeBSD-14-amd64.pkg) | 2,647,299 | `554dbe805ff714788d5f24385636e672fe93b5c000d37d78c9ae603f74217ccc` |
+| [prettywriter-0.9.1-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/prettywriter-0.9.1-FreeBSD-15-amd64.pkg) | 2,597,230 | `21387373fa20b038861b155d73b35a70571a67046aaaf3aecaeac3d4741ff6ad` |
+| [PrettyWriter-0.9.1-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/PrettyWriter-0.9.1-Linux-x86_64.flatpak) | 8,673,328 | `0530091f2d57a52198ba0806d44abc4e97ad8774bbbd8cc6b832550374a3a9de` |
+| [PrettyWriter-0.9.1-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/PrettyWriter-0.9.1-macOS-Universal.dmg) | 46,356,167 | `eb72f2d4b935dc447f75e22a583ed3530afd19d73ba9dcadc61d153d0dea77b3` |
+| [PrettyWriter-0.9.1-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/PrettyWriter-0.9.1-Windows-x64-Setup.exe) | 42,259,538 | `69563a4c12cffb7f7033b4182276bc95dce600e4a40ccd1fdedb67cbf1bd84ff` |
+| [prettywriter-0.9.1.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.1/prettywriter-0.9.1.tgz) | 8,019,003 | `c1bb4c8f4816f937abd0fa2037d27102dc094b08c93ccd91c72b10b516f14c72` |
 
 ## Pretty Writer™ 0.9.0 · December 24, 2026
 
