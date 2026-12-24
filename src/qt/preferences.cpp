@@ -480,6 +480,15 @@ void Preferences::show(QWidget *parent)
         auto *intervalError = new QLabel(QObject::tr("Enter a whole number from %1 to 2,147,483,647 seconds.")
                                          .arg(interval->minimum()), writing);
         intervalError->setWordWrap(true);
+        intervalError->setObjectName(cloud ? "cloudIntervalError" : "localIntervalError");
+        // Even a restored window must have room for both explanations.
+        // Measure the wrapping at the narrowest width that fits the controls.
+        intervalError->ensurePolished();
+        intervalError->setMinimumHeight(intervalError->heightForWidth(
+            qMax(live->minimumSizeHint().width(), intervalRow->minimumSizeHint().width())));
+        auto policy = intervalError->sizePolicy();
+        policy.setRetainSizeWhenHidden(true);
+        intervalError->setSizePolicy(policy);
         interval->setToolTip(intervalError->text());
         saving->addWidget(intervalError);
         intervalError->hide();
@@ -532,6 +541,8 @@ void Preferences::show(QWidget *parent)
         dialog->accept();
     });
     QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);
+    dialog->ensurePolished();
+    dialog->setMinimumHeight(outer->minimumSize().height());
     dialog->show();
     dialog->raise();
     dialog->activateWindow();

@@ -98,7 +98,7 @@ help-menu	Open Help Menu	6	palette-controls.h / paletteControls
 import	Import…	1	test-interchange.cpp / importCrumbWriter; formats.py / import
 insert-divider	Insert Divider…	2	test-editingcommands.cpp / menus
 insert-menu	Open Insert Menu	2	test-editingcommands.cpp / menus
-insert-symbol	Insert Symbol…	6	palette-controls.h / paletteControls
+insert-symbol	Symbol…	6	palette-controls.h / paletteControls
 insert-tab	Insert Tab	6	test-commandmenus.cpp / inputCommands
 insertImage	Image…	2	test-editingcommands.cpp / images
 italics	Italics	2	test-manuscriptoptions.cpp

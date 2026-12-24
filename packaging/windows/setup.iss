@@ -47,6 +47,9 @@ VersionInfoDescription=Pretty Writer™ Setup
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 Name: "openwith"; Description: "List Pretty Writer™ in &Open with for text files"; GroupDescription: "File Explorer:"
 
+[Dirs]
+Name: "{localappdata}\prettywriter\tools"; Flags: uninsneveruninstall
+
 [Files]
 Source: "{#PayloadDir}\LICENSE"; DestName: "PrettyWriter-License.txt"; Flags: dontcopy
 Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs

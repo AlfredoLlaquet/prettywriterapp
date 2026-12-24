@@ -4,6 +4,21 @@ In this file, the agents must maintain the change history, record the decisions 
 
 The latest release is [0.9.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.0). Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
 
+## Pretty Writer™ 0.9.1 · December 24, 2026
+
+### Changes and file map
+
+- `packaging/windows/setup.iss` creates the tools directory for the installing account. `src/qt/cloudstorage.cpp` also creates it at startup for each account, including installations shared by several people. Keep existing files and permissions intact.
+- `src/qt/preferences.cpp` measures both save interval explanations before showing Settings. `windowlayout.cpp` accounts for the minimum size when positioning a restored window.
+- `mainwindow.cpp` and `mainwindow.h` display transfers, cancellation and the link to TheCrumbs.org in the footer. `clouddialogs.cpp` selects the source. `cloudstorage.h` and `cloudstorage.cpp` download the selected manuscript in the background. `manuscriptsession.cpp` requests a drive backup after opening a working copy, including when restoring tabs.
+- `cloudprovider.h` and `cloudprovider.cpp` request a server copy of the original revision using Google Drive or Proton Drive CLI. The local backup supplies the name. A request in the working folder’s `.pw-backups` directory records the expected revision. Resume requests for the same account and folder before pending uploads. Keep the local backup if the revision changed. Never overwrite an existing backup.
+- `windowcommands.cpp` and `referencecommands.cpp` put Symbol at the end of Insert. Keep the identifier `insert-symbol` for saved bindings and the context menu. Keyboard Shortcuts and the Command Palette use the menu path. `panelsearch.cpp` draws flat list labels at a common inset. The Titles tree uses the native delegate.
+- `tests/qt/test-cloudprovider.cpp` and `cloudqueue.h` check tools, transfers and backups. `test-manuscriptoptions.cpp` exercises both warnings at minimum size. `test-shortcuts.cpp` checks the menu and command registry. `tests/regression/control-observations.h` measures the footer. `command-coverage.tsv` names the command. The reader guide also supplies Help. [Release notes](packaging/release/changes/0.9.1.md) describe this version.
+
+### Verification in progress
+
+The Linux editor and affected test programs compiled. Run the focused desktop checks in Debian 13 under QEMU. Check the two provider simulations, including a changed revision. Regenerate the OpenBSD port checksum after finalizing the release source. Then run the manuscript and installer workflows manually at that same revision. Verify the immutable tag and downloads before updating the publication record.
+
 ## Pretty Writer™ 0.9.0 · December 24, 2026
 
 Cloud storage is optional. The guide in [README.md](README.md#cloud-storage) also supplies offline Help. Local work must remain usable with no provider, account, network, or helper installed. Connect one account and manuscript folder at a time. Never start a browser from an automatic reconnection. Never publish credentials, sign-in links, or the contents of a real drive in test logs.
@@ -580,7 +595,7 @@ Pretty Writer™ continues Crumb Writer 4.1.3 from commit [2e1e85d](https://gith
 
 Before starting a workflow, the coordinating agent must make sure everyone has committed and pushed their work. Record the current revision, unfinished work, unresolved problems, pending tests, and next step here and push that record before the run. As soon as GitHub assigns a run ID, add the ID and a link to the run to the same entry. Replace the pending status with verified results when the work finishes. Documentation updates need no special commit message.
 
-Read this document before changing the repository. When changing behavior, record the decision, date, reason, affected files and verification here. Update the file map in the same change. The README is for visitors and doubles as offline Help for writers. Update it when a change affects those readers. Keep instructions for maintaining the repository, running GitHub Actions, and publishing releases in BETTER_AGENTS.md. Keep the earlier decision and identify what superseded it. For a continuation, compare the previous guide and its actual implementation before retiring a feature, test or instruction.
+Read this document before changing the repository. When changing behavior, record the change, date, affected files and verification here. Keep private discussions out of published material. Update the file map in the same change. The README is for visitors and doubles as offline Help for writers. Update it when a change affects those readers. Keep instructions for maintaining the repository, running GitHub Actions, and publishing releases in BETTER_AGENTS.md. Keep the earlier decision and identify what superseded it. For a continuation, compare the previous guide and its actual implementation before retiring a feature, test or instruction.
 
 | Inherited decision and reason | How it applies in Pretty Writer™ | Files and checks |
 | --- | --- | --- |
@@ -720,7 +735,7 @@ Design the code for ChatGPT agents who will maintain it. Prioritize application 
 
 These priorities take precedence over architecture and style. Give each component a recognizable purpose, keep its dependencies discoverable, and minimize the context a ChatGPT agent needs to change it safely. Avoid unnecessary complexity, abstraction, fragmentation, and duplication. Use a single agent unless Alfredo directs otherwise.
 
-Maintain extensive, detailed, organized, navigable documentation for human readers. Exercise both changed and existing behavior exhaustively. Use each feature through the same entry points a writer uses. Review the result against the request, repair substantive defects or omissions, and update the change history, decisions, directives, and affected file descriptions together.
+Maintain extensive, detailed, organized, navigable documentation for human readers. Select tests according to the risk and scope of each change. Exercise affected behavior thoroughly and reuse reliable results for unaffected features. Use the QEMU desktops for independent BSD and Linux desktop tests and GitHub machines for releases, Windows and macOS. Use each feature through the same entry points a writer uses. Review the result against the request, repair substantive defects or omissions, and update the change history, decisions, directives, and affected file descriptions together.
 
 ## Repository file map
 

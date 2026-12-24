@@ -80,6 +80,13 @@ case "$*" in
         [ -f "$4" ] && [ "${4##*/}" = "Two words.pretty.txt" ] || exit 1
         [ "$5" = "/my-files/dir" ] && [ "$6" = "--json" ] || exit 1
         echo '{"transferredItems":1,"failedItems":0}' ;;
+    "filesystem copy --name Two words.pretty.txt.dated.bak /my-files/file /my-files/dir --json")
+        [ "$4" = "Two words.pretty.txt.dated.bak" ]
+        if [ "${SAMPLE_MODE:-}" = failure ]; then
+            echo '[{"uid":"file","ok":false}]'
+        else
+            echo '[{"uid":"file","newUid":"backup","ok":true}]'
+        fi ;;
     "filesystem trash /my-files/file --json")
         if [ "${SAMPLE_MODE:-}" = failure ]; then
             echo '[{"uid":"file","ok":false}]'
@@ -189,6 +196,14 @@ void checkDialogs(const QTemporaryDir &directory)
     CHECK(chooseOutput(prefs, &parent, {}, {}).isEmpty());
     steps << "Open";
     const auto opened = chooseManuscript(prefs, &parent, {});
+    CHECK(!opened.isEmpty() && !QFileInfo::exists(opened));
+    bool completed = false;
+    downloadManuscript(prefs, opened, [&](bool ok, const QString &error) {
+        CHECK(ok && error.isEmpty());
+        completed = true;
+    });
+    while (!completed) { QApplication::processEvents(); QThread::msleep(5); }
+    rememberCopy(prefs, opened);
     qunsetenv("SAMPLE_MODE");
     CHECK(opened.endsWith("/Two words.pretty.txt") && QFileInfo(opened).size() == 3);
     const auto alreadyOpen = [opened](const QString &path) { return path == opened; };
@@ -218,7 +233,12 @@ void checkTransfers()
     qputenv("PATH", directory.path().toUtf8());
     qunsetenv("SAMPLE_MODE");
     CHECK(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) == directory.path());
-    CHECK(QDir().mkpath(directory.filePath("prettywriter/tools")));
+    Preferences firstRun(directory.filePath("initial.ini"));
+    Cloud::start(firstRun);
+    CHECK(QFileInfo(directory.filePath("prettywriter/tools")).isDir());
+    writeFile(directory.filePath("prettywriter/tools/preserve"), "Existing tool");
+    Cloud::start(firstRun);
+    CHECK(QFileInfo(directory.filePath("prettywriter/tools/preserve")).size() == 13);
     writeFile(directory.filePath("prettywriter/tools/proton-drive"), proton, true);
     writeFile(directory.filePath("prettywriter/tools/rclone"), "#!/bin/sh\necho 'Sign-in declined' >&2\nexit 1\n", true);
 
@@ -247,9 +267,14 @@ void checkTransfers()
     CHECK(!provider.upload(file.name, local, {}));
     CHECK(!provider.upload(file.name, local, "changed"));
     CHECK(provider.upload(file.name, local, file.revision));
+    using Result = Cloud::Provider::CopyResult;
+    const auto backup = file.name + ".dated.bak";
+    CHECK(provider.copyBackup(file.name, "old revision", backup) == Result::Changed);
+    CHECK(provider.copyBackup(file.name, file.revision, backup) == Result::Copied);
     CHECK(!provider.trash(file.name, {}));
     CHECK(!provider.trash(file.name, "changed"));
     qputenv("SAMPLE_MODE", "failure");
+    CHECK(provider.copyBackup(file.name, file.revision, backup) == Result::Failed);
     CHECK(!provider.trash(file.name, file.revision));
     qunsetenv("SAMPLE_MODE");
     CHECK(provider.trash(file.name, file.revision));

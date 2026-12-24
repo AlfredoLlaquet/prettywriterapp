@@ -16,6 +16,11 @@ case "$1 $2 $3" in
       sep=,
     done
     echo ']' ;;
+  "filesystem copy --name")
+    [ "$6" = "/my-files/dir" ] && [ "$7" = "--json" ]
+    [ ! -e "$remote/$4" ] || exit 1
+    cp "$remote/${5##*/}" "$remote/$4"
+    printf '[{"uid":"%s","newUid":"backup","ok":true}]' "${5##*/}" ;;
   "filesystem upload --skip-thumbnails")
     if [ "$4" = "--file-conflict-strategy" ]; then shift 2; fi
     name=${4##*/}
@@ -91,6 +96,23 @@ void checkQueue(const QTemporaryDir &folder)
     Provider drive(current(prefs));
     bool exists = false;
     CHECK(drive.connectDrive(false, exists) && exists);
+    const auto original = copy + ".20261224-123456-abcd1234.bak";
+    const auto saved = remote + QFileInfo(original).fileName();
+    CHECK(QFile::copy(copy, original));
+    prefs.settings().setValue("editor/backup", false);
+    backUpOnDrive(prefs, copy, original);
+    finish(prefs);
+    CHECK(!QFileInfo::exists(saved));
+    prefs.settings().setValue("editor/backup", true);
+    backUpOnDrive(prefs, copy, original);
+    clock.restart();
+    while (!QFileInfo::exists(saved) && clock.elapsed() < 45000) {
+        QApplication::processEvents();
+        QThread::msleep(10);
+    }
+    finish(prefs);
+    CHECK(contents(saved) == "Replacement" && contents(original) == "Replacement");
+    CHECK(QDir(directory(copy) + "/.pw-backups").entryList(QDir::Files).isEmpty());
     writeFile(remote + main, "Other computer");
     writeFile(copy, "Unsynchronized edits");
     writeFile(directory(copy) + "/" + characters, "More changes");

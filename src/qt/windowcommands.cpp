@@ -187,7 +187,6 @@ void MainWindow::buildMenu()
     add(web, "Dictionary", "Ctrl+Shift+L, D", [this] { active_->words_->openWeb(WordTools::Reference::Dictionary); });
     add(web, "Dictionary synonyms", "Ctrl+Shift+L, S", [this] { active_->words_->openWeb(WordTools::Reference::Synonyms); });
     add(web, "Thesaurus", "Ctrl+Shift+L, T", [this] { active_->words_->openWeb(WordTools::Reference::Thesaurus); });
-    add(edit, "Insert Symbol…", "Ctrl+U", [this] { active_->openSymbols(); });
     add(edit, "Complete Name", "F5", [this] { active_->editor_->setFocus(); active_->synonymWriting_->complete(); });
     add(tools, "Next spelling issue…", "F8", [this] { active_->spelling_->next(false); });
     add(tools, "Previous spelling issue…", "Shift+F8", [this] { active_->spelling_->next(true); });
@@ -336,6 +335,8 @@ void MainWindow::buildMenu()
         [](ManuscriptEditor* e) { e->convertMonospacedBlock(); });
     blockAction(tr("Delete Block"), "mono.delete", "Ctrl+Shift+K, X",
         [](ManuscriptEditor* e) { e->deleteMonospacedBlock(); });
+    insert->addSeparator();
+    add(insert, tr("Symbol…"), "Ctrl+U", [this] { active_->openSymbols(); })->setObjectName("insert-symbol");
     auto *styles = format->addMenu(tr("Style"));
     for (int value = -1; value <= 5; ++value) {
         const QString name = value < 0 ? tr("Main Title") : value == 0 ? tr("Regular Text") : tr("Title %1").arg(value);

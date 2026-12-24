@@ -81,7 +81,10 @@ private:
     void toggleManuscriptView();
     std::function<bool()> validateEditingTarget();
     bool mediaAvailableAt(const QString &id, ManuscriptEditor *editor, const QTextCursor &cursor) const;
-    QString currentLocation_, footerLocation_, cloudExport_;
+    QString currentLocation_, footerLocation_, cloudExport_, downloading_;
+    QToolButton *cancelDownload_ = nullptr;
+    std::function<void()> stopDownload_;
+    void openFromDrive();
     void copyAddress(bool title, const QTextCursor &cursor);
     void editMediaImage(bool existing, const QTextCursor &cursor);
     QAction *hyperlinkAction_ = nullptr, *editExistingHyperlink_ = nullptr, *imageEdit_ = nullptr, *imageInsert_ = nullptr;

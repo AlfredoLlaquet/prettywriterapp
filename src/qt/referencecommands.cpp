@@ -48,7 +48,6 @@ void MainWindow::buildMediaMenus(QMenu* edit, QMenu* insert)
     insert->addSeparator();
     imageInsert_ = command(insert, tr("Image…"), "insertImage", {}, [this] { editMediaImage(false, editor()->textCursor()); });
     imageEdit_ = command(insert, tr("Edit Image…"), "editImage", {}, [this] { editMediaImage(true, editor()->textCursor()); });
-    edit->addSeparator();
     titleAddress_ = command(edit, tr("Copy Title Address"), "copyTitleAddress", "Ctrl+Alt+J", [this] { copyAddress(true, editor()->textCursor()); });
     paragraphAddress_ = command(edit, tr("Copy Paragraph Address"), "copyParagraphAddress", "Ctrl+Alt+P", [this] { copyAddress(false, editor()->textCursor()); });
     for (auto* menu : {edit, insert}) connect(menu, &QMenu::aboutToShow, this, &MainWindow::updateMediaActions);

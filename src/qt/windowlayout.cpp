@@ -113,7 +113,8 @@ void applyGeometry(QWidget *window, const QVariantMap &saved)
     if (!screen) return;
     const QRect available = screen->availableGeometry();
     const auto frameSize = saved.value("frameSize", size).toSize().expandedTo(size);
-    const auto frame = frameSize.boundedTo(available.size());
+    const auto minimumFrame = window->minimumSize() + (frameSize - size);
+    const auto frame = frameSize.expandedTo(minimumFrame).boundedTo(available.size());
     const auto inside = (frame - (frameSize - size)).expandedTo(QSize(1, 1));
     if (sameScreen && saved.contains("position") && !QGuiApplication::platformName().startsWith("wayland")) {
         const auto p = saved.value("position").toPoint();

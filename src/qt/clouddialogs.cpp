@@ -306,9 +306,6 @@ QString chooseManuscript(Preferences &prefs, QWidget *parent, const IsOpen &isOp
                                          "on the drive and available storage on this computer."));
         return {};
     }
-    if (!runDialog(prefs, parent, QObject::tr("Downloading %1…").arg(name),
-                   [path](Provider &drive, QString &error) { return loadManuscript(drive, path, error); })) return {};
-    rememberCopy(prefs, path);
     return path;
 }
 } // namespace Cloud

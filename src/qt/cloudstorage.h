@@ -20,6 +20,7 @@ QString location(const QString &path);
 QString message(const QString &path);
 void rememberCopy(Preferences &, const QString &path);
 QString workingPath(Preferences &, const QString &name);
+void backUpOnDrive(Preferences &, const QString &path, const QString &localBackup);
 void published(Preferences &, const QString &path);
 void observe(Preferences &, QObject *owner, std::function<void()> changed);
 
@@ -30,6 +31,8 @@ using IsOpen = std::function<bool(const QString &)>;
 QString chooseOutput(Preferences &, QWidget *, const QString &suggestion, const IsOpen &,
                      const QStringList &formats = {}, int *selected = nullptr, const CheckName &check = {});
 QString chooseManuscript(Preferences &, QWidget *, const IsOpen &);
+std::function<void()> downloadManuscript(Preferences &, const QString &path,
+                                         std::function<void(bool, const QString &)> finished);
 bool validName(const QString &name);
 QStringList members(const QString &name, bool manuscript);
 QString root();

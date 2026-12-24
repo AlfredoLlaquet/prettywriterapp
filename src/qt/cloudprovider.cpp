@@ -351,6 +351,60 @@ bool Provider::upload(const QString &name, const QString &localPath, const QStri
         || fail("Proton Drive did not confirm the upload of “" + name + "”.");
 }
 
+Provider::CopyResult Provider::copyBackup(const QString &name, const QString &revision, const QString &backup)
+{
+    if (!validPart(name) || !validPart(backup) || !backup.startsWith(name + ".") ||
+        !backup.endsWith(".bak") || revision.isEmpty() || folderId_.isEmpty()) {
+        fail("The manuscript or backup name is invalid.");
+        return CopyResult::Failed;
+    }
+    QList<Item> items;
+    if (!children(folderId_, items)) return CopyResult::Failed;
+    QString source;
+    for (const auto &item : items) {
+        if (item.entry.name == backup) {
+            // A previous request may have succeeded before the reply was lost.
+            // Never replace an existing backup or make a duplicate on Google Drive.
+            fail("A file named “" + backup + "” already exists on the drive. Check that copy.");
+            return CopyResult::Changed;
+        }
+        if (item.entry.name != name) continue;
+        if (!source.isEmpty() || item.blocked || item.entry.revision != revision) {
+            fail("The drive no longer has a unique matching version of “" + name + "”.");
+            return CopyResult::Changed;
+        }
+        source = item.id;
+    }
+    if (source.isEmpty()) {
+        fail("The manuscript is missing from the drive.");
+        return CopyResult::Changed;
+    }
+
+    if (google()) {
+        const auto metadata = QJsonDocument(QJsonObject{{"name", backup}, {"parents", QJsonArray{folderId_}}});
+        QByteArray response;
+        if (!googleRequest("POST", "files/" + source + "/copy?fields=id,name", response,
+                           metadata.toJson(QJsonDocument::Compact))) return CopyResult::Failed;
+        const auto copy = QJsonDocument::fromJson(response).object();
+        const auto id = copy.value("id").toString();
+        if (!id.isEmpty() && id != source && copy.value("name").toString() == backup)
+            return CopyResult::Copied;
+    } else {
+        QJsonDocument response;
+        if (!proton({"filesystem", "copy", "--name", backup, protonPath(source), protonPath(folderId_)},
+                    response)) return CopyResult::Failed;
+        const auto results = response.array();
+        if (results.size() == 1) {
+            const auto copy = results.first().toObject();
+            const auto id = copy.value("newUid").toString();
+            if (copy.value("ok").toBool() && !id.isEmpty() && id != source &&
+                copy.value("uid").toString() == source) return CopyResult::Copied;
+        }
+    }
+    fail(account_.provider + " did not confirm the backup of “" + name + "”.");
+    return CopyResult::Failed;
+}
+
 bool Provider::trash(const QString &name, const QString &expectedRevision)
 {
     Item existing;

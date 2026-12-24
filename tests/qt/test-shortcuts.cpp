@@ -204,6 +204,19 @@ int main(int argc, char **argv)
             require(registry->conflicts(registry->active(), {command.id, i}, command.defaults[i]).isEmpty(),
                     qPrintable("overlapping factory binding for " + command.name));
     auto *menus = first.findChild<QMenuBar *>("manuscriptMenuBar");
+    const auto symbol = registry->commands().value("insert-symbol");
+    require(symbol.name == "Symbol…" && symbol.menuPath == "Insert" && symbol.actions.size() == 1,
+            "the palette and shortcut editor use the same Insert menu entry for Symbol");
+    for (auto *entry : menus->actions()) {
+        const auto actions = entry->menu()->actions();
+        const auto name = entry->text().remove('&');
+        if (name == "Insert")
+            require(actions.size() > 2 && actions.last() == symbol.actions.first() &&
+                    actions.at(actions.size() - 2)->isSeparator(), "Symbol follows the final Insert divider");
+        if (name == "Edit")
+            require(!actions.contains(symbol.actions.first()) && !actions.last()->isSeparator(),
+                    "Edit has no Symbol entry or trailing divider");
+    }
     QStringList editors;
     for (auto *entry : menus->actions()) for (auto *command : entry->menu()->actions())
         if (command->property("writerCommand") == "keyboard-shortcuts") editors << entry->text().remove('&');

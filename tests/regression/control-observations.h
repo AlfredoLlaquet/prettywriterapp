@@ -32,7 +32,7 @@ QString measureLink(QWidget *window, QToolButton *button, const QString &state, 
         }
     }
     const auto palette=window->palette();
-    const auto preferred=palette.link().color();
+    const auto preferred=palette.windowText().color();
     QString label;
     // The paint recorder handles text. Check the underline and focus
     // rectangle directly in the pixels, including their effect on legibility.
@@ -50,8 +50,8 @@ QString measureLink(QWidget *window, QToolButton *button, const QString &state, 
     if (paper!=palette.window().color().rgb() || ratio(ink,paper)<4.5)
         return "The painted letters do not have 4.5 to 1 contrast on the footer.";
     if (preferred.alpha()==255 && ratio(preferred.rgb(),paper)>=4.5 && distance(preferred.rgb(),ink)>3)
-        return "The footer ignored a readable link color.";
-    if (bool(underline)!=(focus||hover) || button->hasFocus()!=focus || (frame>image.width()*.8)!=focus)
+        return "The link does not match the other status bar text.";
+    if (bool(underline)!=hover || button->hasFocus()!=focus || (frame>image.width()*.8)!=focus)
         return "The link's underline or keyboard focus border is missing or misplaced.";
     return {};
 }

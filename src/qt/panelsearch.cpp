@@ -8,8 +8,44 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QTreeView>
+#include <QPainter>
+#include <QStyledItemDelegate>
 
 namespace {
+// Some desktop styles add a second inset when they shorten a long label.
+// Draw the selection and focus in the native style, then use one left edge
+// for the text, whether or not it ends in an ellipsis.
+class PanelLabel final : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override
+    {
+        const auto *tree = qobject_cast<const QTreeView *>(option.widget);
+        if (index.column() != 0 || (tree && tree->rootIsDecorated())) {
+            QStyledItemDelegate::paint(painter, option, index);
+            return;
+        }
+        auto item = option;
+        initStyleOption(&item, index);
+        auto *style = item.widget ? item.widget->style() : QApplication::style();
+        const auto label = item.text;
+        item.text.clear();
+        style->drawControl(QStyle::CE_ItemViewItem, &item, painter, item.widget);
+        const int margin = style->pixelMetric(QStyle::PM_FocusFrameHMargin, &item, item.widget) + 1;
+        const auto area = item.rect.adjusted(margin, 0, -margin, 0);
+        if (area.isEmpty()) return;
+        painter->save();
+        painter->setFont(item.font);
+        const auto role = item.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text;
+        const auto group = !(item.state & QStyle::State_Enabled) ? QPalette::Disabled :
+                           item.state & QStyle::State_Active ? QPalette::Active : QPalette::Inactive;
+        painter->setPen(item.palette.color(group, role));
+        painter->drawText(area, Qt::AlignAbsolute | Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine,
+                          item.fontMetrics.elidedText(label, Qt::ElideRight, area.width()));
+        painter->restore();
+    }
+};
+
 constexpr char sidebarEntryMenu[] = "prettywriterSidebarEntryMenu";
 
 bool handleMenuClick(QMenu *menu, QMouseEvent *mouse, QWidget *sourceViewport)
@@ -71,6 +107,7 @@ PanelSearch::PanelSearch(QAbstractItemView *view, QWidget *parent, int role)
     : PromptLineEdit(parent), view_(view), role_(role)
 {
     CommandIcons::addSearchClearButton(this);
+    view_->setItemDelegateForColumn(0, new PanelLabel(view_));
     view_->installEventFilter(this);
     view_->viewport()->installEventFilter(this);
     view_->setContextMenuPolicy(Qt::CustomContextMenu);

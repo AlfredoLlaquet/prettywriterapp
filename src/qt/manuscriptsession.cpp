@@ -317,6 +317,8 @@ bool ManuscriptSession::load(const QString& name, bool recovery, int interpretat
             pendingLegacy_ = true;
         }
         configureSaving(store_->path());
+        if (!recovery && !cloudProvider_.isEmpty() && !store_->backupPath().isEmpty())
+            Cloud::backUpOnDrive(prefs_, store_->path(), store_->backupPath());
         editor_->loadText(text);
         openingCaret_ = editor_->isVisible() ? -1 : editor_->textCursor().position();
         const QString dailyError = editor_->model().openDailyCount(recovery ? name : store_->path());
@@ -476,8 +478,7 @@ void ManuscriptSession::chooseFile(bool saving)
     if (destination == Cloud::Destination::Drive) {
         auto open = [](const QString &file) { return MainWindow::findOpen(file) != nullptr; };
         if (!saving) {
-            const auto chosen = Cloud::chooseManuscript(prefs_, host_, open);
-            if (!chosen.isEmpty()) host_->openDocumentInTab(chosen);
+            host_->openFromDrive();
             return;
         }
         const auto suggestion = !suggestedImportPath_.isEmpty() ? QFileInfo(suggestedImportPath_).fileName()

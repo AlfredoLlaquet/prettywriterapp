@@ -13,6 +13,7 @@
 #include <QApplication>
 #include <QDesktopServices>
 #include <QGridLayout>
+#include <QFileInfo>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
@@ -52,12 +53,12 @@ protected:
         // another background or text color on hover, focus or a desktop change.
         const auto colors = parentWidget()->palette();
         const auto background = colors.window().color();
-        const auto ink = readableInk(colors, background);
+        const auto ink = colors.windowText().color();
         QPainter painter(this);
         painter.fillRect(rect(), background);
         painter.setPen(ink);
         auto lettering = font();
-        lettering.setUnderline(underMouse() || hasFocus());
+        lettering.setUnderline(underMouse());
         painter.setFont(lettering);
         painter.drawText(rect(), Qt::AlignCenter | Qt::TextSingleLine, text());
         if (hasFocus()) painter.drawRect(rect().adjusted(1, 1, -2, -2));
@@ -71,16 +72,6 @@ protected:
             return;
         }
         QToolButton::keyPressEvent(event);
-    }
-
-private:
-    static QColor readableInk(const QPalette &colors, const QColor &background)
-    {
-        for (const auto &candidate : {colors.link().color(), colors.windowText().color()}) {
-            const auto ink = EditorColors::blend(background, candidate, candidate.alpha());
-            if (EditorColors::contrast(ink, background) >= 4.5) return ink;
-        }
-        return EditorColors::contrast(Qt::black, background) >= 4.5 ? Qt::black : Qt::white;
     }
 };
 
@@ -188,6 +179,19 @@ MainWindow::MainWindow(Preferences &preferences, QWidget *parent)
     mode_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     mode_->setMargin(5);
     footer_->addWidget(mode_, 0, 2);
+    cancelDownload_ = new QToolButton(this);
+    cancelDownload_->setObjectName("cancelCloudDownload");
+    cancelDownload_->setText(tr("Cancel download"));
+    cancelDownload_->setAutoRaise(true);
+    cancelDownload_->setMaximumHeight(status_->sizeHint().height());
+    footer_->addWidget(cancelDownload_, 0, 3);
+    cancelDownload_->hide();
+    connect(cancelDownload_, &QToolButton::clicked, this, [this] {
+        if (stopDownload_) stopDownload_();
+        cancelDownload_->setEnabled(false);
+        downloading_ = tr("Canceling download…");
+        updateFooter();
+    });
     layout->addLayout(footer_);
 
     buildMenu();
@@ -211,6 +215,7 @@ MainWindow::MainWindow(Preferences &preferences, QWidget *parent)
 
 MainWindow::~MainWindow()
 {
+    if (stopDownload_) stopDownload_();
     qApp->removeEventFilter(this);
     delete layouts_;
     layouts_ = nullptr;
@@ -313,7 +318,8 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 void MainWindow::fitFooter()
 {
     if (!footerLocation_.isEmpty()) {
-        const auto room = qMax(0, width() - mode_->sizeHint().width() - 28);
+        const auto room = qMax(0, width() - mode_->sizeHint().width() - 28
+                                 - (cancelDownload_->isHidden() ? 0 : cancelDownload_->sizeHint().width()));
         const auto label = status_->fontMetrics().elidedText(footerLocation_, Qt::ElideMiddle, room);
         status_->setText(label);
         status_->setFocusPolicy(label == footerLocation_ ? Qt::NoFocus : Qt::TabFocus);
@@ -323,10 +329,45 @@ void MainWindow::fitFooter()
     const int side = qMax(status_->fontMetrics().horizontalAdvance(status_->text()) + 12,
                           mode_->sizeHint().width());
     const bool fits = website_->sizeHint().width() + 2 * side + 12 <= width()
-                      && active_ && !editor()->viSelectionActive() && !active_->commandPending();
+                      && downloading_.isEmpty() && active_ && !editor()->viSelectionActive() && !active_->commandPending();
     if (fits == !website_->isHidden()) return;
     website_->setVisible(fits);
     footer_->setColumnStretch(2, fits ? 1 : 0);
+}
+
+void MainWindow::openFromDrive()
+{
+    if (stopDownload_) {
+        cancelDownload_->setFocus();
+        return;
+    }
+    const auto path = Cloud::chooseManuscript(prefs_, this, [](const QString &file) { return findOpen(file) != nullptr; });
+    if (path.isEmpty()) return;
+    // Open tabs, pending saves and offline copies already have their file.
+    if (QFileInfo::exists(path)) { openDocumentInTab(path); return; }
+    downloading_ = tr("Downloading %1…").arg(QFileInfo(path).fileName());
+    cancelDownload_->setEnabled(true);
+    cancelDownload_->show();
+    updateFooter();
+    stopDownload_ = Cloud::downloadManuscript(prefs_, path, [this, guard = QPointer<MainWindow>(this), path]
+                                              (bool ok, const QString &error) {
+        if (!guard) return;
+        stopDownload_ = {};
+        downloading_.clear();
+        cancelDownload_->hide();
+        updateFooter();
+        if (!ok) {
+            if (!error.isEmpty()) showNotice(error);
+            return;
+        }
+        const auto existing = Cloud::workingPath(prefs_, QFileInfo(path).fileName());
+        if (!existing.isEmpty() && (findOpen(existing) || QFileInfo::exists(Cloud::directory(existing) + "/.pw-pending"))) {
+            openDocumentInTab(existing);
+            return;
+        }
+        Cloud::rememberCopy(prefs_, path);
+        openDocumentInTab(path);
+    });
 }
 
 void MainWindow::openCrumbsWebsite()
@@ -381,7 +422,17 @@ void MainWindow::updateFooter()
         || s->store_->status().contains("failed") || s->store_->status().contains("paused");
     const bool ordinary = !saveNotice && activityMessage_.isEmpty() && !hint && !s->commandPending() &&
         !s->editor_->viSelectionActive() && s->statusMessage_ == s->store_->status();
-    footerLocation_ = ordinary ? currentLocation_ : QString();
+    auto transfer = Cloud::message(s->path());
+    if (!cloudExport_.isEmpty()) {
+        const auto status = Cloud::message(cloudExport_);
+        if (status.isEmpty()) cloudExport_.clear();
+        else transfer = transfer.isEmpty() ? status : status + " · " + transfer;
+    }
+    if (!downloading_.isEmpty()) transfer = downloading_;
+    const bool showTransfer = !transfer.isEmpty() && activityMessage_.isEmpty() && !hint &&
+                              !s->commandPending() && !s->editor_->viSelectionActive() &&
+                              s->statusMessage_ == s->store_->status() && s->saveProblem_.isEmpty();
+    footerLocation_ = showTransfer ? transfer.simplified() : ordinary ? currentLocation_ : QString();
     const auto message = activityMessage_.isEmpty() ? s->statusMessage_ : activityMessage_;
     status_->setAccessibleName(footerLocation_.isEmpty() ? message : footerLocation_);
     if (footerLocation_.isEmpty()) {
@@ -391,15 +442,8 @@ void MainWindow::updateFooter()
     const QString backup = s->store_->backupPath();
     status_->setToolTip(!footerLocation_.isEmpty() ? footerLocation_ : backup.isEmpty() ? s->path() : s->path() + tr("\nStartup backup: ") + backup);
     QStringList notices;
-    const auto transfer = Cloud::message(s->path());
-    if (!transfer.isEmpty()) notices << transfer;
     if (!s->saveProblem_.isEmpty()) notices << s->saveProblem_;
     if (!s->noticeMessage_.isEmpty()) notices << s->noticeMessage_;
-    if (!cloudExport_.isEmpty()) {
-        const auto status = Cloud::message(cloudExport_);
-        if (!status.isEmpty()) notices << status;
-        else cloudExport_.clear();
-    }
     notice_->setText(notices.join(u'\n'));
     noticeBar_->setVisible(!notices.isEmpty());
     fitFooter();

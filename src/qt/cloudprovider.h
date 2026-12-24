@@ -34,6 +34,8 @@ public:
     bool download(const QString &name, const QString &localPath);
     // Empty expectedRevision requires a new file. Refuse a changed target.
     bool upload(const QString &name, const QString &localPath, const QString &expectedRevision);
+    enum class CopyResult { Copied, Changed, Failed };
+    CopyResult copyBackup(const QString &name, const QString &revision, const QString &backup);
     bool trash(const QString &name, const QString &expectedRevision);
     bool hasFolder() const { return !folderId_.isEmpty(); }
     Account account() const { return account_; }

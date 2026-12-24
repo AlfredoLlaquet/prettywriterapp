@@ -195,6 +195,21 @@ void testSettingsTabs(const QTemporaryDir &directory)
     check(cloud && cloudInterval && cloud->isChecked() && cloudInterval->minimum() == 60 &&
           interval->minimum() == 1 && cloudInterval->value() == 300 && interval->value() == 300,
           "automatic saves start at five minutes with a one-minute minimum in the cloud");
+    auto *localWarning = saving->findChild<QLabel *>("localIntervalError");
+    auto *cloudWarning = saving->findChild<QLabel *>("cloudIntervalError");
+    check(localWarning && cloudWarning, "both interval warnings belong to Saving and startup");
+    dialog->resize(dialog->minimumWidth(), 1);
+    QApplication::processEvents();
+    const int minimumHeight = dialog->height();
+    localWarning->show();
+    cloudWarning->show();
+    QApplication::processEvents();
+    check(dialog->height() == minimumHeight, "a short saved window already has space for both warnings");
+    for (auto *warning : {localWarning, cloudWarning}) {
+        check(warning->height() >= warning->heightForWidth(warning->width()) &&
+              saving->rect().contains(warning->geometry()), "the entire interval warning fits at minimum size");
+        warning->hide();
+    }
     cloud->setChecked(false);
     check(!cloudInterval->isEnabled() && interval->isEnabled() && !prefs.autoSaveEnabled(true),
           "turning off cloud saves leaves local saves enabled");
