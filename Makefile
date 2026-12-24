@@ -32,7 +32,6 @@ BOOKMARK_OBJECTS = src/qt/bookmarks.o src/qt/bookmarkfile.o src/qt/bookmarkancho
                    src/qt/commandicons.o src/qt/promptlineedit.o src/qt/formatcompanion.o $(PRETTY_OBJECTS) src/crumb.o
 SYNONYM_OBJECTS = src/qt/textcompanion.o src/qt/synonymfile.o src/qt/synonympanel.o src/qt/synonymresults.o src/qt/synonymmatch.o src/qt/panelsearch.o src/qt/commandicons.o src/qt/promptlineedit.o
 SPELL_OBJECTS = src/qt/textcompanion.o src/qt/spellcheck.o src/qt/spellreview.o src/qt/spellwords.o
-STORE_OBJECTS = src/qt/documentstore.o src/qt/formatcompanion.o $(PRETTY_OBJECTS)
 QT_SOURCES != find src/qt -name '*.cpp' ! -name 'main.cpp' | sort
 QT_HEADERS != find src/qt -name '*.h' | sort
 QT_OBJECTS = $(QT_SOURCES:.cpp=.o)
@@ -43,7 +42,7 @@ APP_OBJECTS = $(MYTHES_OBJECT) $(QT_OBJECTS) $(CORE_OBJECTS) $(RESOURCE)
 QT_TESTS = tests/qt/test-model tests/qt/test-documentstore tests/qt/test-bookmarks \
            tests/qt/test-editor tests/qt/test-search tests/qt/test-navigation tests/qt/test-synonyms tests/qt/test-spelling \
            tests/qt/test-window tests/qt/test-editingcommands tests/qt/test-commandmenus tests/qt/test-literalediting tests/qt/test-writingarea tests/qt/test-vi tests/qt/test-resize tests/qt/test-symbols \
-           tests/qt/test-synonymwriting tests/qt/test-appearance tests/qt/test-layout tests/qt/test-wordtools tests/qt/test-manuscriptoptions tests/qt/test-release31 tests/qt/test-prettytext \
+           tests/qt/test-synonymwriting tests/qt/test-appearance tests/qt/test-layout tests/qt/test-wordtools tests/qt/test-cloudprovider tests/qt/test-manuscriptoptions tests/qt/test-release31 tests/qt/test-prettytext \
            tests/qt/test-prettyediting tests/qt/test-smartlists tests/qt/test-manuscriptwhitespace tests/qt/test-titlespacing tests/qt/test-titleworkflow tests/qt/test-interchange tests/qt/test-references tests/qt/test-writingcommands tests/qt/test-monoblocks \
            tests/qt/test-shortcuts tests/qt/test-prettytable tests/qt/test-tableediting tests/qt/test-tablecommands tests/qt/test-tableexports tests/qt/test-officetables
 
@@ -91,8 +90,8 @@ tests/qt/test-tablecommands: tests/qt/test-tablecommands.cpp $(APP_OBJECTS)
 tests/qt/test-model: tests/qt/test-model.cpp $(MODEL_OBJECTS) $(CORE_OBJECTS)
 	$(TEST_LINK) $(MODEL_OBJECTS) $(CORE_OBJECTS) $(LIBS)
 
-tests/qt/test-documentstore: tests/qt/test-documentstore.cpp $(STORE_OBJECTS) $(CORE_OBJECTS)
-	$(TEST_LINK) $(STORE_OBJECTS) $(CORE_OBJECTS) $(LIBS)
+tests/qt/test-documentstore: tests/qt/test-documentstore.cpp $(APP_OBJECTS)
+	$(TEST_LINK) $(APP_OBJECTS) $(LIBS)
 
 BOOKMARK_IMPORT_OBJECTS = src/qt/crumbwritercompanions.o src/qt/synonymfile.o src/qt/textcompanion.o
 tests/qt/test-bookmarks: tests/qt/test-bookmarks.cpp $(BOOKMARK_OBJECTS) $(BOOKMARK_IMPORT_OBJECTS)
@@ -145,6 +144,9 @@ tests/qt/test-resize: tests/qt/test-resize.cpp $(APP_OBJECTS)
 WORD_TOOL_OBJECTS = src/qt/wordtools.o src/qt/thesaurus.o $(MYTHES_OBJECT) $(EDITOR_OBJECTS) $(CORE_OBJECTS)
 tests/qt/test-wordtools: tests/qt/test-wordtools.cpp $(WORD_TOOL_OBJECTS)
 	$(TEST_LINK) $(WORD_TOOL_OBJECTS) $(LIBS)
+
+tests/qt/test-cloudprovider: tests/qt/test-cloudprovider.cpp tests/qt/cloudqueue.h $(APP_OBJECTS)
+	$(TEST_LINK) $(APP_OBJECTS) $(LIBS)
 
 tests/qt/test-manuscriptoptions: tests/qt/test-manuscriptoptions.cpp $(APP_OBJECTS)
 	$(TEST_LINK) $(APP_OBJECTS) $(LIBS)

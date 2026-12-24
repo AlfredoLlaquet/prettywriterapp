@@ -4,7 +4,7 @@ Created and directed by **Alfredo Llaquet-Alsina**. Implemented by **ChatGPT**.
 
 Pretty Writer™ is a desktop word processor for novels, short stories, essays, and other prose. In [**Writing View**](#write-and-save-a-manuscript), you see the titles, italics, pictures, and tables as you work. Choose [**Format → Pretty Text**](#read-the-underlying-pretty-text) to see how Pretty Writer™ saves them. Save a manuscript called Harbor and you get `Harbor.pretty.txt`, a file you can read in any plain text editor.
 
-You can follow a character through a book, find a half-remembered sentence across several drafts, and send your editor a formatted copy. Choose **Help → Pretty Writer™ Help** to read this guide offline.
+You can follow a character through a book, find a half-remembered sentence across several drafts, and send your editor a formatted copy. Save on your computer or connect to [Google Drive or Proton Drive](#cloud-storage). Choose **Help → Pretty Writer™ Help** to read this guide offline.
 
 <table><tr><td><a href="https://github.com/AlfredoLlaquet/bsd-first"><img src="data/bsd-first.svg" width="88" alt="BSD first"></a></td><td>This application was built and tested on BSD first to make it run well on as many operating systems as possible.</td></tr></table>
 
@@ -28,6 +28,14 @@ You can follow a character through a book, find a half-remembered sentence acros
 - [Find the word you mean](#find-the-word-you-mean)
 - [Keep track of the world inside your writing](#keep-track-of-the-world-inside-your-writing)
 - [What travels with your document](#what-travels-with-your-document)
+- [Cloud Storage](#cloud-storage)
+  - [Where to put the connection files](#where-to-put-the-connection-files)
+  - [Set up Google Drive](#set-up-google-drive)
+  - [Set up Proton Drive](#set-up-proton-drive)
+  - [Connect or change folders](#connect-or-change-folders)
+  - [Open, save and export](#open-save-and-export)
+  - [Work offline and switch computers](#work-offline-and-switch-computers)
+  - [Share settings between computers](#share-settings-between-computers)
 - [Write your own crumbs](#write-your-own-crumbs)
 - [Import and export](#import-and-export)
 - [Writing Crumbs in Crumb Mode](#writing-crumbs-in-crumb-mode)
@@ -79,20 +87,20 @@ You can follow a character through a book, find a half-remembered sentence acros
 
 ## Install
 
-Select your system in the first column to read the installation instructions. The last column gives the download link and size of each package or installer for [Pretty Writer™ 0.8.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.8.0). If you already have Pretty Writer™, see [Update](#update).
+Select your system in the first column to read the installation instructions. The last column gives the download link for each package or installer for [Pretty Writer™ 0.9.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.0). If you already have Pretty Writer™, see [Update](#update).
 
 | System | Expected compatibility | Download |
 | --- | --- | --- |
-| [FreeBSD 14.x](#install-on-freebsd) | 14.4 and later releases in the 14.x series, amd64 | [prettywriter-0.8.0-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0-FreeBSD-14-amd64.pkg) (2.5 MB) |
-| [FreeBSD 15.x](#install-on-freebsd) | 15.1 and later releases in the 15.x series, amd64 | [prettywriter-0.8.0-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0-FreeBSD-15-amd64.pkg) (2.5 MB) |
-| [OpenBSD](#install-on-openbsd) | 8.0, amd64 | [prettywriter-0.8.0.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0.tgz) (7.8 MB) |
-| [Linux](#install-on-linux) | Distributions that can run Flatpak and the KDE 6.11 runtime, x86_64 | [PrettyWriter-0.8.0-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/PrettyWriter-0.8.0-Linux-x86_64.flatpak) (8.5 MB) |
-| [macOS](#install-on-macos) | macOS 15 or later, Apple silicon or Intel | [PrettyWriter-0.8.0-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/PrettyWriter-0.8.0-macOS-Universal.dmg) (46.0 MB) |
-| [Windows](#install-on-windows) | Windows 10 version 1903 or later and Windows 11, x64 | [PrettyWriter-0.8.0-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/PrettyWriter-0.8.0-Windows-x64-Setup.exe) (42.1 MB) |
+| [FreeBSD 14.x](#install-on-freebsd) | 14.4 and later releases in the 14.x series, amd64 | [prettywriter-0.9.0-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/prettywriter-0.9.0-FreeBSD-14-amd64.pkg) |
+| [FreeBSD 15.x](#install-on-freebsd) | 15.1 and later releases in the 15.x series, amd64 | [prettywriter-0.9.0-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/prettywriter-0.9.0-FreeBSD-15-amd64.pkg) |
+| [OpenBSD](#install-on-openbsd) | 8.0, amd64 | [prettywriter-0.9.0.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/prettywriter-0.9.0.tgz) |
+| [Linux](#install-on-linux) | Distributions that can run Flatpak and the KDE 6.11 runtime, x86_64 | [PrettyWriter-0.9.0-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/PrettyWriter-0.9.0-Linux-x86_64.flatpak) |
+| [macOS](#install-on-macos) | macOS 15 or later, Apple silicon or Intel | [PrettyWriter-0.9.0-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/PrettyWriter-0.9.0-macOS-Universal.dmg) |
+| [Windows](#install-on-windows) | Windows 10 version 1903 or later and Windows 11, x64 | [PrettyWriter-0.9.0-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/PrettyWriter-0.9.0-Windows-x64-Setup.exe) |
 
-The names **amd64**, **x86_64**, and **x64** all refer to 64-bit Intel and AMD processors. Windows 11 on Arm can also run the x64 program through emulation. The table gives the systems we expect the downloads to work on. You can read [what we tested](#source-and-testing) and [what changed in 0.8.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.8.0).
+The names **amd64**, **x86_64**, and **x64** all refer to 64-bit Intel and AMD processors. Windows 11 on Arm can also run the x64 program through emulation. The table gives the systems we expect the downloads to work on. You can read [what we tested](#source-and-testing) and [what changed in 0.9.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.0).
 
-Before installing, [check the download](#verify-a-download) against the [published checksums](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/SHA256SUMS). Leave the package or installer intact. After installation, open Pretty Writer™ and choose **Help → About Pretty Writer™** to check the version. On a Mac, look in the **Pretty Writer™** application menu. You’re ready to [write and save a manuscript](#write-and-save-a-manuscript).
+Before installing, [check the download](#verify-a-download) against the [published checksums](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/SHA256SUMS). Leave the package or installer intact. After installation, open Pretty Writer™ and choose **Help → About Pretty Writer™** to check the version. On a Mac, look in the **Pretty Writer™** application menu. You’re ready to [write and save a manuscript](#write-and-save-a-manuscript).
 
 ### Install on FreeBSD
 
@@ -103,13 +111,13 @@ Open a terminal in the folder where you saved the package. Run **only the comman
 **FreeBSD 14.x**
 
 ~~~sh
-pkg install ./prettywriter-0.8.0-FreeBSD-14-amd64.pkg
+pkg install ./prettywriter-0.9.0-FreeBSD-14-amd64.pkg
 ~~~
 
 **FreeBSD 15.x**
 
 ~~~sh
-pkg install ./prettywriter-0.8.0-FreeBSD-15-amd64.pkg
+pkg install ./prettywriter-0.9.0-FreeBSD-15-amd64.pkg
 ~~~
 
 Review the changes `pkg` proposes before confirming. It installs the libraries, dictionaries, and other programs Pretty Writer™ needs. If a dependency is unavailable, check that your package repository supports your FreeBSD release.
@@ -125,7 +133,7 @@ Download the [OpenBSD 8.0 package](#install) for amd64. We built the binary pack
 Open a terminal in that folder and run the following command as root.
 
 ~~~sh
-env TRUSTED_PKG_PATH="$PWD" PKG_PATH=installpath pkg_add "$PWD/prettywriter-0.8.0.tgz"
+env TRUSTED_PKG_PATH="$PWD" PKG_PATH=installpath pkg_add "$PWD/prettywriter-0.9.0.tgz"
 ~~~
 
 Return to your regular account and run `prettywriter` from a terminal on your graphical desktop.
@@ -136,7 +144,7 @@ Install **Flatpak** with your distribution’s software manager. [Flatpak’s se
 
 ~~~sh
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user --bundle ./PrettyWriter-0.8.0-Linux-x86_64.flatpak
+flatpak install --user --bundle ./PrettyWriter-0.9.0-Linux-x86_64.flatpak
 ~~~
 
 The first command makes Flathub available to your account. The second installs Pretty Writer™ from the downloaded bundle. Flatpak can fetch the shared KDE libraries from Flathub the first time. You can use any desktop. The bundle requests access to your files so the editor can keep backups and companion files beside each manuscript. It uses the network for features such as displaying pictures from web addresses.
@@ -151,7 +159,7 @@ Apple has not notarized the app. If macOS says it cannot verify the developer, [
 
 ### Install on Windows
 
-Download the [Windows installer](#install). In File Explorer, double-click `PrettyWriter-0.8.0-Windows-x64-Setup.exe`. If Windows reports an unknown publisher, [check the installer](#verify-a-download) before continuing. Setup installs Pretty Writer™ for your Windows account.
+Download the [Windows installer](#install). In File Explorer, double-click `PrettyWriter-0.9.0-Windows-x64-Setup.exe`. If Windows reports an unknown publisher, [check the installer](#verify-a-download) before continuing. Setup installs Pretty Writer™ for your Windows account.
 
 Choose whether to add a desktop shortcut and list Pretty Writer™ under **Open with** for text files. Windows keeps your current default text editor. Finish Setup and open **Pretty Writer™** from **Start**.
 
@@ -187,7 +195,7 @@ Sign in with the Windows account you used for the first installation. In File Ex
 
 ## Uninstall
 
-Quit Pretty Writer™ first. Your manuscripts and their companion files stay in the folders where you saved them.
+Before uninstalling, wait for [pending uploads](#work-offline-and-switch-computers) to finish and quit Pretty Writer™. Your manuscripts and their companion files stay in the folders where you saved them.
 
 - **FreeBSD** — Run `pkg delete prettywriter` as root.
 - **OpenBSD** — Run `pkg_delete prettywriter` as root.
@@ -201,7 +209,7 @@ Choose **File → New File** to open a blank tab. Type a paragraph. Press <kbd d
 
 To give a chapter a title, type the title on a line of its own. Leave the caret (the point where your next character will appear) on that line and choose **Title 1** from the **Style** list. Click the title in the **Titles** panel to return to the chapter.
 
-Press <kbd data-command="save">Ctrl+S</kbd> to name and save your manuscript. Choose a folder and enter a name such as `Harbor.v2`. The first **Save** and **Save As** keep the periods in the name and add `.pretty.txt` just once. To resume work, choose **File → Open…** and select `Harbor.v2.pretty.txt`. If you open an older manuscript through **All files**, **Save** keeps its existing name.
+Press <kbd data-command="save">Ctrl+S</kbd> to name and save your manuscript. If you’ve [connected a drive](#cloud-storage), choose where to save. On this computer, choose a folder. On the drive, Pretty Writer™ uses your manuscript folder. Enter a name such as `Harbor.v2`. The first **Save** and **Save As** keep the periods in the name and add `.pretty.txt` just once. To resume work, choose **File → Open…** and select `Harbor.v2.pretty.txt`. If you open an older manuscript through **All files**, **Save** keeps its existing name.
 
 If the manuscript is already open in another window, **File → Open…** brings that window and its tab to the front. You can start typing there as soon as the dialog closes. Both windows keep their other tabs.
 
@@ -247,11 +255,91 @@ Your writing is in one manuscript. Pretty Writer™ keeps your lists, bookmarks,
 
 For someone who just wants to read the text, send `Harbor.v2.pretty.txt`. For a move or a backup, include all the companion files you have. **Save As** copies the companion data under the new manuscript name.
 
-**Before replacing a manuscript**, check the folder and the full name in the confirmation. If the new name already has companion files or an unfinished save, Pretty Writer™ lists the files and suggests an unused name. Accept the suggestion, enter a different name, or cancel. This keeps another manuscript’s lists, bookmarks, and dictionary out of your copy. **Save As** also suggests a new name if you select a symbolic link to a file. The link and the manuscript it points to can have different sets of companion files.
+**Before replacing a local manuscript**, check the folder and the full name in the confirmation. If the new name already has companion files or an unfinished save, Pretty Writer™ lists the files and suggests an unused name. Accept the suggestion, enter a different name, or cancel. This keeps another manuscript’s lists, bookmarks, and dictionary out of your copy. **Save As** also suggests a new name if you select a symbolic link to a file. The link and the manuscript it points to can have different sets of companion files.
 
 **Pictures and linked files need separate attention.** The manuscript stores their addresses. If a picture is at `images/Harbor at dawn.jpg`, copy the `images` folder alongside the manuscript. If you [imported pictures from Word or OpenDocument](#import-and-export), back up the `.images` folder next to the original document. On another computer, the full paths to those pictures may have changed. Open the manuscript and use **Edit Image…** on any missing picture to locate it again.
 
-Your fonts, margins, blank-line settings, and shortcuts stay in your account’s `settings.ini` on that computer.
+Pretty Writer™ keeps your preferences in your account’s `settings.ini` on this computer. You can also [share settings between computers](#share-settings-between-computers).
+
+## Cloud Storage
+
+You can use Pretty Writer™ entirely on your computer. To work on a manuscript from several computers, connect each one to the same folder on **Google Drive** or **Proton Drive**. You can connect to one provider at a time. On OpenBSD, Google Drive is available and Proton Drive is dimmed.
+
+### Where to put the connection files
+
+Create the `tools` folder for your system. You need only the file for your chosen provider. The `~` stands for your home folder.
+
+| System | Folder |
+| --- | --- |
+| FreeBSD, OpenBSD, or Linux without Flatpak | `~/.local/share/prettywriter/tools` |
+| Linux with Flatpak | `~/.var/app/org.thecrumbs.PrettyWriter/data/prettywriter/tools` |
+| macOS | `~/Library/Application Support/prettywriter/tools` |
+| Windows | `%LOCALAPPDATA%\prettywriter\tools` |
+
+If you set `XDG_DATA_HOME` on BSD or Linux without Flatpak, use `$XDG_DATA_HOME/prettywriter/tools`. Keep the folder private. Only your account should be able to change the programs Pretty Writer™ runs to sign you in.
+
+### Set up Google Drive
+
+Pretty Writer™ comes without shared Google credentials. To connect directly, create a desktop application in your own Google Cloud project. **Google grants access to all the files in your Drive**, including permission to edit and delete them. The manuscript folder you choose in Pretty Writer™ limits where the editor works. Google’s permission covers the whole drive.
+
+1. Open the [Google Cloud console](https://console.cloud.google.com/) and create or select a project. In **APIs & Services → Library**, find **Google Drive API** and choose **Enable**.
+2. Open **Google Auth Platform → Branding**. If prompted, choose **Get started**, enter a name you’ll recognize at sign-in and supply your email address. For a personal Google account, choose **External**. Under **Audience**, add your Google account to **Test users** while the project is in **Testing**.
+3. Under **Data Access**, choose **Add or remove scopes**. Select `https://www.googleapis.com/auth/drive` and save the change.
+4. Under **Clients**, choose **Create client**. Select **Desktop app**, give the client a name and choose **Create**. Download the JSON file when Google offers it. Rename the download `google-client.json` and put it in your [tools folder](#where-to-put-the-connection-files). Keep the file there.
+5. [Connect in Pretty Writer™](#connect-or-change-folders). Review the project name and permissions in your browser. For an external project in **Testing**, [Google’s permission to renew the sign-in expires after seven days](https://developers.google.com/identity/protocols/oauth2#expiration). Disconnect and connect again to sign in.
+
+See [Google’s desktop setup guide](https://developers.google.com/workspace/drive/api/quickstart/python) for the console steps. You can stop after downloading the credentials. Pretty Writer™ handles the connection.
+
+Without `google-client.json`, Pretty Writer™ can try an installed copy of `rclone`. That option uses a separate sign-in and relies on [rclone’s shared Google client, which is being retired](https://rclone.org/drive/#making-your-own-client-id). If sign-in fails, use the direct setup above.
+
+### Set up Proton Drive
+
+Download [Proton Drive CLI 0.9.0](https://proton.me/download/drive/cli/index.html) for your system and processor. The CLI is the program Pretty Writer™ runs to transfer files. Put `proton-drive` in your [tools folder](#where-to-put-the-connection-files), or `proton-drive.exe` on Windows. On FreeBSD, Linux and macOS, open a terminal in that folder and run `chmod u+x proton-drive`.
+
+Pretty Writer™ also looks for installed programs in the folders on its `PATH` and, on Unix systems, in `/usr/local/bin` and `/opt/homebrew/bin`. For Flatpak, use the tools folder in the table. The program must be able to run inside the Flatpak sandbox.
+
+[Connect in Pretty Writer™](#connect-or-change-folders). Pretty Writer™ uses the account already signed in through Proton Drive CLI or asks you to sign in through your browser. Allow the program to access your unlocked credential store so it can reconnect. [Proton’s setup guide](https://developer.proton.me/drive-cli/guides/get-started) covers macOS Keychain, Windows Credential Manager and Linux keyrings such as GNOME Keyring and KWallet. On Linux, the desktop’s Secret Service must be available to the program. Proton publishes FreeBSD downloads for amd64 and arm64. We haven’t verified whether sign-in survives a restart on FreeBSD.
+
+### Connect or change folders
+
+1. Open **Settings → Cloud Storage** and choose a **Storage provider**.
+2. In **Manuscript folder**, keep `Pretty Writer` or type a path such as `Writing/Novels`. Start inside **My Drive** on Google Drive or **My files** on Proton Drive. Pretty Writer™ checks the folder when you choose **Connect…**.
+3. Choose **Connect…** and complete any sign-in request. If the folder is missing, Pretty Writer™ asks before creating it. Check **Connection details** for the status, account, available storage when reported and last successful connection.
+
+Pretty Writer™ reconnects at startup. To change the provider or folder, wait for uploads to finish, choose **Disconnect**, make the change and connect again. **Disconnect** stops Pretty Writer™ from reconnecting automatically. Your files stay on the drive and your provider may still have an active session.
+
+Google sign-in tokens are stored in the `google-session` folder beside `tools`. Keep that folder private. To revoke access, remove the connection in [your Google Account](https://myaccount.google.com/connections). To sign out of Proton Drive CLI, run `proton-drive auth logout` using the same program and account. Signing out affects other uses of that CLI session.
+
+### Open, save and export
+
+Once connected, choose **This computer** or the name of your drive when you open a manuscript, save an untitled manuscript for the first time, choose **Save As…** or export a copy. **Import…** always uses this computer.
+
+- **Open…** lists the `.pretty.txt` manuscripts directly in your cloud folder. Search by name, check the date or size and open the one you want.
+- **Save** updates a named manuscript where it already lives. You won’t be asked to choose a location or repeat the name. Automatic saves use the same location.
+- **Save As…** lets you move your work between the computer and the drive. Enter a name for the new copy. Your next save updates that copy. The original stays where it was.
+- **Export…** asks for a filename and format. Your next save still updates the manuscript.
+
+When a name you enter is already in use on the drive, **Choose Another Name…** lets you keep both copies. **Cancel** leaves the existing files alone. **Replace** overwrites the destination. **Replacing a manuscript also replaces its [companion files](#what-travels-with-your-document)** and removes old companions the new manuscript doesn’t have. For example, replacing a bookmarked manuscript with one that has no bookmarks removes the old bookmarks. Choose a different name if the destination is open, waiting to upload or appears more than once in the folder.
+
+### Work offline and switch computers
+
+Pretty Writer™ saves a working copy on this computer first, then uploads changes in the background. **Wait for the message confirming the upload before opening the same manuscript on another computer.** A saved working copy can be newer than the copy on the drive. The manuscript, its companions and its pictures travel separately.
+
+If the connection drops, keep writing and saving. Pretty Writer™ retries pending uploads while it’s running and resumes them after a restart with the same account and folder. If **Open…** can’t read the drive, you can choose from copies already on this computer. They may be out of date. You need a connection to check a new name on the drive. Use **Save As… → This computer** to make a separate local copy while offline.
+
+Work on one computer at a time. If Pretty Writer™ detects a conflicting change on the drive, it keeps your edits on this computer and stops the upload. Use **Save As…** with another name to keep both versions. Pretty Writer™ doesn’t merge edits from different computers.
+
+**Pictures.** When you save a manuscript to the drive, Pretty Writer™ copies the local pictures it uses into the manuscript folder under names beginning with `pw-image-`. Keep those files with the manuscript. Several manuscripts can use the same picture. A missing or unreadable local picture can prevent a save. Web addresses and links to other documents remain links. An export that references separate pictures still needs those pictures.
+
+**Local copies.** The `cloud` folder beside `tools` holds working copies, including pending uploads. Startup backups stay on this computer. Anyone who can read the working copies can read your writing, even if the provider encrypts the files on the drive. Keep the folder private and leave it intact while any upload is pending.
+
+### Share settings between computers
+
+Turn on **Save my settings to the cloud** in **Settings → Cloud Storage** on each computer. The option starts off. Close Settings and the Keyboard Shortcuts window so Pretty Writer™ can apply changes. The first computer creates `Pretty Writer Settings.json` in the manuscript folder. If the file already exists when you first turn sharing on, Pretty Writer™ uses the settings from the drive.
+
+Shared settings include keyboard shortcuts, favorite symbols, font choices, theme, spacing, spelling and typing preferences, both [automatic save intervals](#bookmarks-and-saves) and the backup preference. Install the same fonts on each computer to get the same appearance.
+
+Each computer keeps its own connection details, window and panel layout, writing area width, startup choices, open tabs, drafts, local paths, recent activity and daily counts. If settings change on both computers before they can be shared, Pretty Writer™ keeps your local choices. To use the drive’s settings instead, turn sharing off and back on.
 
 ## Write your own crumbs
 
@@ -299,7 +387,7 @@ Choose **Word document** and enter `Plan.v2` to create `Plan.v2.docx`. If you en
 
 Word, OpenDocument, HTML, and PDF exports preserve your writing font and size, title font and levels, emphasis, dividers, named links, and pictures. You get the same formatting from either view. Keep the pictures available during export. HTML refers to the picture files. Word, OpenDocument, and PDF can include the pictures themselves.
 
-PDF copies use dark text on white paper even when you write in Dark mode. If text copied from an older PDF repeats a line at a page break, export the manuscript again with version 0.8.0. The pictures keep their colors. If you set a picture’s width to 50% in your manuscript, the OpenDocument copy shows the picture at half the width between the page margins or half the available width inside its table cell. The height adjusts to keep the picture’s proportions.
+PDF copies use dark text on white paper even when you write in Dark mode. If text copied from an older PDF repeats a line at a page break, export the manuscript again with version 0.9.0. The pictures keep their colors. If you set a picture’s width to 50% in your manuscript, the OpenDocument copy shows the picture at half the width between the page margins or half the available width inside its table cell. The height adjusts to keep the picture’s proportions.
 
 In PDF and OpenDocument copies, a table immediately after a wrapped picture starts below the picture. A picture alone in a paragraph keeps its alignment and occupies its own line in the copy. Your manuscript keeps the wrapping option you chose.
 
@@ -988,11 +1076,13 @@ For `Harbor.pretty.txt`, Pretty Writer™ saves bookmarks in `Harbor.pretty.book
 
 **Save while typing.** A dot before a tab’s name means the manuscript or a companion has unsaved changes. Choose **File → Save** or press <kbd data-command="save">Ctrl+S</kbd> to save now.
 
-Under **Settings → Writing**, **Save live while typing** is on by default. **Save interval (seconds)** starts at 300 seconds, or five minutes. Each manuscript’s interval starts with its first unsaved edit. When a save is due, Pretty Writer™ waits briefly for a pause. If you keep typing, it saves between edits. You can keep working throughout.
+Under **Settings → Writing**, **Automatically save local manuscripts** and **Automatically save cloud manuscripts** are both on by default. Each has its own **Save interval (seconds)**, initially 300 seconds (five minutes). The shortest interval is one second for local manuscripts and 60 seconds for cloud manuscripts.
+
+Each manuscript’s interval starts with its first unsaved edit. When a save is due, Pretty Writer™ waits briefly for a pause. If you keep typing, it saves between edits. You can keep working throughout.
 
 For a named manuscript, automatic saves update the file you opened. For an untitled manuscript, they keep a recovery draft on this computer. Use **Save** to choose a permanent name and folder.
 
-**Compare with the original.** By default, **Settings → Writing → Make a backup before editing** creates a dated `.bak` copy beside an existing manuscript when you open it. Keep independent backups of the manuscript, its companion files, and any pictures.
+**Compare with the original.** By default, **Settings → Writing → Make a backup before editing** creates a dated `.bak` copy beside an existing manuscript when you open it. For a cloud manuscript, the backup stays beside the local working copy. Keep independent backups of the manuscript, its companion files, and any pictures.
 
 Choose **Tools → Compare with startup backup…** to review changed passages. The backup appears on the left and the current manuscript on the right. The comparison is read-only. Use <kbd data-command="backup-next">F3</kbd> and <kbd data-command="backup-previous">Shift+F3</kbd> to move through changes, <kbd data-command="backup-reload">F5</kbd> to refresh the comparison after editing, and <kbd data-command="dialog-close">Escape</kbd> to close it.
 
@@ -1016,25 +1106,27 @@ Alfredo Llaquet-Alsina is a BSD enthusiast and a writer. His literary work is fr
 
 The [Pretty Text v2 reference](docs/Pretty-Text-Format.txt) gives the exact rules for reading and writing a manuscript. In Pretty Writer™ Help, the link opens the built-in reference. Select **Show Pretty Text source** to see the entire specification in plain text.
 
-The [source for Pretty Writer™ 0.8.0](https://github.com/AlfredoLlaquet/prettywriterapp/tree/v0.8.0) includes the editor, tests, and instructions the project uses to build each package. The [maintenance guide](BETTER_AGENTS.md) describes the source files and records design decisions and test results. You can [build the editor yourself](#build-and-run-from-source) or [check a download](#verify-a-download) against the published checksums.
+The [source for Pretty Writer™ 0.9.0](https://github.com/AlfredoLlaquet/prettywriterapp/tree/v0.9.0) includes the editor, tests, and instructions the project uses to build each package. The [maintenance guide](BETTER_AGENTS.md) describes the source files and records design decisions and test results. You can [build the editor yourself](#build-and-run-from-source) or [check a download](#verify-a-download) against the published checksums.
 
 ### Source and testing
 
-The C11 code recognizes crumb headers, counts words, and handles files and backups. The C++17 editor uses Qt 6 Widgets. Each open manuscript has its own editing history and save queue. The editor, outline, and document converters share the code that interprets Pretty Text. The [Qt resource list](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/data/prettywriter.qrc) shows which files the build embeds in the program, including this guide, the format reference, the symbol catalog, the artwork, and the license notices.
+The C11 code recognizes crumb headers, counts words, and handles files and backups. The C++17 editor uses Qt 6 Widgets. Each open manuscript has its own editing history and save queue. The editor, outline, and document converters share the code that interprets Pretty Text. The [Qt resource list](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/data/prettywriter.qrc) shows which files the build embeds in the program, including this guide, the format reference, the symbol catalog, the artwork, and the license notices.
 
-[The manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/tree/v0.8.0/tests/regression) start with ten illustrated manuscripts. Each one exercises a different part of the editor. For instance, the radio play has a cue sheet whose columns depend on spaces. The test copies those five lines and checks every space. It then checks that the caption below the cue sheet stayed out of the copy. After editing each manuscript, the test undoes the changes, saves the manuscript, reopens it, and compares every byte with the original.
+[The manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/tree/v0.9.0/tests/regression) start with ten illustrated manuscripts. Each one exercises a different part of the editor. For instance, the radio play has a cue sheet whose columns depend on spaces. The test copies those five lines and checks every space. It then checks that the caption below the cue sheet stayed out of the copy. After editing each manuscript, the test undoes the changes, saves the manuscript, reopens it, and compares every byte with the original.
 
-Each manuscript also goes through **File → Export…** in all seven formats. The [export test](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/tests/regression/manuscript_copies.py) records which manuscript produced each copy. The [page checks](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/tests/regression/office_copies.py) use LibreOffice Writer for Word and OpenDocument copies and Poppler to render the pages. The [web and text checks](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/tests/regression/web_copies.py) open HTML in Firefox, read Markdown with Pandoc, cmark, and markdown-it, and compare the bytes in the two text formats. The tests check spacing and formatting separately from the 58,415 characters of text.
+Each manuscript also goes through **File → Export…** in all seven formats. The [export test](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/tests/regression/manuscript_copies.py) records which manuscript produced each copy. The [page checks](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/tests/regression/office_copies.py) use LibreOffice Writer for Word and OpenDocument copies and Poppler to render the pages. The [web and text checks](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/tests/regression/web_copies.py) open HTML in Firefox, read Markdown with Pandoc, cmark, and markdown-it, and compare the bytes in the two text formats. The tests check spacing and formatting separately from the 58,415 characters of text.
 
 A PDF can look right and still give you the wrong text when you copy a passage. In eight of the ten test manuscripts, a paragraph continued on the next page and Qt drew a line from the preceding page again above the top margin. The margin hid the ink. A program reading the PDF could still recover both copies of the line. Pretty Writer™ now uses the position of each line to draw it on the correct page. We compared the 52 pages before and after the change. Every rendered pixel and link matched, and the extracted text contained each line once.
 
-The [0.8.0 manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706244954) passed for all ten manuscripts and their 70 exports. We opened the Word documents in LibreOffice Writer. We did not test them in Microsoft Word.
+The [cloud storage tests](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/tests/qt/test-cloudprovider.cpp) simulate a provider. They don’t establish whether an account can sign in or reconnect on a particular system.
 
-The [installer tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978) passed on FreeBSD 14.4, 14.5, and 15.1, OpenBSD 8.0, Linux with Flatpak, macOS 15.8.3 on Intel and Apple silicon, Windows Server 2025 on x64, and Windows 11 on Arm. We did not test Windows 10. The [maintenance guide](BETTER_AGENTS.md) describes the installation and upgrade tests and lists the checksums of the six downloads.
+For version 0.8.0, the [manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706244954) passed for all ten manuscripts and their 70 exports. We opened the Word documents in LibreOffice Writer. We did not test them in Microsoft Word.
+
+The [0.8.0 installer tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978) passed on FreeBSD 14.4, 14.5, and 15.1, OpenBSD 8.0, Linux with Flatpak, macOS 15.8.3 on Intel and Apple silicon, Windows Server 2025 on x64, and Windows 11 on Arm. We did not test Windows 10. The [maintenance guide](BETTER_AGENTS.md) describes the installation and upgrade tests.
 
 ### How the editor works
 
-**Saving while you type.** The first unsaved edit starts the [save interval](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/src/qt/livesaveschedule.h). When the interval expires, the editor checks whether you’ve paused for at least 300 milliseconds. If you keep typing, it waits up to five more seconds for a pause. Between completed edits, the editor takes a copy of the text and the matching companion data. [DocumentStore](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/src/qt/documentstore.cpp) writes that copy in the background. A successful save covers only the revision it wrote. Anything you typed in the meantime still counts as unsaved.
+**Saving while you type.** The first unsaved edit starts the [save interval](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/src/qt/livesaveschedule.h). When the interval expires, the editor checks whether you’ve paused for at least 300 milliseconds. If you keep typing, it waits up to five more seconds for a pause. Between completed edits, the editor takes a copy of the text and the matching companion data. [DocumentStore](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/src/qt/documentstore.cpp) writes that copy in the background. A successful save covers only the revision it wrote. Anything you typed in the meantime still counts as unsaved.
 
 **Text and pictures.** Writing View maps the characters you see to their positions in the manuscript. Mouse clicks, caret movement, selections, input methods, and screen readers use that correspondence. Formatting marks take up no space. A picture occupies one selectable position. Inside a fixed-width block, the editor displays the literal characters. Switching to Pretty Text reveals the underlying manuscript and preserves the same Undo history.
 
@@ -1042,7 +1134,7 @@ The editor measures the available width in logical pixels after allowing for the
 
 **Suggestions and contrast.** To complete a name, the editor adds the proposed ending to a temporary copy of the visible text. Qt’s `QTextLayout` lays out the letters you typed and the proposed ending together, including any line break. The editor dims the ending when it draws the letters. This keeps the letters on the same baseline when you accept a suggestion in a paragraph, a title, or a table cell, including beside a picture.
 
-Suggested endings and list numbers use the same [contrast calculation](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/src/qt/editorcolors.h). Against the paper at the caret, the theme’s suggestion color must reach 4.5:1 and stay at or below 85% of the regular text contrast. Otherwise the editor blends the text color with the paper color, aiming two-thirds of the way from 1:1 to the regular text contrast. At 6:1 or above for regular text, the minimum for a suggestion is 4.5:1. The footer link also needs 4.5:1 against its background. The editor tries the theme’s link color, then its window text color, then black or white.
+Suggested endings and list numbers use the same [contrast calculation](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/src/qt/editorcolors.h). Against the paper at the caret, the theme’s suggestion color must reach 4.5:1 and stay at or below 85% of the regular text contrast. Otherwise the editor blends the text color with the paper color, aiming two-thirds of the way from 1:1 to the regular text contrast. At 6:1 or above for regular text, the minimum for a suggestion is 4.5:1. The footer link also needs 4.5:1 against its background. The editor tries the theme’s link color, then its window text color, then black or white.
 
 **Fonts in exported documents.** Pretty Text records title levels and emphasis. Your account settings supply the writing and title fonts. The converters use those fonts in either view. DOCX and ODT record the font families in the document, and HTML declares them for the body and headings. PDF export checks whether the writing font and the font faces used in titles permit embedding and subsetting. Subsetting means including only the characters the document uses.
 
@@ -1068,7 +1160,7 @@ Pretty Writer™ saves both Generic and Crumb manuscripts as **UTF-8 without a b
 
 A physical line ends at a line break in the file or at the end of the file. The first physical line determines the mode. A `//` outside a web address selects Crumb mode. A blank first line or a line containing only `https://www.thecrumbs.org/` selects Generic mode. To open a collection that starts with `Crumb 1:` in Crumb mode, put the collection title and `//` before that header. The mode shown in the status bar changes as you edit the first line.
 
-An ordinary paragraph or a crumb occupies one physical line. A table row can occupy several lines, plus the lines for its borders. Wrapping a line on screen leaves the file unchanged. Blank lines survive at the beginning, in the middle, and at the end. An empty manuscript saves as an empty file. The last line can end with or without a line break. The [storage code](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/src/storage.c) keeps track of individual line endings so it can preserve a mixture of line feeds, carriage returns, and carriage return–line feed pairs where possible.
+An ordinary paragraph or a crumb occupies one physical line. A table row can occupy several lines, plus the lines for its borders. Wrapping a line on screen leaves the file unchanged. Blank lines survive at the beginning, in the middle, and at the end. An empty manuscript saves as an empty file. The last line can end with or without a line break. The [storage code](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/src/storage.c) keeps track of individual line endings so it can preserve a mixture of line feeds, carriage returns, and carriage return–line feed pairs where possible.
 
 Each boundary of a fixed-width block occupies exactly 100 Unicode code points and starts with an ordinary space. A labeled opening begins with a space, a heavy stroke, and a language name in square brackets. The name can contain 1 to 95 code points. The [Pretty Text v2 reference](docs/Pretty-Text-Format.txt) gives the exact padding. Count code points for a block boundary and display columns for a table. A combining accent, for example, adds a code point without necessarily adding a column.
 
@@ -1084,26 +1176,26 @@ sed -e '1s@//@ @' -e 's/—/ /g' -e 's@ / @ @g' Crumbs.txt | wc -w
 
 On the first line, `sed` replaces the first literal `//` with a space. On every line it replaces each em dash with a space, then replaces each nonoverlapping sequence of a space, a slash, and a space with one space. Finally, `wc -w` counts the words. The whole collection includes its title. To count the first crumb alone, start at its header, omit the collection title and separator, and apply only the last two substitutions.
 
-The [word counter](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/src/crumb.c) follows the platform’s rules for whitespace. FreeBSD and macOS examine the remaining UTF-8 bytes individually. On Linux with glibc and a UTF-8 locale, the counter examines whole characters and follows GNU `wc` rules. Windows uses the FreeBSD 15 `C.UTF-8` rules regardless of the display language. Unusual Unicode characters can therefore produce different totals. When [counting words in Generic mode](#how-words-are-counted), the editor also recognizes titles, dividers, block boundaries, and table cells. Counting the raw file with `wc` includes formatting that the editor leaves out.
+The [word counter](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/src/crumb.c) follows the platform’s rules for whitespace. FreeBSD and macOS examine the remaining UTF-8 bytes individually. On Linux with glibc and a UTF-8 locale, the counter examines whole characters and follows GNU `wc` rules. Windows uses the FreeBSD 15 `C.UTF-8` rules regardless of the display language. Unusual Unicode characters can therefore produce different totals. When [counting words in Generic mode](#how-words-are-counted), the editor also recognizes titles, dividers, block boundaries, and table cells. Counting the raw file with `wc` includes formatting that the editor leaves out.
 
 ### Build and run from source
 
-Install Git and the tools listed for [FreeBSD](#build-on-freebsd), [OpenBSD](#build-on-openbsd), [Linux](#build-on-linux), [macOS](#build-on-macos), or [Windows](#build-on-windows). Then open a terminal as your regular account in the folder where you keep source code. On Windows, use the **MSYS2 UCRT64** terminal. These commands get the [0.8.0 release](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.8.0) and enter its source folder.
+Install Git and the tools listed for [FreeBSD](#build-on-freebsd), [OpenBSD](#build-on-openbsd), [Linux](#build-on-linux), [macOS](#build-on-macos), or [Windows](#build-on-windows). Then open a terminal as your regular account in the folder where you keep source code. On Windows, use the **MSYS2 UCRT64** terminal. These commands get the [0.9.0 release](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.0) and enter its source folder.
 
 ~~~sh
-git clone --branch v0.8.0 --depth 1 https://github.com/AlfredoLlaquet/prettywriterapp.git prettywriterapp-0.8.0
-cd prettywriterapp-0.8.0
+git clone --branch v0.9.0 --depth 1 https://github.com/AlfredoLlaquet/prettywriterapp.git prettywriterapp-0.9.0
+cd prettywriterapp-0.9.0
 ~~~
 
 Git may say that you have a *detached HEAD*. That means the checkout is fixed at the release tag. To build a later release, use its tag and a new folder name in the commands above. Follow the build instructions in that release’s README.
 
-The [CMake build](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/CMakeLists.txt) requires CMake 3.21 or later, a C11 compiler, a C++17 compiler, Qt 6.4 or later in the Qt 6 series, and KDE Frameworks 6 Syntax Highlighting built for a compatible Qt version. Run the build commands in the folder containing `CMakeLists.txt`. On FreeBSD and Linux, the [Makefile](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/Makefile) also works with FreeBSD make and GNU make.
+The [CMake build](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/CMakeLists.txt) requires CMake 3.21 or later, a C11 compiler, a C++17 compiler, Qt 6.4 or later in the Qt 6 series, and KDE Frameworks 6 Syntax Highlighting built for a compatible Qt version. Run the build commands in the folder containing `CMakeLists.txt`. On FreeBSD and Linux, the [Makefile](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/Makefile) also works with FreeBSD make and GNU make.
 
 Run the tests from a desktop session where test windows can receive keyboard focus. Save anything you need from the clipboard first, since the tests replace its contents. Run each command in order and check for errors before continuing.
 
-With testing enabled, CTest runs 40 native test programs. On BSD and Linux it also runs a Python script that checks imported and exported documents. The script needs Python 3, DejaVu Sans and DejaVu Serif, and Poppler’s `pdftotext` and `pdftohtml`. The `--output-on-failure` option prints the output of any test that fails. The alternative `make check` runs the native tests and builds the program the Python script uses. To run the format checks after `make check`, use `python3 tests/regression/formats.py ./tests/qt/test-formats-regression build/format-evidence`.
+With testing enabled, CTest runs the native test programs. On BSD and Linux it also runs a Python script that checks imported and exported documents. The script needs Python 3, DejaVu Sans and DejaVu Serif, and Poppler’s `pdftotext` and `pdftohtml`. The `--output-on-failure` option prints the output of any test that fails. The alternative `make check` runs the native tests and builds the program the Python script uses. To run the format checks after `make check`, use `python3 tests/regression/formats.py ./tests/qt/test-formats-regression build/format-evidence`.
 
-The [smoke test](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/src/qt/packagesmoke.cpp) opens a window and uses temporary files. It checks Help, artwork, licenses, the symbol catalog, syntax highlighting, spelling, and the thesaurus. It also opens Statistics and the keyboard shortcut list, saves a recovered draft, checks the MacRoman bytes for `Café` in both text formats, copies a block, exports and reads a PDF, opens a manuscript named `Capítol 風.txt`, compares a backup byte for byte, and checks saved text and companion files. On macOS and Windows it also checks for JPEG, GIF, and HTTPS support. A successful test exits with status zero. Running the program without `--smoke-test` opens the editor for writing.
+The [smoke test](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/src/qt/packagesmoke.cpp) opens a window and uses temporary files. It checks Help, artwork, licenses, the symbol catalog, syntax highlighting, spelling, and the thesaurus. It also opens Statistics and the keyboard shortcut list, saves a recovered draft, checks the MacRoman bytes for `Café` in both text formats, copies a block, exports and reads a PDF, opens a manuscript named `Capítol 風.txt`, compares a backup byte for byte, and checks saved text and companion files. On macOS and Windows it also checks for JPEG, GIF, and HTTPS support. A successful test exits with status zero. Running the program without `--smoke-test` opens the editor for writing.
 
 #### Build on FreeBSD
 
@@ -1127,7 +1219,7 @@ ctest --test-dir build --output-on-failure
 
 For a personal installation, run `cmake --install build --prefix "$HOME/.local"` and start `"$HOME/.local/bin/prettywriter"`. For a system-wide installation, run `cmake --install build --prefix /usr/local` as root. Keep a manual installation separate from any copy managed by `pkg`.
 
-To make a native package on amd64, run `python3 packaging/unix/build.py --build-dir build packages`. The [package builder](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/packaging/unix/build.py) selects FreeBSD 14 or 15 from the host system, checks the executable’s version, and writes the package to `packages`.
+To make a native package on amd64, run `python3 packaging/unix/build.py --build-dir build packages`. The [package builder](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/packaging/unix/build.py) selects FreeBSD 14 or 15 from the host system, checks the executable’s version, and writes the package to `packages`.
 
 With base make, run `make`, `make check`, and `./prettywriter` in the source folder. Use `make install PREFIX="$HOME/.local"` for a personal installation or `make install` as root for a system-wide installation.
 
@@ -1160,7 +1252,7 @@ cp -R build/word-data/third-party/MyThes build/word-data/third-party/SCOWL "$HOM
 "$HOME/.local/bin/prettywriter"
 ~~~
 
-To build a package with the OpenBSD ports infrastructure, use the [port supplied with 0.8.0](https://github.com/AlfredoLlaquet/prettywriterapp/tree/v0.8.0/packaging/openbsd/port) and a matching OpenBSD 8.0 ports tree. The [package build](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/.github/workflows/openbsd.yml) verifies `ports.tar.gz` against the signed `SHA256.sig` using the OpenBSD 8.0 base key. It puts the port in `/usr/ports/mystuff/editors/prettywriter` and places [prettywriter-0.8.0.tar.xz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/prettywriter-0.8.0.tar.xz) in `/usr/ports/distfiles`. That archive includes the dictionary and thesaurus. In the port directory, `make package` builds the package and `make show=PKGFILE` prints its path.
+To build a package with the OpenBSD ports infrastructure, use the [port supplied with 0.9.0](https://github.com/AlfredoLlaquet/prettywriterapp/tree/v0.9.0/packaging/openbsd/port) and a matching OpenBSD 8.0 ports tree. The [package build](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/.github/workflows/openbsd.yml) verifies `ports.tar.gz` against the signed `SHA256.sig` using the OpenBSD 8.0 base key. It puts the port in `/usr/ports/mystuff/editors/prettywriter` and places [prettywriter-0.9.0.tar.xz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/prettywriter-0.9.0.tar.xz) in `/usr/ports/distfiles`. That archive includes the dictionary and thesaurus. In the port directory, `make package` builds the package and `make show=PKGFILE` prints its path.
 
 #### Build on Linux
 
@@ -1192,7 +1284,7 @@ flatpak install --user flathub org.kde.Platform//6.11 org.kde.Sdk//6.11
 bash packaging/flatpak/build.sh "$PWD/../prettywriter-packages"
 ~~~
 
-The [Flatpak build script](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/packaging/flatpak/build.sh) takes the source from the checked-out Git commit. Uncommitted changes stay out of the bundle. Look in `prettywriter-packages` beside the source folder for `PrettyWriter-0.8.0-Linux-x86_64.flatpak` and the matching source archive.
+The [Flatpak build script](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/packaging/flatpak/build.sh) takes the source from the checked-out Git commit. Uncommitted changes stay out of the bundle. Look in `prettywriter-packages` beside the source folder for `PrettyWriter-0.9.0-Linux-x86_64.flatpak` and the matching source archive.
 
 #### Build on macOS
 
@@ -1239,7 +1331,7 @@ LC_ALL=en_US.UTF-8 DICPATH="$resources/dictionaries" PRETTYWRITER_THESAURUS_DIR=
 open "$app"
 ~~~
 
-The [macOS release build](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/.github/workflows/macos.yml) builds each architecture separately, combines both in a universal app, and makes a disk image. The local commands above produce a single native app with an ad hoc signature. On Intel, Homebrew may have to compile some dependencies. The release workflow uses [a snapshot with prebuilt Intel packages](https://github.com/Homebrew/homebrew-core/commit/45664e46330aca20130f0859d9909dec26ae9ae3) on a fresh build machine.
+The [macOS release build](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/.github/workflows/macos.yml) builds each architecture separately, combines both in a universal app, and makes a disk image. The local commands above produce a single native app with an ad hoc signature. On Intel, Homebrew may have to compile some dependencies. The release workflow uses [a snapshot with prebuilt Intel packages](https://github.com/Homebrew/homebrew-core/commit/45664e46330aca20130f0859d9909dec26ae9ae3) on a fresh build machine.
 
 #### Build on Windows
 
@@ -1270,22 +1362,22 @@ QT_QPA_PLATFORM=windows QT_FORCE_STDERR_LOGGING=1 ctest --test-dir build --outpu
 ./build/stage/prettywriter.exe
 ~~~
 
-Keep the contents of `build/stage` together. The [Windows release build](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.8.0/.github/workflows/windows.yml) also collects the corresponding library sources and licenses and uses Inno Setup to create the per-account installer.
+Keep the contents of `build/stage` together. The [Windows release build](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/.github/workflows/windows.yml) also collects the corresponding library sources and licenses and uses Inno Setup to create the per-account installer.
 
 ### Verify a download
 
-Download [SHA256SUMS](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.8.0/SHA256SUMS) and the package you want from the [same release](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.8.0). Keep the original filenames. Before installing, open `SHA256SUMS` in a text editor. Find the line ending with the exact name of your download. The 64 characters at the start of that line are the expected SHA-256 checksum.
+Download [SHA256SUMS](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/SHA256SUMS) and the package you want from the [same release](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.0). Keep the original filenames. Before installing, open `SHA256SUMS` in a text editor. Find the line ending with the exact name of your download. The 64 characters at the start of that line are the expected SHA-256 checksum.
 
 Open a terminal in the download folder. On Windows, open PowerShell there. Run the command for your download. For a newer release, get `SHA256SUMS` from that release and substitute the complete name of the file you downloaded in the command below.
 
 | Download | Command |
 | --- | --- |
-| FreeBSD 14.x | `sha256 -q prettywriter-0.8.0-FreeBSD-14-amd64.pkg` |
-| FreeBSD 15.x | `sha256 -q prettywriter-0.8.0-FreeBSD-15-amd64.pkg` |
-| OpenBSD 8.0 | `sha256 -q prettywriter-0.8.0.tgz` |
-| Linux | `sha256sum PrettyWriter-0.8.0-Linux-x86_64.flatpak` |
-| macOS | `shasum -a 256 PrettyWriter-0.8.0-macOS-Universal.dmg` |
-| Windows | `(Get-FileHash -Algorithm SHA256 .\PrettyWriter-0.8.0-Windows-x64-Setup.exe).Hash` |
+| FreeBSD 14.x | `sha256 -q prettywriter-0.9.0-FreeBSD-14-amd64.pkg` |
+| FreeBSD 15.x | `sha256 -q prettywriter-0.9.0-FreeBSD-15-amd64.pkg` |
+| OpenBSD 8.0 | `sha256 -q prettywriter-0.9.0.tgz` |
+| Linux | `sha256sum PrettyWriter-0.9.0-Linux-x86_64.flatpak` |
+| macOS | `shasum -a 256 PrettyWriter-0.9.0-macOS-Universal.dmg` |
+| Windows | `(Get-FileHash -Algorithm SHA256 .\PrettyWriter-0.9.0-Windows-x64-Setup.exe).Hash` |
 
 Copy the 64-character checksum from the terminal. In your text editor, turn off **Match case** and use **Find** to search `SHA256SUMS` for the whole checksum. The match must be on the line for your download. If the filename is missing from the list or the values differ, **do not install the download**. Download the package and checksum list again from the same release and repeat the check.
 
@@ -1314,4 +1406,4 @@ The software license does not grant permission to use the Pretty Writer™ name 
 
 **Help → Licenses** opens the component list, project license, format license, and notices for the artwork, Unicode data, and MyThes reader. Choose **View License** in **About Pretty Writer™** for the full software license. The About command is in the **Help** menu on BSD, Linux, and Windows and in the **Pretty Writer™** menu on macOS. Both the notices and the license are available offline.
 
-The FreeBSD and OpenBSD packages install the project notices in `/usr/local/share/doc/prettywriter`. The Flatpak keeps them in `/app/share/doc/prettywriter` inside the application’s sandbox. On Windows, look beside `prettywriter.exe`. On macOS, look in `Pretty Writer™.app/Contents/Resources`. The [third-party notices](NOTICE.md) identify the components and their licenses. The [0.8.0 release](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.8.0) lists the matching source archives. For an archive split into numbered parts, check each part against `SHA256SUMS` and join the parts in numerical order before unpacking.
+The FreeBSD and OpenBSD packages install the project notices in `/usr/local/share/doc/prettywriter`. The Flatpak keeps them in `/app/share/doc/prettywriter` inside the application’s sandbox. On Windows, look beside `prettywriter.exe`. On macOS, look in `Pretty Writer™.app/Contents/Resources`. The [third-party notices](NOTICE.md) identify the components and their licenses. The [0.9.0 release](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.0) lists the matching source archives. For an archive split into numbered parts, check each part against `SHA256SUMS` and join the parts in numerical order before unpacking.

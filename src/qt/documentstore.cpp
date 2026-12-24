@@ -1,3 +1,4 @@
+#include "cloudstorage.h"
 #include "formatcompanion.h"
 #include <QLockFile>
 #include "storage.h"
@@ -71,6 +72,7 @@ struct Result {
     QString path;
     QString backup;
     QString draft;
+    QStringList originalLines, portableLines;
 };
 
 QString localPath(const char *name)
@@ -176,7 +178,21 @@ public:
             result.error = QObject::tr("The manuscript contains a NUL or an invalid Unicode character.");
         } else {
             const QByteArray utf8 = manuscriptBytes(snapshot, provisionalMarker, literalGuillemets);
-            result = write(request, utf8, &permission.manuscript);
+            const auto source = localPath(cw_file_path(file));
+            if (request.operation == Operation::SaveAs &&
+                (Cloud::isCloud(request.destination) || Cloud::isCloud(source))) {
+                // Keep the original text for recovery. Only a successful Save
+                // As can change the addresses shown in the open manuscript.
+                const auto original = snapshot.split(u'\n');
+                auto portable = original;
+                if (Cloud::preparePictures(source, request.destination, portable, result.error)) {
+                    result = write(request, portable.join(u'\n').toUtf8(), &permission.manuscript);
+                    if (result.ok && original != portable) {
+                        result.originalLines = original;
+                        result.portableLines = portable;
+                    }
+                }
+            } else result = write(request, utf8, &permission.manuscript);
             if (!result.ok && !result.canceled && needRecovery &&
                 (request.operation == Operation::Save || request.operation == Operation::SaveAs)) {
                 QString failure;
@@ -547,6 +563,8 @@ public:
         if (owner->onFormatPublished && (result.companionsPublished ||
             (!publishedPath.isEmpty() && name.isEmpty() && request.format)))
             owner->onFormatPublished(publishedPath, *request.format);
+        if (!result.portableLines.isEmpty() && owner->onPicturesCopied)
+            owner->onPicturesCopied(result.originalLines, result.portableLines);
         if (oldName != name && owner->onPathChanged)
             owner->onPathChanged(oldName, name);
         if (!publishedPath.isEmpty() && owner->onPublished)

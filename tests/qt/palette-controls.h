@@ -122,7 +122,7 @@ void paletteControls()
     Palette(w).execute("settings");
     auto *settings = shown("preferencesDialog");
     auto *tabs = settings->findChild<QTabWidget *>();
-    CHECK(tabs && tabs->count() == 4);
+    CHECK(tabs && tabs->count() == 5);
     for (bool generic : {true, false}) {
         tabs->setCurrentIndex(generic ? 2 : 3);
         auto *spacing = settings->findChild<QSpinBox *>(generic ? "genericGapPercent" : "crumbGapPercent");

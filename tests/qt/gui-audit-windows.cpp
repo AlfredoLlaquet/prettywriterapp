@@ -270,7 +270,7 @@ void auditSettings(GuiAudit &audit, MainWindow &window)
     dismiss(picker);
     audit.require(color->isVisible(), "The underline color field remains available after canceling the chooser");
     tabs->setCurrentIndex(2);
-    audit.require(tabs->count() == 4 && tabs->tabText(2).remove('&') == QStringLiteral("Generic mode")
+    audit.require(tabs->count() == 5 && tabs->tabText(2).remove('&') == QStringLiteral("Generic mode")
                   && settings->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Apply)->isVisible(),
                   "Generic mode and its Apply button appear on the third tab");
     audit.capture("settings-generic-mode", settings);
@@ -279,6 +279,10 @@ void auditSettings(GuiAudit &audit, MainWindow &window)
                   settings->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Apply)->isVisible(),
                   "Crumb mode has its own tab and Apply button");
     audit.capture("settings-crumb-mode", settings);
+    tabs->setCurrentIndex(4);
+    audit.require(tabs->tabText(4).remove('&') == QStringLiteral("Cloud Storage"),
+                  "Cloud Storage follows both writing modes");
+    audit.capture("settings-cloud-storage", settings);
     dismiss(settings);
 }
 
@@ -891,7 +895,7 @@ void auditWindows(GuiAudit &audit, MainWindow &window)
         auditNavigationHint(audit, window, "historySearch", "history-hint");
         auditNavigationHint(audit, window, "genresSearch", "genres-hint");
     });
-    inspect({"settings-writing", "settings-terms", "settings-generic-mode", "settings-crumb-mode", "underline-color"}, [&] { auditSettings(audit, window); });
+    inspect({"settings-writing", "settings-terms", "settings-generic-mode", "settings-crumb-mode", "settings-cloud-storage", "underline-color"}, [&] { auditSettings(audit, window); });
     inspect({"help-introduction", "keyboard-shortcuts", "about", "license", "full-crumb-title", "statistics", "arrange-panels"},
             [&] { auditInformation(audit, window); });
     inspect({"bookmark-add", "bookmarks-tree", "bookmark-rename-category", "bookmarks-list", "bookmark-edit",

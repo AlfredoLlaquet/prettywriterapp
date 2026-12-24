@@ -363,8 +363,8 @@ QString perform(const QJsonObject &s, QWidget *w) {
         auto *dialog=interval->window();
         QCheckBox *live=nullptr;
         for (auto *box : dialog->findChildren<QCheckBox *>())
-            if (label(box->text())=="Save live while typing") live=box;
-        if (!live) return "The Save live while typing checkbox is missing.";
+            if (label(box->text())=="Automatically save local manuscripts") live=box;
+        if (!live) return "The Automatically save local manuscripts checkbox is missing.";
         if (argument=="turn on") {
             if (!live->isChecked()) live->click();
             interval->setFocus();

@@ -1,3 +1,4 @@
+#include "cloudstorage.h"
 #include "application.h"
 #include "documentstore.h"
 #include "mainwindow.h"
@@ -66,6 +67,7 @@ ActivationPaths activationPaths()
 
 WriterApplication::WriterApplication(QObject *parent) : QObject(parent)
 {
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] { Cloud::finish(preferences_); });
     checkpoint_.setSingleShot(true);
     checkpoint_.setInterval(600);
     connect(&checkpoint_, &QTimer::timeout, this, [this] { saveWorkspace(); });
@@ -221,6 +223,7 @@ void WriterApplication::activate(const QStringList &files)
     };
     if (coldStart) {
         recovered_ = true;
+        Cloud::start(preferences_);
         restoring_ = true;
         QStringList missing;
         const auto layout = QJsonDocument::fromJson(preferences_.settings().value("workspace/windows").toByteArray()).array();

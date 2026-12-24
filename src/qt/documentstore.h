@@ -59,6 +59,7 @@ public:
     std::function<QString()> documentLabel;
     std::function<void()> onChanged;
     std::function<void(const QString &)> onError;
+    std::function<void(const QStringList &, const QStringList &)> onPicturesCopied;
     std::function<void(const QString &oldPath, const QString &newPath)> onPathChanged;
     // Both hooks run on the GUI thread. Only an installed manuscript or draft
     // receives the metadata captured alongside its exact text revision.

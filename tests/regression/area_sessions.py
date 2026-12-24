@@ -380,7 +380,7 @@ def verify_captions(directory, platform):
         titles = [decode_caption(path.read_bytes()).partition('"')[2].partition('"')[0]
                   for path in directory.glob("*-title.txt")]
     (directory/"native-captions.json").write_text(json.dumps(titles, ensure_ascii=False, indent=2))
-    if len(list(directory.glob("*-desktop.png")))!=4 or not titles:
+    if len(list(directory.glob("*-desktop.png")))!=5 or not titles:
         raise AssertionError(f"Missing decorated Settings windows or native titles on {platform}")
     if not all(t.startswith("Settings") and t.count("Pretty Writer™")==1 for t in titles):
         raise AssertionError(f"Unexpected native Settings titles on {platform}: {titles}")

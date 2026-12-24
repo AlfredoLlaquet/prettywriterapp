@@ -1,3 +1,4 @@
+#include "cloudstorage.h"
 #include <QCheckBox>
 #include <QMessageBox>
 #include "mainwindow.h"
@@ -259,8 +260,25 @@ void MainWindow::importCrumbWriter(const QString &path)
 void MainWindow::exportDocument()
 {
     QString destination, error, notice;
-    const auto *choice = chooseFile(this, true, &destination, nullptr,
-        [](const QString &name) { return findOpen(name) != nullptr; });
+    const auto where = Cloud::chooseDestination(prefs_, this, tr("Where do you want to export the copy?"), Cloud::isCloud(path()));
+    if (where == Cloud::Destination::Cancel) return;
+    const auto open = [](const QString &name) { return findOpen(name) != nullptr; };
+    const Choice *choice = nullptr;
+    if (where == Cloud::Destination::Drive) {
+        QStringList formats;
+        QList<const Choice *> choicesByIndex;
+        for (const auto &entry : choices) if (entry.output) {
+            formats << entry.label;
+            choicesByIndex << &entry;
+        }
+        int index = 0;
+        QString suggestion = path().isEmpty() ? tr("Manuscript") : QFileInfo(path()).fileName();
+        if (suggestion.endsWith(".pretty.txt", Qt::CaseInsensitive)) suggestion.chop(11);
+        destination = Cloud::chooseOutput(prefs_, this, suggestion, open, formats, &index,
+            [&](int i, const QString &name, QString *message) { return exportName(*choicesByIndex.at(i), name, message); });
+        if (destination.isEmpty()) return;
+        choice = choicesByIndex.at(index);
+    } else choice = chooseFile(this, true, &destination, nullptr, open);
     if (!choice) return;
     if (findOpen(destination)) { showNotice(tr("Choose a destination separate from your open manuscripts.")); return; }
     DocumentFormats::TextOptions options;
@@ -273,7 +291,12 @@ void MainWindow::exportDocument()
         showNotice(error);
         return;
     }
-    QString summary = tr("Exported %1.").arg(destination);
+    const bool cloud = where == Cloud::Destination::Drive;
+    if (cloud) {
+        cloudExport_ = destination;
+        Cloud::published(prefs_, destination);
+    }
+    QString summary = cloud ? QString() : tr("Exported %1.").arg(destination);
     // A long list of missing pictures or passages could hide the editor.
     if (notice.contains(u'\n') || notice.size() > 240) {
         summary += u' ' + tr("Check the links and pictures in the copy.");

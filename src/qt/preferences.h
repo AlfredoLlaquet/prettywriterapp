@@ -18,7 +18,9 @@ public:
     explicit Preferences(const QString &file = {});
     QSettings &settings() { return settings_; }
     bool enabled(const QString &key) const;
-    int saveDelay() const;
+    bool autoSaveEnabled(bool cloud = false) const;
+    int saveDelay(bool cloud = false) const;
+    bool isEditing() const;
     QFont rawFont() const;
     QFont manuscriptFont() const;
     QPalette applyControlTheme() const;

@@ -1,3 +1,4 @@
+#include "cloudstorage.h"
 #include "mainwindow.h"
 #include "manuscriptsession.h"
 #include "manuscriptoptions.h"
@@ -21,7 +22,7 @@
 void ManuscriptSession::companionChanged()
 {
     if (!loading_ && !syncingCompanions_ &&
-        (pendingLegacy_ || !suggestedImportPath_.isEmpty() || companionsPending())) store_->markEdited();
+        (pendingLegacy_ || !suggestedImportPath_.isEmpty() || companionsPending() || Cloud::isCloud(path()))) store_->markEdited();
     changed();
 }
 

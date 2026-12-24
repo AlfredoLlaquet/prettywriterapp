@@ -4,6 +4,11 @@
 #include "manuscriptoptions.h"
 #include "mainwindow.h"
 #include "preferences.h"
+#include "cloudpreferences.h"
+#include <QLineEdit>
+#include <QStandardItemModel>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include "prettytext.h"
 
 #include <QAction>
@@ -83,6 +88,66 @@ void key(QWidget *widget, int key, Qt::KeyboardModifiers modifiers = {}, const Q
     QApplication::sendEvent(widget, &release);
 }
 
+void testPortableSettings(const QTemporaryDir &directory)
+{
+    Preferences source(directory.filePath("first-computer.ini"));
+    auto &local = source.settings();
+    local.setValue("editor/live-save", false);
+    local.setValue("editor/save-delay", 10);
+    local.setValue("editor/cloud-save-delay", 20);
+    local.setValue("editor/font-family", "A font installed on the other computer");
+    local.setValue("editor/theme", "light");
+    local.setValue("editor/genre-sort-by-number", true);
+    local.setValue("layouts/v1/bookmarkWindow/viewMode", 1);
+    local.setValue("symbols/favorites", QStringList{"U+2014"});
+    local.setValue("shortcuts/save", QStringList{"Ctrl+Alt+9, C", "F22"});
+    local.setValue("shortcuts/mono.copy", QStringList{});
+    for (const char *name : {"session/last-document", "cloud/identity", "cloud/provider", "cloud/saveSettings",
+                             "editor/maximum-writing-width", "editor/reopen-last", "editor/future-option",
+                             "layouts/v1/bookmarkWindow/geometry", "search/history-v2", "commands/recent",
+                             "symbols/recent", "workspace/windows", "shortcuts/extra/subkey"})
+        local.setValue(name, "private value");
+    const auto packed = Cloud::portableSettings(local);
+    check(!packed.contains("private value"), "only portable settings are included in the cloud copy");
+    check(source.saveDelay(true) == 60, "the minimum cloud interval applies even to manually edited settings");
+    Preferences destination(directory.filePath("second-computer.ini"));
+    auto &other = destination.settings();
+    other.setValue("editor/maximum-writing-width", 431);
+    other.setValue("editor/reopen-last", false);
+    other.setValue("cloud/folder", "Books");
+    other.setValue("shortcuts/obsolete", QStringList{"F18"});
+    other.setValue("editor/spell-check", false);
+    MainWindow window(destination);
+    int refreshes = 0;
+    destination.changed = [&] { ++refreshes; window.applyPreferences(); };
+    auto record = QJsonDocument::fromJson(packed).object();
+    auto values = record.value("values").toObject();
+    values.insert("cloud/folder", "Other folder");
+    values.insert("editor/maximum-writing-width", 100);
+    values.insert("editor/reopen-last", true);
+    values.insert("shortcuts/extra/subkey", "Unexpected value");
+    record.insert("values", values);
+    check(Cloud::applyPortableSettings(destination, QJsonDocument(record).toJson()) && refreshes == 1,
+          "portable settings apply together to open windows");
+    check(!destination.autoSaveEnabled() && destination.autoSaveEnabled(true) && destination.saveDelay() == 10 &&
+          destination.saveDelay(true) == 60, "cloud and local save preferences are independent");
+    check(other.value("editor/maximum-writing-width").toInt() == 431 && !destination.enabled("reopen-last") &&
+          other.value("cloud/folder").toString() == "Books" && !other.contains("shortcuts/extra/subkey"),
+          "unexpected fields cannot alter computer-specific settings");
+    check(destination.enabled("spell-check") && !other.contains("shortcuts/obsolete") &&
+          other.contains("shortcuts/mono.copy") && other.value("shortcuts/mono.copy").toStringList().isEmpty(),
+          "restore defaults while preserving explicitly disabled shortcuts");
+    check(Cloud::portableSettings(other) == packed && packed.contains("Ctrl+Alt+9, C") && packed.contains("U+2014") &&
+          packed.contains("bookmarkWindow/viewMode") && packed.contains("genre-sort-by-number"),
+          "shortcuts, favorite symbols and display preferences survive a round trip");
+    values.insert("editor/cloud-save-delay", 59);
+    values.insert("editor/save-delay", 123);
+    record.insert("values", values);
+    check(!Cloud::applyPortableSettings(destination, QJsonDocument(record).toJson()) &&
+          !Cloud::applyPortableSettings(destination, "{}") && Cloud::portableSettings(other) == packed && refreshes == 1,
+          "invalid preferences leave every existing setting intact");
+}
+
 void testSettingsTabs(const QTemporaryDir &directory)
 {
     const auto first = directory.filePath("First.pretty.txt"), second = directory.filePath("Second.pretty.txt");
@@ -104,7 +169,7 @@ void testSettingsTabs(const QTemporaryDir &directory)
     auto *dialog = window.findChild<QDialog *>("preferencesDialog");
     check(dialog && dialog->isVisible(), "the Settings shortcut opens the settings window");
     auto *tabs = dialog->findChild<QTabWidget *>();
-    check(tabs->count() == 4 && tabs->tabText(0).remove('&') == "Writing" &&
+    check(tabs->count() == 5 && tabs->tabText(0).remove('&') == "Writing" &&
           tabs->tabText(1).remove('&') == "Terms" && tabs->tabText(2).remove('&') == "Generic mode" &&
           tabs->tabText(3).remove('&') == "Crumb mode", "the mode tabs follow Writing and Terms");
     auto *buttons = dialog->findChild<QDialogButtonBox *>();
@@ -115,7 +180,7 @@ void testSettingsTabs(const QTemporaryDir &directory)
     QCheckBox *live = nullptr;
     if (saving)
         for (auto *option : saving->findChildren<QCheckBox *>())
-            if (option->text().remove(u'&') == "Save live while typing") live = option;
+            if (option->text().remove(u'&') == "Automatically save local manuscripts") live = option;
     check(live && saving->layout()->indexOf(interval->parentWidget()) == saving->layout()->indexOf(live) + 1,
           "the interval is immediately below its live-save switch in the same group");
     const bool liveOn = live->isChecked();
@@ -125,6 +190,43 @@ void testSettingsTabs(const QTemporaryDir &directory)
     check(interval->isEnabled() && interval->mapTo(saving, QPoint()).y() > live->mapTo(saving, QPoint()).y(),
           "the active interval is visible beneath live saving");
     live->setChecked(liveOn);
+    auto *cloud = tabs->widget(0)->findChild<QCheckBox *>("cloudLiveSave");
+    auto *cloudInterval = tabs->widget(0)->findChild<QSpinBox *>("cloudSaveInterval");
+    check(cloud && cloudInterval && cloud->isChecked() && cloudInterval->minimum() == 60 &&
+          interval->minimum() == 1 && cloudInterval->value() == 300 && interval->value() == 300,
+          "automatic saves start at five minutes with a one-minute minimum in the cloud");
+    cloud->setChecked(false);
+    check(!cloudInterval->isEnabled() && interval->isEnabled() && !prefs.autoSaveEnabled(true),
+          "turning off cloud saves leaves local saves enabled");
+    cloud->setChecked(true);
+    interval->setValue(12);
+    cloudInterval->setValue(45);
+    check(prefs.saveDelay(true) == 60 && prefs.saveDelay() == 12, "cloud saves never use the local interval");
+    cloudInterval->setValue(90);
+    check(Preferences(settingsFile).saveDelay(true) == 90, "the cloud interval persists");
+    tabs->setCurrentIndex(4);
+    auto *page = tabs->currentWidget();
+    auto *provider = page->findChild<QComboBox *>("cloudProvider");
+    auto *folder = page->findChild<QLineEdit *>("cloudFolder");
+    auto *saveSettings = page->findChild<QCheckBox *>("cloudSaveSettings");
+    auto *connect = page->findChild<QPushButton *>("cloudConnect");
+    check(tabs->tabText(4).remove('&') == "Cloud Storage" && provider && folder && connect &&
+          saveSettings && !saveSettings->isChecked() && provider->currentText() == "Google Drive" &&
+          provider->itemText(1) == "Proton Drive" && folder->text() == "Pretty Writer",
+          "new installations leave cloud storage and settings transfer off");
+#ifdef Q_OS_OPENBSD
+    check(!provider->model()->flags(provider->model()->index(1, 0)).testFlag(Qt::ItemIsEnabled),
+          "OpenBSD displays Proton Drive but prevents selection");
+#endif
+    folder->clear();
+    check(!connect->isEnabled(), "the manuscript folder is required");
+    folder->setText("Writing/Novels");
+    check(connect->isEnabled() && !prefs.settings().value("cloud/connected").toBool() &&
+          !prefs.settings().value("cloud/busy").toBool() && prefs.settings().value("cloud/folder") == "Writing/Novels",
+          "typing the folder saves text without starting a connection");
+    check(prefs.isEditing() && !Cloud::applyPortableSettings(prefs, Cloud::portableSettings(prefs.settings())),
+          "a delayed download cannot overwrite edits in the open settings dialog");
+    tabs->setCurrentIndex(0);
     auto *generic = tabs->widget(2), *crumb = tabs->widget(3);
     auto *tabWidth = tabs->widget(0)->findChild<QSpinBox *>("tabWidthColumns");
     auto *codeSize = tabs->widget(0)->findChild<QSpinBox *>("prettyTextSize");
@@ -276,6 +378,7 @@ int main(int argc, char **argv)
     testDiff();
     QTemporaryDir directory;
     check(directory.isValid(), "create manuscript directory");
+    testPortableSettings(directory);
     testSettingsTabs(directory);
     testEmphasisControls(directory);
     const QString path = directory.filePath("Novel.pretty.txt");

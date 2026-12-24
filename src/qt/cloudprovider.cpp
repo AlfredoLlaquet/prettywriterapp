@@ -1,0 +1,373 @@
+#include "cloudprovider.h"
+
+#include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDesktopServices>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QThread>
+#include <QUrl>
+
+namespace Cloud {
+namespace {
+QString executable(const QString &name)
+{
+    const auto data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    QStringList paths;
+    if (QDir::isAbsolutePath(data)) paths.append(QDir(data).filePath("prettywriter/tools"));
+    // Ignore relative entries in PATH. A folder containing a manuscript must
+    // never supply the program that handles a writer's credentials.
+    for (const auto &path : qEnvironmentVariable("PATH").split(QDir::listSeparator()))
+        if (QDir::isAbsolutePath(path)) paths.append(path);
+#ifdef Q_OS_UNIX
+    paths << "/usr/local/bin" << "/opt/homebrew/bin";
+#endif
+    if (paths.isEmpty()) return {};
+#ifdef Q_OS_WIN
+    // Do not run a command script selected by PATHEXT in place of a helper.
+    return QStandardPaths::findExecutable(name + ".exe", paths);
+#else
+    return QStandardPaths::findExecutable(name, paths);
+#endif
+}
+
+bool validPart(const QString &part)
+{
+    return !part.isEmpty() && part != "." && part != ".." && !part.contains('/')
+           && !part.contains('\\') && !part.contains(QChar::Null);
+}
+
+QDateTime fromTime(const QJsonValue &value)
+{
+    return QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
+}
+
+QString protonPath(const QString &id)
+{
+    return id.isEmpty() ? QString("/my-files") : "/my-files/" + id;
+}
+
+QString verifiedValue(const QJsonValue &value)
+{
+    const auto object = value.toObject();
+    return object.value("ok").toBool() ? object.value("value").toString() : QString();
+}
+
+bool writeDownload(const QString &path, const QByteArray &bytes)
+{
+    QSaveFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() && file.commit();
+}
+}
+
+bool Provider::cancelled() const
+{
+    return QThread::currentThread()->isInterruptionRequested() || (cancelled_ && cancelled_());
+}
+
+// All provider operations run in the transfer worker. Never send program
+// output to the window or logs. It can contain authorization URLs or tokens.
+bool Provider::runTool(const QStringList &arguments, QByteArray &output, bool login,
+                       const QProcessEnvironment &environment)
+{
+    if (cancelled()) return fail("The transfer was canceled.");
+    QProcess process;
+    process.setProcessEnvironment(environment);
+    process.setStandardInputFile(QProcess::nullDevice());
+    // Older rclone versions print newly issued credentials to standard
+    // output. The browser prompt arrives separately on standard error.
+    if (login && google()) process.setStandardOutputFile(QProcess::nullDevice());
+    process.start(tool_, arguments);
+    if (!process.waitForStarted(10000))
+        return fail("Could not start " + QDir::toNativeSeparators(tool_) + ". Check the installation.");
+    QElapsedTimer clock;
+    clock.start();
+    bool opened = false;
+    QByteArray messages;
+    while (!process.waitForFinished(200)) {
+        if (process.state() == QProcess::NotRunning) break;
+        if (cancelled() || clock.elapsed() > (login ? 300000 : 180000)) {
+            process.kill();
+            process.waitForFinished(3000);
+            if (cancelled()) return fail("The transfer was canceled.");
+            return fail(account_.provider + " did not finish. Check your connection and try again.");
+        }
+        // The Proton helper launches xdg-open on Unix. A sandbox or
+        // lightweight desktop may provide only the Qt browser portal.
+#if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
+        if (login && !opened && !google() && executable("xdg-open").isEmpty()) {
+            messages += process.readAllStandardOutput();
+            const auto response = QJsonDocument::fromJson(messages).object();
+            const QUrl url(response.value("signInUrl").toString());
+            if (url.scheme() == "https" && url.host() == "account.proton.me") {
+                opened = true;
+                QMetaObject::invokeMethod(qApp, [url] { QDesktopServices::openUrl(url); }, Qt::QueuedConnection);
+            }
+        }
+#endif
+        if (login && !opened && google()) {
+            messages += process.readAllStandardError();
+            const auto match = QRegularExpression(R"(http://127\.0\.0\.1:53682/auth\?state=[^\s]+\s)")
+                                   .match(QString::fromUtf8(messages));
+            if (match.hasMatch()) {
+                const QUrl url(match.captured().trimmed());
+                opened = true;
+                QMetaObject::invokeMethod(qApp, [url] { QDesktopServices::openUrl(url); }, Qt::QueuedConnection);
+            }
+        }
+    }
+    if (cancelled()) return fail("The transfer was canceled.");
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        if (login && google())
+            return fail("Google sign-in failed. Check your browser and the Google client settings in Help.");
+        if (login)
+            return fail("Proton sign-in failed. Check your browser and unlock your computer’s credential store.");
+        return fail(account_.provider + " could not complete the request. Check your connection, "
+                    "available storage and permission to use this folder.");
+    }
+    if (!login) output = process.readAllStandardOutput();
+    return true;
+}
+
+bool Provider::proton(QStringList arguments, QJsonDocument &result, bool login)
+{
+    QByteArray output;
+    if (!runTool(arguments << "--json", output, login)) return false;
+    if (login) return true;
+    result = QJsonDocument::fromJson(output);
+    return !result.isNull() || fail("Proton Drive returned an unreadable response. Check your Proton Drive CLI version.");
+}
+
+bool Provider::verifyIdentity(const QString &identity)
+{
+    if (identity.isEmpty()) return fail("Could not identify the account on " + account_.provider + ".");
+    if (!account_.identity.isEmpty() && account_.identity != identity)
+        return fail("The account on " + account_.provider + " has changed. Reconnect the original account to continue.");
+    account_.identity = identity;
+    return true;
+}
+
+bool Provider::connectDrive(bool interactive, bool &folderExists)
+{
+    error_.clear();
+    googleToken_.clear();
+    folderId_.clear();
+    folderExists = false;
+    for (const auto &part : account_.folder.split('/'))
+        if (!validPart(part)) return fail("Enter a folder path such as Writing/Novels.");
+    if (!google() && account_.provider != "Proton Drive") return fail("Choose a storage provider.");
+#ifdef Q_OS_OPENBSD
+    if (!google()) return fail("Proton Drive is currently unavailable on OpenBSD.");
+#endif
+    const QString name = google() ? "rclone" : "proton-drive";
+    tool_ = executable(name);
+    if (google()) {
+        if (!googleSignIn(interactive)) return false;
+    } else {
+        if (tool_.isEmpty()) return fail("Install proton-drive to connect to Proton Drive. See Cloud Storage in Help.");
+        QJsonDocument data;
+        // Reuse a session established by Proton Drive CLI without replacing it.
+        if (!proton({"filesystem", "info", "/my-files"}, data)) {
+            if (!interactive) return false;
+            error_.clear();
+            if (!proton({"auth", "login"}, data, true) ||
+                !proton({"filesystem", "info", "/my-files"}, data)) return false;
+        }
+        const auto root = data.object();
+        if (!verifyIdentity(root.value("uid").toString())) return false;
+        account_.email = root.value("ownedBy").toObject().value("email").toString();
+        if (account_.email.isEmpty()) account_.email = verifiedValue(root.value("keyAuthor"));
+        account_.space.clear();
+    }
+    return resolveFolder(false, folderExists);
+}
+
+bool Provider::createFolder()
+{
+    bool exists = false;
+    if (account_.identity.isEmpty() || (google() ? googleToken_.isEmpty() : tool_.isEmpty()))
+        return fail("Connect to your drive first.");
+    return resolveFolder(true, exists) && exists;
+}
+
+bool Provider::resolveFolder(bool create, bool &exists)
+{
+    exists = false;
+    QString parent = google() ? "root" : QString();
+    for (const auto &part : account_.folder.split('/')) {
+        QList<Item> matches;
+        if (!children(parent, matches, part)) return false;
+        if (matches.size() > 1 || (!matches.isEmpty() && !matches.first().folder))
+            return fail("The name “" + part + "” does not identify a single folder on " + account_.provider + ".");
+        if (!matches.isEmpty()) {
+            parent = matches.first().id;
+            continue;
+        }
+        if (!create) return true;
+        if (google()) {
+            QString id;
+            if (!googleCreate(parent, part, id)) return false;
+            parent = id;
+        } else {
+            QJsonDocument result;
+            if (!proton({"filesystem", "create-folder", protonPath(parent), part}, result)) return false;
+            parent = result.object().value("uid").toString();
+            if (!validPart(parent)) return fail("Proton Drive did not confirm the new folder.");
+        }
+    }
+    folderId_ = parent;
+    exists = true;
+    return true;
+}
+
+bool Provider::children(const QString &id, QList<Item> &items, const QString &name)
+{
+    if (google()) return googleChildren(id, items, name);
+    QJsonDocument result;
+    if (!proton({"filesystem", "list", protonPath(id)}, result)) return false;
+    if (!result.isArray()) return fail("Proton Drive did not return a folder listing.");
+    for (const auto &value : result.array()) {
+        const auto node = value.toObject();
+        Item item;
+        item.id = node.value("uid").toString();
+        item.entry.name = verifiedValue(node.value("name"));
+        if (!validPart(item.id) || item.entry.name.isEmpty())
+            return fail("Proton Drive could not identify an item in this folder.");
+        if (!name.isEmpty() && name != item.entry.name) continue;
+        item.folder = node.value("type") == QStringLiteral("folder");
+        const auto revision = node.value("activeRevision").toObject();
+        item.blocked = node.value("type") != QStringLiteral("file") || revision.isEmpty();
+        item.entry.size = revision.value("claimedSize").toInteger(-1);
+        item.entry.modified = fromTime(revision.value("claimedModificationTime"));
+        if (!item.entry.modified.isValid()) item.entry.modified = fromTime(revision.value("creationTime"));
+        if (!item.entry.modified.isValid()) item.entry.modified = fromTime(node.value("creationTime"));
+        // Include only stable data. Verification flags can change after a download.
+        const auto content = QJsonArray{item.id, revision.value("uid"), revision.value("creationTime"),
+                                        revision.value("claimedDigests").toObject().value("sha1"),
+                                        revision.value("claimedModificationTime"), item.entry.size};
+        item.entry.revision = QString::fromLatin1(QCryptographicHash::hash(
+            QJsonDocument(content).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256).toHex());
+        items.append(item);
+    }
+    return true;
+}
+
+bool Provider::list(QList<Entry> &entries)
+{
+    entries.clear();
+    if (folderId_.isEmpty()) return fail("Connect to a manuscript folder first.");
+    QList<Item> items;
+    if (!children(folderId_, items)) return false;
+    for (const auto &item : items) {
+        if (!validPart(item.entry.name)) continue;
+        // A folder or a native cloud document still reserves its name.
+        // Leave the revision empty so the editor refuses to replace it.
+        entries.append(item.blocked ? Entry{item.entry.name, -1, {}, {}} : item.entry);
+    }
+    return true;
+}
+
+bool Provider::findFile(const QString &name, Item &file)
+{
+    if (folderId_.isEmpty()) return fail("Connect to a manuscript folder first.");
+    if (!validPart(name)) return fail("Enter a filename without a folder path.");
+    QList<Item> matches;
+    if (!children(folderId_, matches, name)) return false;
+    if (matches.size() > 1) return fail("Several items have the name “" + name + "”. Rename one on the drive.");
+    if (!matches.isEmpty()) {
+        file = matches.first();
+        if (file.blocked) return fail("The name “" + name + "” belongs to a folder or an unsupported document.");
+    }
+    return true;
+}
+
+bool Provider::download(const QString &name, const QString &localPath)
+{
+    Item item;
+    if (!findFile(name, item)) return false;
+    if (item.id.isEmpty()) return fail("The file “" + name + "” is no longer on " + account_.provider + ".");
+    if (google()) {
+        QByteArray data;
+        if (!googleRequest("GET", "files/" + item.id + "?alt=media", data)) return false;
+        if (item.entry.size >= 0 && data.size() != item.entry.size)
+            return fail("The download of “" + name + "” has a different size than expected.");
+        if (writeDownload(localPath, data)) return true;
+    } else {
+        QTemporaryDir directory;
+        if (!directory.isValid()) return fail("Could not create a temporary folder for the download.");
+        QJsonDocument result;
+        if (!proton({"filesystem", "download", protonPath(item.id), directory.path()}, result)) return false;
+        const auto summary = result.object();
+        if (summary.value("failedItems").toInt(-1) != 0 || summary.value("transferredItems").toInt() != 1)
+            return fail("Proton Drive did not download “" + name + "”.");
+        // The helper may replace characters that the local file system cannot store.
+        const auto names = QDir(directory.path()).entryList(QDir::Files | QDir::Hidden | QDir::NoSymLinks);
+        if (names.size() != 1) return fail("Could not identify the downloaded file.");
+        QFile file(directory.filePath(names.first()));
+        if (file.open(QIODevice::ReadOnly)) {
+            const auto data = file.readAll();
+            if (file.error() == QFile::NoError && (item.entry.size < 0 || data.size() == item.entry.size)
+                && writeDownload(localPath, data)) return true;
+        }
+    }
+    return fail("Could not save the download of “" + name + "” to this computer.");
+}
+
+bool Provider::upload(const QString &name, const QString &localPath, const QString &expectedRevision)
+{
+    Item existing;
+    if (!findFile(name, existing)) return false;
+    if (existing.entry.revision != expectedRevision)
+        return fail("The file “" + name + "” changed on " + account_.provider + ". Both copies have been kept.");
+    if (google()) return googleUpload(existing.id, name, localPath);
+
+    // Proton uses the local basename and expands patterns even without a shell.
+    // Stage exactly one regular file and never let a pattern select another file.
+    QTemporaryDir directory;
+    const auto staged = directory.filePath(name);
+    static const QRegularExpression pattern(R"([*?\[{])");
+    if (!directory.isValid() || directory.path().contains(pattern) ||
+        name.contains(':') || !QFile::copy(localPath, staged))
+        return fail("Could not prepare “" + name + "” for Proton Drive. Check the filename and free space.");
+    QStringList args{"filesystem", "upload", "--skip-thumbnails"};
+    if (!existing.id.isEmpty()) args << "--file-conflict-strategy" << "create-new-revision";
+    // If a filename (for example “Book [1]”) looks like a pattern, ask
+    // Proton for the only file inside this private staging directory.
+    args << (name.contains(pattern) ? directory.filePath("*") : staged) << protonPath(folderId_);
+    QJsonDocument result;
+    if (!proton(args, result)) return false;
+    const auto summary = result.object();
+    const bool transferred = summary.value("transferredItems").toInt() == 1;
+    const bool identical = summary.value("skippedItems").toInt() == 1 && !existing.id.isEmpty();
+    return (summary.value("failedItems").toInt(-1) == 0 && (transferred || identical))
+        || fail("Proton Drive did not confirm the upload of “" + name + "”.");
+}
+
+bool Provider::trash(const QString &name, const QString &expectedRevision)
+{
+    Item existing;
+    if (!findFile(name, existing)) return false;
+    if (expectedRevision.isEmpty() || existing.entry.revision != expectedRevision)
+        return fail("The file “" + name + "” changed on " + account_.provider + ". It was kept.");
+    if (google()) {
+        QByteArray result;
+        if (!googleRequest("PATCH", "files/" + existing.id + "?fields=trashed", result, R"({"trashed":true})"))
+            return false;
+        if (QJsonDocument::fromJson(result).object().value("trashed").toBool()) return true;
+    } else {
+        QJsonDocument result;
+        if (!proton({"filesystem", "trash", protonPath(existing.id)}, result)) return false;
+        const auto items = result.array();
+        if (items.size() == 1 && items.first().toObject().value("ok").toBool()) return true;
+    }
+    return fail(account_.provider + " did not confirm that “" + name + "” was moved to the trash.");
+}
+}

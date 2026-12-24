@@ -1,3 +1,4 @@
+#include "cloudstorage.h"
 #include "mainwindow.h"
 #include "manuscriptsession.h"
 #include "manuscripteditor.h"
@@ -227,12 +228,16 @@ void MainWindow::editMediaImage(bool existing, const QTextCursor &cursor)
     const auto original = existing ? at.reference(Kind::Image) : std::nullopt;
     if (existing && !original) { showNotice(tr("Place the caret on an image.")); return; }
     const auto valid = validateEditingTarget();
-    const auto result = ReferenceDialogs::image(this, path(), ed->imageCache(), original, ed->wrappedImageSpace());
+    auto result = ReferenceDialogs::image(this, path(), ed->imageCache(), original, ed->wrappedImageSpace());
     // The desktop may still be transferring keyboard focus from the dialog.
     // Return to the original manuscript only if it is still the active tab.
     if (ed && active_ && editor() == ed.data()) restoreEditorFocus();
     if (!result || !valid()) return;
     QString error;
+    if (Cloud::isCloud(path()) && !Cloud::storePicture(path(), path(), result->address, error)) {
+        showNotice(error);
+        return;
+    }
     const auto image = picture(result->address, result->image);
     const auto refs = parse(image);
     if (refs.size() != 1 || refs.front().address != result->address) {

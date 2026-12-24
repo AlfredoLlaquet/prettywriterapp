@@ -1,3 +1,4 @@
+#include "cloudstorage.h"
 #include "mainwindow.h"
 #include "commandshortcuts.h"
 #include "manuscriptsession.h"
@@ -205,6 +206,7 @@ MainWindow::MainWindow(Preferences &preferences, QWidget *parent)
     split_->setSizes({left, qMax(1, width() - left - right), right});
     qApp->installEventFilter(this);
     layouts_ = new WindowLayouts(this, prefs_.settings());
+    Cloud::observe(prefs_, this, [this] { updateFooter(); });
 }
 
 MainWindow::~MainWindow()
@@ -389,8 +391,15 @@ void MainWindow::updateFooter()
     const QString backup = s->store_->backupPath();
     status_->setToolTip(!footerLocation_.isEmpty() ? footerLocation_ : backup.isEmpty() ? s->path() : s->path() + tr("\nStartup backup: ") + backup);
     QStringList notices;
+    const auto transfer = Cloud::message(s->path());
+    if (!transfer.isEmpty()) notices << transfer;
     if (!s->saveProblem_.isEmpty()) notices << s->saveProblem_;
     if (!s->noticeMessage_.isEmpty()) notices << s->noticeMessage_;
+    if (!cloudExport_.isEmpty()) {
+        const auto status = Cloud::message(cloudExport_);
+        if (!status.isEmpty()) notices << status;
+        else cloudExport_.clear();
+    }
     notice_->setText(notices.join(u'\n'));
     noticeBar_->setVisible(!notices.isEmpty());
     fitFooter();

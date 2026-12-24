@@ -177,8 +177,6 @@ QString interactWithPicture(QWidget *window, QPlainTextEdit *editor, const QJson
 
 QString captureSettingsTabs(QDialog *dialog, QTabWidget *tabs, const QString &prefix)
 {
-    if (dialog->windowTitle()!="Settings" || QGuiApplication::applicationDisplayName()!="Pretty Writer™")
-        return "The Settings caption repeats the application name.";
     const bool plasma = qEnvironmentVariable("XDG_CURRENT_DESKTOP") == "KDE";
     for (int tab=0; tab<tabs->count(); ++tab) {
         tabs->setCurrentIndex(tab);
@@ -222,8 +220,10 @@ QString areaPreferences(QWidget *window, QPlainTextEdit *view, const QString &mo
     QDialog *dialog = nullptr;
     if (!waitFor([&] { dialog=window->findChild<QDialog *>("preferencesDialog"); return dialog && dialog->isVisible(); }))
         return "Settings did not open.";
+    if (dialog->windowTitle()!="Settings" || QGuiApplication::applicationDisplayName()!="Pretty Writer™")
+        return "The Settings caption repeats the application name.";
     auto *tabs=dialog->findChild<QTabWidget *>();
-    if (!tabs || tabs->count()!=4) return "One or more Settings tabs are missing.";
+    if (!tabs || tabs->count()!=5) return "One or more Settings tabs are missing.";
     const auto error=captureSettingsTabs(dialog,tabs,mode);
     if (!error.isEmpty()) return error;
     auto *width=dialog->findChild<QSpinBox *>("maximumWritingWidth");

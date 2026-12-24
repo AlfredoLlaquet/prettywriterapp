@@ -99,6 +99,7 @@ public:
     QList<Binding> conflicts(const Assignments &assignments, const Binding &selected,
                              const QKeySequence &sequence) const;
     bool apply(const Assignments &assignments);
+    static void reloadForWindows(const QSettings &settings);
     QString hint(const QString &id) const;
     QString adjustText(const QString &text, Mask scope) const;
     void refreshHints(QWidget *root);

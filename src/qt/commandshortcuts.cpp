@@ -439,16 +439,21 @@ bool CommandShortcuts::apply(const Assignments &assignments)
     }
     settings_.sync();
     if (settings_.status() != QSettings::NoError) return false;
+    reloadForWindows(settings_);
+    return true;
+}
+
+void CommandShortcuts::reloadForWindows(const QSettings &settings)
+{
     for (auto *widget : QApplication::topLevelWidgets()) {
         auto *window = dynamic_cast<MainWindow *>(widget);
-        if (!window || !window->shortcuts_ || window->shortcuts_->settings_.fileName() != settings_.fileName()) continue;
+        if (!window || !window->shortcuts_ || window->shortcuts_->settings_.fileName() != settings.fileName()) continue;
         auto *registry = window->shortcuts_;
         registry->settings_.sync();
         registry->cancelPrefix();
         registry->load();
         registry->refresh();
     }
-    return true;
 }
 
 QString CommandShortcuts::hint(const QString &id) const

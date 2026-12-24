@@ -55,6 +55,7 @@ private:
     void showStatistics();
     void chooseFile(bool saving);
     void save(bool asNew);
+    void configureSaving(const QString &name);
     bool companionsPending() const;
     bool needsConfirmation() const;
     bool removeDraftCompanions(QString *error);
@@ -81,7 +82,7 @@ private:
     JumpHistory trail_;
     QTimer savedFeedback_;
     QString statusMessage_, noticeMessage_, saveProblem_, synonymHint_, pendingSavePath_;
-    QString companionDraft_;
+    QString companionDraft_, cloudProvider_;
     QString suggestedImportPath_;
     bool pendingLegacy_ = false;
     bool loading_ = false;

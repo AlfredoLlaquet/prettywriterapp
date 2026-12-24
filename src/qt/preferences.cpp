@@ -3,6 +3,8 @@
 #include <climits>
 #include <initializer_list>
 #include "preferences.h"
+#include "cloudpreferences.h"
+#include <QApplication>
 #include "mainwindow.h"
 #include "controltheme.h"
 #include "promptlineedit.h"
@@ -107,11 +109,25 @@ bool Preferences::enabled(const QString &key) const
     return settings_.value("editor/" + key, key != "copy-deleted" && key != "use-title-font").toBool();
 }
 
-int Preferences::saveDelay() const
+bool Preferences::autoSaveEnabled(bool cloud) const
+{
+    return enabled(cloud ? "cloud-live-save" : "live-save");
+}
+
+int Preferences::saveDelay(bool cloud) const
 {
     bool valid = false;
-    const int seconds = settings_.value("editor/save-delay", 300).toInt(&valid);
-    return valid && seconds > 0 ? seconds : 300;
+    const int seconds = settings_.value(cloud ? "editor/cloud-save-delay" : "editor/save-delay", 300).toInt(&valid);
+    return valid && seconds > 0 ? qMax(cloud ? 60 : 1, seconds) : 300;
+}
+
+bool Preferences::isEditing() const
+{
+    if (dialog_ && dialog_->isVisible()) return true;
+    for (auto *window : QApplication::topLevelWidgets())
+        if (window->isVisible() && window->objectName() == "shortcutHelp" &&
+            window->property("settingsFile").toString() == settings_.fileName()) return true;
+    return false;
 }
 
 QFont Preferences::manuscriptFont() const
@@ -246,6 +262,7 @@ void Preferences::show(QWidget *parent)
     auto *crumb = new QWidget(tabs);
     tabs->addTab(generic, "&Generic mode");
     tabs->addTab(crumb, "&Crumb mode");
+    tabs->addTab(Cloud::settingsPage(*this, tabs), QObject::tr("Cloud &Storage"));
     auto *genericLayout = new QFormLayout(generic);
     auto *crumbLayout = new QFormLayout(crumb);
     auto explain = [](QFormLayout *layout, const QString &text, std::initializer_list<QWidget *> fields) {
@@ -435,33 +452,47 @@ void Preferences::show(QWidget *parent)
     toggle(editing, QObject::tr("&Copy deleted text to the clipboard"), "copy-deleted");
     auto *saving = group(QObject::tr("Saving and startup"));
     toggle(saving, QObject::tr("Make a &backup before editing"), "backup");
-    auto *live = toggle(saving, QObject::tr("Save &live while typing"), "live-save");
-    auto *intervalRow = new QWidget(writing);
-    auto *intervalLayout = new QHBoxLayout(intervalRow);
-    intervalLayout->setContentsMargins(live->style()->pixelMetric(QStyle::PM_IndicatorWidth) + 4, 0, 0, 0);
-    auto *intervalLabel = new QLabel(QObject::tr("Save &interval (seconds)"));
-    auto *interval = new QSpinBox;
-    interval->setRange(1, INT_MAX);
-    interval->setValue(saveDelay());
-    interval->setObjectName("liveSaveInterval");
-    intervalLabel->setBuddy(interval);
-    intervalLayout->addWidget(intervalLabel);
-    intervalLayout->addWidget(interval);
-    intervalLayout->addStretch();
-    saving->addWidget(intervalRow);
-    intervalRow->setEnabled(live->isChecked());
-    QObject::connect(live, &QCheckBox::toggled, intervalRow, &QWidget::setEnabled);
-    QObject::connect(interval, &QSpinBox::valueChanged, dialog, [this](int n) { set("save-delay", n); });
-    auto *intervalError = new QLabel(QObject::tr("Enter a whole number from 1 to 2,147,483,647 seconds."), writing);
-    intervalError->setWordWrap(true);
-    saving->addWidget(intervalError);
-    intervalError->hide();
+    auto automaticSaving = [&](bool cloud) {
+        auto *live = toggle(saving, cloud ? QObject::tr("Automatically save cloud &manuscripts")
+                                          : QObject::tr("Automatically save &local manuscripts"),
+                            cloud ? "cloud-live-save" : "live-save");
+        live->setObjectName(cloud ? "cloudLiveSave" : "localLiveSave");
+        auto *intervalRow = new QWidget(writing);
+        auto *intervalLayout = new QHBoxLayout(intervalRow);
+        intervalLayout->setContentsMargins(live->style()->pixelMetric(QStyle::PM_IndicatorWidth) + 4, 0, 0, 0);
+        auto *intervalLabel = new QLabel(cloud ? QObject::tr("Save inter&val (seconds)") : QObject::tr("Save &interval (seconds)"));
+        auto *interval = new QSpinBox;
+        interval->setRange(cloud ? 60 : 1, INT_MAX);
+        interval->setValue(saveDelay(cloud));
+        interval->setObjectName(cloud ? "cloudSaveInterval" : "liveSaveInterval");
+        interval->setAccessibleName(cloud ? QObject::tr("Cloud save interval (seconds)")
+                                          : QObject::tr("Local save interval (seconds)"));
+        intervalLabel->setBuddy(interval);
+        intervalLayout->addWidget(intervalLabel);
+        intervalLayout->addWidget(interval);
+        intervalLayout->addStretch();
+        saving->addWidget(intervalRow);
+        intervalRow->setEnabled(live->isChecked());
+        QObject::connect(live, &QCheckBox::toggled, intervalRow, &QWidget::setEnabled);
+        QObject::connect(interval, &QSpinBox::valueChanged, dialog, [this, cloud](int n) {
+            set(cloud ? "cloud-save-delay" : "save-delay", n);
+        });
+        auto *intervalError = new QLabel(QObject::tr("Enter a whole number from %1 to 2,147,483,647 seconds.")
+                                         .arg(interval->minimum()), writing);
+        intervalError->setWordWrap(true);
+        interval->setToolTip(intervalError->text());
+        saving->addWidget(intervalError);
+        intervalError->hide();
+        auto *secondsField = interval->findChild<QLineEdit *>();
+        QObject::connect(secondsField, &QLineEdit::inputRejected, intervalError, &QWidget::show);
+        QObject::connect(secondsField, &QLineEdit::textEdited, intervalError, [secondsField, intervalError] {
+            intervalError->setVisible(!secondsField->hasAcceptableInput());
+        });
+        QObject::connect(interval, &QSpinBox::editingFinished, intervalError, &QWidget::hide);
+    };
+    automaticSaving(false);
+    automaticSaving(true);
     toggle(saving, QObject::tr("&Restore open windows and tabs at startup"), "reopen-last");
-    auto *secondsField = interval->findChild<QLineEdit *>();
-    QObject::connect(secondsField, &QLineEdit::inputRejected, intervalError, &QWidget::show);
-    QObject::connect(secondsField, &QLineEdit::textEdited, intervalError, [secondsField, intervalError] {
-        intervalError->setVisible(!secondsField->hasAcceptableInput());
-    });
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close | QDialogButtonBox::Ok |
                                          QDialogButtonBox::Apply | QDialogButtonBox::Cancel, dialog);
     if (auto *window = dynamic_cast<MainWindow *>(parent)) {

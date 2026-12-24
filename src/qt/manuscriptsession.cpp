@@ -1,3 +1,4 @@
+#include "cloudstorage.h"
 #include "formatcompanion.h"
 #include "manuscriptsession.h"
 #include <QAction>
@@ -17,6 +18,10 @@
 #include "preferences.h"
 #include "searchpanel.h"
 #include "savedestination.h"
+#include "manuscripttext.h"
+#include <QTextBlock>
+#include <QScopedValueRollback>
+#include <QStandardPaths>
 #include "spellcheck.h"
 #include "synonympanel.h"
 #include "synonymwriting.h"
@@ -27,8 +32,8 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QRegularExpression>
-#include <QScopedValueRollback>
 #include <QTextBlock>
+#include <QScopedValueRollback>
 #include <QTimer>
 
 namespace {
@@ -140,6 +145,7 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
                 updateCompanions(CompanionAction::Flush);
             if (store_->draftPath().isEmpty() && !companionsPending() &&
                 !removeDraftCompanions(&error)) showNotice(error);
+            if (Cloud::isCloud(path)) Cloud::published(prefs_, path);
         }
     };
     bookmarks_ = new Bookmarks(editor_,
@@ -171,8 +177,24 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
         saveProblem_ = error;
         if (host_->active_ == this) host_->updateFooter();
     };
-    store_->onPathChanged = [this](const QString &, const QString &target) {
+    store_->onPicturesCopied = [this](const QStringList &original, const QStringList &portable) {
+        QScopedValueRollback<bool> loading(loading_, true);
+        const auto current = editor_->model().snapshotParagraphs();
+        QTextCursor edit(editor_->document());
+        edit.beginEditBlock();
+        for (int i = 0; i < original.size(); ++i) {
+            if (original[i] == portable[i]) continue;
+            // Do not undo edits made while the worker was saving pictures.
+            const int row = current.value(i) == original[i] ? i : current.indexOf(original[i]);
+            if (row >= 0)
+                ManuscriptText::updateBlock(editor_->document()->findBlockByNumber(row), original[i], portable[i]);
+        }
+        edit.endEditBlock();
+    };
+    store_->onPathChanged = [this](const QString &previous, const QString &target) {
+        if (!loading_ && Cloud::isCloud(previous) && previous != target) Cloud::resolveConflict(previous);
         editor_->setManuscriptFile(target);
+        configureSaving(target);
         pendingSavePath_.clear();
         suggestedImportPath_.clear();
         if (!loading_) {
@@ -229,6 +251,7 @@ ManuscriptSession::~ManuscriptSession()
     store_->onError = {};
     store_->onSaveAsNeeded = {};
     store_->onReadyToClose = {};
+    store_->onPicturesCopied = {};
     store_->onPathChanged = {};
     store_->captureMetadata = {};
     store_->captureFormat = {};
@@ -293,6 +316,7 @@ bool ManuscriptSession::load(const QString& name, bool recovery, int interpretat
                 interpretation == 3 ? FormatCompanion::LegacyTitles::Inferred : FormatCompanion::LegacyTitles::Explicit);
             pendingLegacy_ = true;
         }
+        configureSaving(store_->path());
         editor_->loadText(text);
         openingCaret_ = editor_->isVisible() ? -1 : editor_->textCursor().position();
         const QString dailyError = editor_->model().openDailyCount(recovery ? name : store_->path());
@@ -359,12 +383,20 @@ void ManuscriptSession::applyPreferences(const QPalette &p)
     editor_->setCopyDeletedText(prefs_.enabled("copy-deleted"));
     synonymWriting_->applySettings(prefs_.synonymSettings());
     spelling_->setEnabled(prefs_.enabled("spell-check"));
-    store_->configureLiveSave(prefs_.enabled("live-save"), prefs_.saveDelay());
+    configureSaving(path());
     side_->updateCurrent();
+}
+
+void ManuscriptSession::configureSaving(const QString &name)
+{
+    const bool cloud = Cloud::isCloud(name);
+    cloudProvider_ = cloud ? Cloud::readRecord(name)["provider"].toString() : QString();
+    store_->configureLiveSave(prefs_.autoSaveEnabled(cloud), prefs_.saveDelay(cloud));
 }
 
 QString ManuscriptSession::label() const
 {
+    if (!cloudProvider_.isEmpty()) return QFileInfo(path()).fileName() + " · " + cloudProvider_;
     if (!path().isEmpty()) return QFileInfo(path()).fileName();
     return untitledNumber_ == 1 ? tr("Untitled") : tr("Untitled %1").arg(untitledNumber_);
 }
@@ -430,6 +462,34 @@ void ManuscriptSession::chooseFile(bool saving)
             return;
         }
     }
+    const auto destination = Cloud::chooseDestination(prefs_, host_,
+        saving ? tr("Where do you want to save the manuscript?") : tr("Where do you want to open a manuscript from?"),
+        Cloud::isCloud(path()));
+    auto cancel = [this] {
+        store_->keepEditing();
+        if (host_->closingSession_ == this) host_->cancelClose();
+    };
+    if (destination == Cloud::Destination::Cancel) {
+        if (saving) cancel();
+        return;
+    }
+    if (destination == Cloud::Destination::Drive) {
+        auto open = [](const QString &file) { return MainWindow::findOpen(file) != nullptr; };
+        if (!saving) {
+            const auto chosen = Cloud::chooseManuscript(prefs_, host_, open);
+            if (!chosen.isEmpty()) host_->openDocumentInTab(chosen);
+            return;
+        }
+        const auto suggestion = !suggestedImportPath_.isEmpty() ? QFileInfo(suggestedImportPath_).fileName()
+            : !path().isEmpty() ? QFileInfo(path()).fileName()
+            : editor_->model().isGeneric() ? QString("Manuscript") : QString("Crumbs");
+        const auto name = Cloud::chooseOutput(prefs_, host_, suggestion, open);
+        if (name.isEmpty()) { cancel(); return; }
+        editor_->finishTyping();
+        pendingSavePath_ = name;
+        store_->saveAs(name, false, false, true);
+        return;
+    }
     auto *dialog = new SaveDestinationDialog(editor_, saving ? tr("Save Manuscript As") : tr("Open Manuscript"));
     auto available = [](const QString &name) {
         return !MainWindow::findOpen(name) && FormatCompanion::occupiedMembers(name, true).isEmpty();
@@ -484,7 +544,8 @@ void ManuscriptSession::chooseFile(bool saving)
         dialog->setDirectory(QFileInfo(suggestedImportPath_).absolutePath());
         dialog->selectFile(QFileInfo(unusedManuscriptPath(suggestedImportPath_, available)).fileName());
     } else {
-        if (!path().isEmpty()) dialog->setDirectory(QFileInfo(path()).absolutePath());
+        if (Cloud::isCloud(path())) dialog->setDirectory(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
+        else if (!path().isEmpty()) dialog->setDirectory(QFileInfo(path()).absolutePath());
         if (saving) dialog->selectFile(path().isEmpty()
             ? (editor_->model().isGeneric() ? "Manuscript.pretty.txt" : "Crumbs.pretty.txt")
             : QFileInfo(path()).fileName());
