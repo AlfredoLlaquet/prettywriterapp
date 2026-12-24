@@ -106,6 +106,11 @@ $contents = @{
     '.bak' = 'An existing backup'
 }
 $preserved = @{}
+$tools = Join-Path $settingsDir 'tools'
+if (!(Test-Path -LiteralPath $tools -PathType Container)) { throw 'Setup did not create the tools folder' }
+$tool = Join-Path $tools 'Existing tool.txt'
+[IO.File]::WriteAllText($tool, 'Keep this tool.', $utf8)
+$preserved[$tool] = (Get-FileHash -LiteralPath $tool).Hash
 foreach ($suffix in $contents.Keys) {
     $file = $manuscript + $suffix
     [IO.File]::WriteAllText($file, $contents[$suffix], $utf8)

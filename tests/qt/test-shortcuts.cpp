@@ -243,6 +243,9 @@ int main(int argc, char **argv)
     auto *dialog = first.findChild<QDialog *>("shortcutHelp");
     require(dialog && dialog->isVisible(), "F1 opens shortcut editor");
     auto *list = dialog->findChild<QTreeWidget *>("shortcutTable");
+    auto *symbolRow = row(list, "insert-symbol");
+    require(symbolRow->text(0) == "Symbol…" && symbolRow->toolTip(0) == "Insert → Symbol…",
+            "Keyboard Shortcuts shows Symbol in the Insert menu");
     const auto label = [](const QString &portable) {
         return CommandShortcuts::display(QKeySequence::fromString(portable, QKeySequence::PortableText));
     };

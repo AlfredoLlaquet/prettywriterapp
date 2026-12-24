@@ -185,7 +185,10 @@ void paletteControls()
     layout->close();
     writing();
 
-    Palette(w).execute("insert-symbol");
+    Palette symbolsMenu(w);
+    auto *symbolEntry = symbolsMenu.row("insert-symbol");
+    CHECK(symbolEntry->text(0) == "Symbol…" && symbolEntry->text(1) == "Insert");
+    symbolsMenu.execute("insert-symbol");
     auto *symbols = shown("symbolPicker");
     auto *search = symbols->findChild<QLineEdit *>("symbolSearch");
     auto *grid = symbols->findChild<QListView *>("symbolGrid");

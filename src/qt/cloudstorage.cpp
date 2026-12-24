@@ -202,11 +202,12 @@ public:
             const QString dir = root() + folder + "/";
             const bool upload = QFileInfo::exists(dir + ".pw-pending");
             const QDir backups(dir + ".pw-backups");
-            if (!upload && !backups.exists()) continue;
+            const auto waiting = backups.entryList(QDir::Files | QDir::NoSymLinks);
+            if (!upload && waiting.isEmpty()) continue;
             const auto record = readRecord(dir + "entry");
             const auto name = record["name"].toString();
             if (!validName(name) || !belongs(record, account)) continue;
-            for (const auto &backup : backups.entryList(QDir::Files | QDir::NoSymLinks))
+            for (const auto &backup : waiting)
                 if (backup.startsWith(name + ".") && backup.endsWith(".bak")) copyBackup(dir + name, backup);
             if (upload) send(dir + name);
         }
