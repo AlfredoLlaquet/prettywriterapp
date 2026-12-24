@@ -2,7 +2,7 @@ In this file, the agents must maintain the change history, record the decisions 
 
 # Pretty Writer™
 
-The latest release is [0.8.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.8.0). Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+The latest release is [0.9.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.0). Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
 
 ## Pretty Writer™ 0.9.0 · December 24, 2026
 
@@ -22,6 +22,25 @@ Cloud storage is optional. The guide in [README.md](README.md#cloud-storage) als
 ### Verification
 
 On a clean desktop, run the native tests, especially cloudprovider, manuscriptoptions, documentstore, window, writingcommands, and release31. Exercise the installed application’s smoke test. Run the manuscript regression workflow and installer workflow manually on the same development commit. Use a disposable folder for any live provider tests. Verify browser approval, automatic sign-in after restarting, a disconnected save, reconnection, all four companions, and a concurrent edit from a second computer. A simulated provider cannot establish whether a particular desktop’s credential store retains a live session.
+
+### 0.9.0 publication record
+
+GitHub published [Pretty Writer™ 0.9.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.0) from [the tested source](https://github.com/AlfredoLlaquet/prettywriterapp/commit/da8b8f06f99797bcf6d5ae7336ec41d98dc8b3d6). The [manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51605471510) covered all ten illustrated manuscripts, their 70 exports, and 30 additional fixed-width exports. The [installer tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51605524475) passed on FreeBSD 14.4, 14.5, and 15.1, OpenBSD 8.0, Linux with Flatpak, macOS 15.8.3 on Intel and Apple silicon, Windows Server 2025 on x64, and Windows 11 on Arm. The [publication job](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51605524475/job/159539701854) verified the signed build records and SHA-256 checksums before publishing. It then verified the immutable release, every published file, and the commit identified by the tag. The OpenBSD port checksum belongs to that source commit. The publication record and final download sizes were added afterward.
+
+| Installer | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [prettywriter-0.9.0-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/prettywriter-0.9.0-FreeBSD-14-amd64.pkg) | 2,633,904 | `3cae28efa0778da0780fcd41d4530c8d4d16151ceb7efc575f87244a4eadebb4` |
+| [prettywriter-0.9.0-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/prettywriter-0.9.0-FreeBSD-15-amd64.pkg) | 2,585,016 | `2aeae2a40368bc52e8cbb8786012a55c11e354f47a070c1f2d2b5deef29a3039` |
+| [PrettyWriter-0.9.0-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/PrettyWriter-0.9.0-Linux-x86_64.flatpak) | 8,656,616 | `51a29095cfa6115e26ade5b1e7fbf39e59ce081bb387e23d779cefc05e457785` |
+| [PrettyWriter-0.9.0-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/PrettyWriter-0.9.0-macOS-Universal.dmg) | 46,130,300 | `9553e35aad1b172023d11c7b88067e0738ab6f6def47247664df01fa402a42f1` |
+| [PrettyWriter-0.9.0-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/PrettyWriter-0.9.0-Windows-x64-Setup.exe) | 42,245,058 | `34308e2609ca0932f0964c07af37f7732cdaf2a6aa7f4ecbe165da8e157f99e1` |
+| [prettywriter-0.9.0.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/prettywriter-0.9.0.tgz) | 7,996,500 | `159b400cace07d36c74e66377f2ee453f57755736f5aa8c7df096f2718e2e1e6` |
+
+On Debian 13, a separate desktop test used the editor’s File menu to save, edit, save again without a prompt, export to Word, open the local import dialog, replace a manuscript and remove an obsolete companion, and reopen the first manuscript. The test confirmed that shared settings included the custom Save shortcut and excluded connection details. A local Google Drive simulator exercised the browser response, rejection of a mismatched sign-in request, session renewal, folder creation, upload, update, conflict detection, download, and trash. Neither provider was tested with a live account.
+
+On X11 the initial visibility check in test-writingarea failed intermittently in the Debian guest. The unchanged 0.8.0 test reproduced the same failure. Both versions also passed, including two final consecutive runs of 0.9.0.
+
+In the [first FreeBSD 15.1 Plasma installation test](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51605524475/job/159513825712), the desktop script sent Paste before the filename field had focus. The light desktop screenshot showed KDE’s Paste Clipboard Content dialog over the Export dialog. The observed filename was empty, and the script stopped before pressing Return. The same test completed on the dark desktop. The [repeat on a clean desktop](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51605524475/job/159527356447) passed with the same package and test script. For a recurrence, inspect the screenshot and the focused widget in the recorded state before investigating the exporter. A desktop test that pastes a path should wait until the filename field has focus.
 
 ## Pretty Writer™ 0.8.0, Project 3 · December 16, 2026
 

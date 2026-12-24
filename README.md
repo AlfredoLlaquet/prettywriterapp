@@ -87,16 +87,16 @@ You can follow a character through a book, find a half-remembered sentence acros
 
 ## Install
 
-Select your system in the first column to read the installation instructions. The last column gives the download link for each package or installer for [Pretty Writer™ 0.9.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.0). If you already have Pretty Writer™, see [Update](#update).
+Select your system in the first column to read the installation instructions. The last column gives the download link and size of each package or installer for [Pretty Writer™ 0.9.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.0). If you already have Pretty Writer™, see [Update](#update).
 
 | System | Expected compatibility | Download |
 | --- | --- | --- |
-| [FreeBSD 14.x](#install-on-freebsd) | 14.4 and later releases in the 14.x series, amd64 | [prettywriter-0.9.0-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/prettywriter-0.9.0-FreeBSD-14-amd64.pkg) |
-| [FreeBSD 15.x](#install-on-freebsd) | 15.1 and later releases in the 15.x series, amd64 | [prettywriter-0.9.0-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/prettywriter-0.9.0-FreeBSD-15-amd64.pkg) |
-| [OpenBSD](#install-on-openbsd) | 8.0, amd64 | [prettywriter-0.9.0.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/prettywriter-0.9.0.tgz) |
-| [Linux](#install-on-linux) | Distributions that can run Flatpak and the KDE 6.11 runtime, x86_64 | [PrettyWriter-0.9.0-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/PrettyWriter-0.9.0-Linux-x86_64.flatpak) |
-| [macOS](#install-on-macos) | macOS 15 or later, Apple silicon or Intel | [PrettyWriter-0.9.0-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/PrettyWriter-0.9.0-macOS-Universal.dmg) |
-| [Windows](#install-on-windows) | Windows 10 version 1903 or later and Windows 11, x64 | [PrettyWriter-0.9.0-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/PrettyWriter-0.9.0-Windows-x64-Setup.exe) |
+| [FreeBSD 14.x](#install-on-freebsd) | 14.4 and later releases in the 14.x series, amd64 | [prettywriter-0.9.0-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/prettywriter-0.9.0-FreeBSD-14-amd64.pkg) (2.6 MB) |
+| [FreeBSD 15.x](#install-on-freebsd) | 15.1 and later releases in the 15.x series, amd64 | [prettywriter-0.9.0-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/prettywriter-0.9.0-FreeBSD-15-amd64.pkg) (2.6 MB) |
+| [OpenBSD](#install-on-openbsd) | 8.0, amd64 | [prettywriter-0.9.0.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/prettywriter-0.9.0.tgz) (8.0 MB) |
+| [Linux](#install-on-linux) | Distributions that can run Flatpak and the KDE 6.11 runtime, x86_64 | [PrettyWriter-0.9.0-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/PrettyWriter-0.9.0-Linux-x86_64.flatpak) (8.7 MB) |
+| [macOS](#install-on-macos) | macOS 15 or later, Apple silicon or Intel | [PrettyWriter-0.9.0-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/PrettyWriter-0.9.0-macOS-Universal.dmg) (46.1 MB) |
+| [Windows](#install-on-windows) | Windows 10 version 1903 or later and Windows 11, x64 | [PrettyWriter-0.9.0-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.9.0/PrettyWriter-0.9.0-Windows-x64-Setup.exe) (42.2 MB) |
 
 The names **amd64**, **x86_64**, and **x64** all refer to 64-bit Intel and AMD processors. Windows 11 on Arm can also run the x64 program through emulation. The table gives the systems we expect the downloads to work on. You can read [what we tested](#source-and-testing) and [what changed in 0.9.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.0).
 
@@ -298,7 +298,13 @@ Download [Proton Drive CLI 0.9.0](https://proton.me/download/drive/cli/index.htm
 
 Pretty Writer™ also looks for installed programs in the folders on its `PATH` and, on Unix systems, in `/usr/local/bin` and `/opt/homebrew/bin`. For Flatpak, use the tools folder in the table. The program must be able to run inside the Flatpak sandbox.
 
-[Connect in Pretty Writer™](#connect-or-change-folders). Pretty Writer™ uses the account already signed in through Proton Drive CLI or asks you to sign in through your browser. Allow the program to access your unlocked credential store so it can reconnect. [Proton’s setup guide](https://developer.proton.me/drive-cli/guides/get-started) covers macOS Keychain, Windows Credential Manager and Linux keyrings such as GNOME Keyring and KWallet. On Linux, the desktop’s Secret Service must be available to the program. Proton publishes FreeBSD downloads for amd64 and arm64. We haven’t verified whether sign-in survives a restart on FreeBSD.
+[Connect in Pretty Writer™](#connect-or-change-folders). Pretty Writer™ uses the account already signed in through Proton Drive CLI or asks you to sign in through your browser. Allow the program to access your unlocked credential store so it can reconnect. [Proton’s setup guide](https://developer.proton.me/drive-cli/guides/get-started) covers macOS Keychain, Windows Credential Manager and Linux keyrings such as GNOME Keyring and KWallet. On Linux, the desktop’s Secret Service must be available to the program. Proton publishes FreeBSD downloads for amd64 and arm64.
+
+**FreeBSD.** The default sign-in method needs `libsecret` and an unlocked desktop service that stores passwords. If your desktop already provides the Secret Service interface, install `libsecret` as root. Otherwise, one combination we checked on FreeBSD 15.1 amd64 is `pkg install libsecret gnome-keyring`. Sign in to your desktop and unlock the keyring before connecting.
+
+If you already use `pass`, the alternative is to start Pretty Writer™ with `env PROTON_DRIVE_CREDENTIALS_STORE=pass prettywriter`. The FreeBSD packages are `password-store` and `gnupg`. Initialize your password store first. Use the same environment setting whenever you run `proton-drive` separately.
+
+We verified that Proton Drive CLI 0.9.0 could look for an account with either method on FreeBSD 15.1 amd64. Both password stores retrieved a test entry after a full shutdown and restart. We haven’t tested whether a real Proton account stays signed in.
 
 ### Connect or change folders
 
@@ -1120,9 +1126,9 @@ A PDF can look right and still give you the wrong text when you copy a passage. 
 
 The [cloud storage tests](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.0/tests/qt/test-cloudprovider.cpp) simulate a provider. They don’t establish whether an account can sign in or reconnect on a particular system.
 
-For version 0.8.0, the [manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706244954) passed for all ten manuscripts and their 70 exports. We opened the Word documents in LibreOffice Writer. We did not test them in Microsoft Word.
+For version 0.9.0, the [manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51605471510) passed for all ten manuscripts and their 70 exports. We opened the Word documents in LibreOffice Writer. We did not test them in Microsoft Word.
 
-The [0.8.0 installer tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/49706336978) passed on FreeBSD 14.4, 14.5, and 15.1, OpenBSD 8.0, Linux with Flatpak, macOS 15.8.3 on Intel and Apple silicon, Windows Server 2025 on x64, and Windows 11 on Arm. We did not test Windows 10. The [maintenance guide](BETTER_AGENTS.md) describes the installation and upgrade tests.
+The [0.9.0 installer tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51605524475) passed on FreeBSD 14.4, 14.5, and 15.1, OpenBSD 8.0, Linux with Flatpak, macOS 15.8.3 on Intel and Apple silicon, Windows Server 2025 on x64, and Windows 11 on Arm. We did not test Windows 10. The [maintenance guide](BETTER_AGENTS.md) describes the installation and upgrade tests.
 
 ### How the editor works
 
