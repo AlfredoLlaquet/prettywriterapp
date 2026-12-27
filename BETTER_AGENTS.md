@@ -18,7 +18,9 @@ The latest release is [0.9.1](https://github.com/AlfredoLlaquet/prettywriterapp/
 
 The Debian 13 QEMU desktop passed the cloud, window, storage, manuscript options, writing, conversion and application smoke tests. The simulated drive exercised a lost reply, an upload interrupted by a conflicting edit, a rejected save, a delayed save, an earlier working folder with different files, and a link that prevents removal. Quitting from the File menu during an upload displayed the buttonless progress window. The final edit reached the simulated drive before the process ended. Live account sign-in and network behavior remain unverified.
 
-Run **Manuscript regression tests** and **Publish desktop installers** manually on the same candidate commit. The installer workflow requires a successful manuscript run before it publishes. Check all six packages, library sources, the checksum list and the immutable tag. Record both runs and the tested commit here. Update the download and source links in the reader guide only after verification, then advance the default branch without rewriting history.
+Run **Manuscript regression tests** and **Publish desktop installers** manually on the same candidate commit. The installer workflow requires a successful manuscript run before it publishes. Check all six packages, library sources, the checksum list and the immutable tag. Record both runs and the tested commit here. The candidate guide supplies the Help shipped inside each installer. The package checks require matching versioned filenames in that guide. Add verified sizes and publication links after release, then advance the default branch without rewriting history.
+
+The [first installer run](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52168739255) caught old package links in the embedded guide. The [first manuscript run](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52168741192) covered the earlier candidate. Run both again with the corrected guide and matching OpenBSD checksum.
 
 ## Pretty Writer™ 0.9.1 · December 24, 2026
 
