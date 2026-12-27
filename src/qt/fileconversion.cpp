@@ -280,6 +280,9 @@ void MainWindow::exportDocument()
         choice = choicesByIndex.at(index);
     } else choice = chooseFile(this, true, &destination, nullptr, open);
     if (!choice) return;
+    const auto releaseExport = qScopeGuard([&] {
+        if (where == Cloud::Destination::Drive) Cloud::release(prefs_, destination);
+    });
     if (findOpen(destination)) { showNotice(tr("Choose a destination separate from your open manuscripts.")); return; }
     DocumentFormats::TextOptions options;
     options.fixed = choice->format == Format::FixedText;

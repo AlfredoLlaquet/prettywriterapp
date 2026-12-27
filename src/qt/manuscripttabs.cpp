@@ -1,4 +1,5 @@
 #include "formatcompanion.h"
+#include "cloudstorage.h"
 #include "mainwindow.h"
 #include "manuscriptsession.h"
 #include "manuscriptpath.h"
@@ -169,6 +170,7 @@ void MainWindow::removeSession(ManuscriptSession *session)
 {
     tabs_->removeTab(tabs_->indexOf(session->editor_));
     sessions_.removeOne(session);
+    Cloud::release(prefs_, session->path());
     delete session;
 }
 
@@ -192,8 +194,9 @@ void MainWindow::rememberClosed(ManuscriptSession *session)
 {
     if (session->path().isEmpty()) return;
     const auto cursor = session->editor_->textCursor();
-    closedTabs_.append({session->path(), cursor.anchor(), cursor.position(),
-                        session->editor_->verticalScrollBar()->value()});
+    const auto cloud = Cloud::reference(session->path());
+    closedTabs_.append({cloud.isEmpty() ? session->path() : QString(), cursor.anchor(), cursor.position(),
+                        session->editor_->verticalScrollBar()->value(), cloud});
     reopenAction_->setEnabled(true);
 }
 
@@ -202,8 +205,14 @@ void MainWindow::reopenClosedTab()
     if (closedTabs_.isEmpty()) return;
     const auto record = closedTabs_.last();
     // An already open copy owns its newer selection and scroll position.
-    const bool alreadyOpen = findOpen(record.path);
-    if (!openDocumentInTab(record.path)) return;
+    const auto path = record.cloud.isEmpty() ? record.path : Cloud::reopen(prefs_, this, record.cloud);
+    if (path.isEmpty()) {
+        showNotice(tr("Could not reopen %1 from the drive. Check the account and folder in Cloud Storage.")
+                   .arg(record.cloud["name"].toString()));
+        return;
+    }
+    const bool alreadyOpen = findOpen(path);
+    if (!openDocumentInTab(path)) { Cloud::release(prefs_, path); return; }
     closedTabs_.removeLast();
     reopenAction_->setEnabled(!closedTabs_.isEmpty());
     if (alreadyOpen) return;
@@ -219,7 +228,13 @@ void MainWindow::closeCurrentTab()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (allowClose_) { if (workspaceChanged) workspaceChanged(true); event->accept(); return; }
+    auto finishWindow = [&] {
+        if (workspaceChanged) workspaceChanged(true);
+        if (stopDownload_) stopDownload_();
+        for (auto *session : sessions_) Cloud::release(prefs_, session->path());
+        event->accept();
+    };
+    if (allowClose_) { finishWindow(); return; }
     bool pending = false;
     for (auto *session : sessions_) {
         session->editor_->finishTyping();
@@ -228,8 +243,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
     }
     if (!pending && closeTargets_.isEmpty()) {
         allowClose_ = true;
-        if (workspaceChanged) workspaceChanged(true);
-        event->accept();
+        finishWindow();
         return;
     }
     event->ignore();
@@ -268,7 +282,7 @@ void MainWindow::refreshCloseDialog()
     const bool restoreTabs = closingWindow_ && workspaceChanged && prefs_.enabled("reopen-last");
     for (auto *session : closeTargets_) {
         if (!session->needsConfirmation()) continue;
-        names.append(session->path().isEmpty() ? session->label() : session->path());
+        names.append(session->path().isEmpty() ? session->label() : Cloud::location(session->path()));
         if (restoreTabs && session->path().isEmpty()) drafts.append(session->label());
     }
     closeDialog_->setText(names.size() > 1 ? tr("Save changes to these manuscripts before closing?")

@@ -19,12 +19,13 @@ QList<Change> compare(const QStringList &before, const QStringList &after);
 
 class BackupComparison final : public QDialog {
 public:
-    BackupComparison(ManuscriptEditor *, DocumentStore *);
+    BackupComparison(ManuscriptEditor *, DocumentStore *, const QString &driveCopy = {});
     void refresh();
 private:
     void display(int row);
     ManuscriptEditor *editor_;
     DocumentStore *store_;
+    QString driveCopy_;
     QLabel *summary_;
     QListWidget *changes_;
     QPlainTextEdit *beforeView_, *afterView_;

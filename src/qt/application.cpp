@@ -67,7 +67,7 @@ ActivationPaths activationPaths()
 
 WriterApplication::WriterApplication(QObject *parent) : QObject(parent)
 {
-    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] { Cloud::finish(preferences_); });
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] { Cloud::finish(preferences_, true); });
     checkpoint_.setSingleShot(true);
     checkpoint_.setInterval(600);
     connect(&checkpoint_, &QTimer::timeout, this, [this] { saveWorkspace(); });
@@ -216,6 +216,9 @@ void WriterApplication::activate(const QStringList &files)
 {
     const bool coldStart = !recovered_;
     const QString last = preferences_.lastDocument();
+    const auto previous = coldStart ? Cloud::previousCopies() : QStringList{};
+    auto lastCloud = QJsonDocument::fromJson(preferences_.settings().value("session/last-cloud").toByteArray()).object();
+    if (lastCloud.isEmpty()) lastCloud = Cloud::reference(last);
     MainWindow *target = preferredWindow();
     auto destination = [&]() {
         if (!target) target = newWindow();
@@ -240,9 +243,22 @@ void WriterApplication::activate(const QStringList &files)
     }
     if (!files.isEmpty()) {
         for (const QString &path : files) destination()->openDocumentInTab(path);
-    } else if (coldStart && !target && preferences_.enabled("reopen-last") && !last.isEmpty()) {
-        destination()->openDocumentInTab(last);
+    } else if (coldStart && !target && preferences_.enabled("reopen-last") && (!last.isEmpty() || !lastCloud.isEmpty())) {
+        auto *window = destination();
+        const auto file = lastCloud.isEmpty() ? last : Cloud::reopen(preferences_, window, lastCloud, last);
+        if (!file.isEmpty()) window->openDocumentInTab(file);
+        else window->showNotice(tr("Could not reopen %1 from %2. Check the drive connection and use File → Open.")
+            .arg(lastCloud["name"].toString(), lastCloud["provider"].toString()));
+        window->activateManuscript(false);
     } else {
         destination()->activateManuscript(false);
+    }
+    if (coldStart) {
+        saveWorkspace();
+        QStringList unused;
+        for (const auto &path : previous)
+            if (Cloud::isCloud(path) && !MainWindow::findOpen(path)) unused << path;
+        Cloud::retirePrevious(preferences_, unused);
+        Cloud::showReport(preferences_, target);
     }
 }

@@ -5,6 +5,12 @@
 
 #include <QComboBox>
 #include <QDialog>
+#include <QDesktopServices>
+#include <QUrl>
+#include <QDir>
+#include <QTemporaryDir>
+#include <QPlainTextEdit>
+#include <QPointer>
 #include <QDialogButtonBox>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -219,28 +225,30 @@ QString chooseManuscript(Preferences &prefs, QWidget *parent, const IsOpen &isOp
             if (!entry.revision.isEmpty() && manuscriptName(entry.name)) manuscripts.insert(entry.name, entry);
     }
 
-    // Pending saves may not have reached the provider yet. A local copy from
-    // a different account or folder must never appear in this list.
+    // A drive selection always comes from the live listing. Only offer a
+    // running session's temporary files after an explicit offline choice.
     QMap<QString, QString> local;
-    for (const auto &key : prefs.settings().allKeys()) {
-        if (!key.startsWith("cloud/copies/")) continue;
-        const auto path = prefs.settings().value(key).toString();
-        const QFileInfo info(path);
-        const auto name = info.fileName();
-        if (!manuscriptName(name) || workingPath(prefs, name) != path || !isCloud(path) ||
-            !info.isFile() || info.isSymLink()) continue;
-        if (online && !pending(path) && !(isOpen && isOpen(path))) continue;
-        local.insert(name, path);
-        manuscripts.insert(name, Entry{name, info.size(), info.lastModified(), {}});
+    if (!online) {
+        auto &settings = prefs.settings();
+        for (const auto &key : settings.dynamicPropertyNames()) {
+            if (!key.startsWith("cloud/copies/")) continue;
+            const auto path = settings.property(key.constData()).toString();
+            const QFileInfo info(path);
+            const auto name = info.fileName();
+            if (!manuscriptName(name) || workingPath(prefs, name) != path || !isCloud(path) ||
+                !info.isFile() || info.isSymLink() || !isOpen || !isOpen(path)) continue;
+            local.insert(name, path);
+            manuscripts.insert(name, Entry{name, info.size(), info.lastModified(), {}});
+        }
+        if (local.isEmpty()) return {};
     }
-    if (!online && manuscripts.isEmpty()) return {};
 
     QDialog dialog(parent);
     dialog.setObjectName("cloudOpen");
-    dialog.setWindowTitle(QObject::tr("Open Manuscript"));
+    dialog.setWindowTitle(online ? QObject::tr("Open Manuscript") : QObject::tr("Open a temporary copy?"));
     QVBoxLayout layout(&dialog);
     description(layout, storageLabel(account));
-    if (!online) description(layout, QObject::tr("Showing copies on this computer. The drive may have newer versions."));
+    if (!online) description(layout, QObject::tr("The drive is unavailable. These copies are already open on this computer. They may be out of date."));
     auto *find = new PromptLineEdit(&dialog);
     find->setObjectName("cloudSearch");
     find->setAccessibleName(QObject::tr("Search manuscripts"));
@@ -274,6 +282,7 @@ QString chooseManuscript(Preferences &prefs, QWidget *parent, const IsOpen &isOp
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Open | QDialogButtonBox::Cancel, &dialog);
     layout.addWidget(buttons);
     auto *open = buttons->button(QDialogButtonBox::Open);
+    if (!online) open->setText(QObject::tr("Use Temporary Copy"));
     open->setDefault(true);
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
@@ -297,8 +306,6 @@ QString chooseManuscript(Preferences &prefs, QWidget *parent, const IsOpen &isOp
     if (dialog.exec() != QDialog::Accepted || !list->currentItem()) return {};
     const auto name = list->currentItem()->data(0, Qt::UserRole).toString();
     if (local.contains(name)) return local.value(name);
-    const auto existing = workingPath(prefs, name);
-    if (!existing.isEmpty() && (pending(existing) || (isOpen && isOpen(existing)))) return existing;
     const auto path = makeWorkingCopy(prefs, name, entries, true);
     if (path.isEmpty()) {
         QMessageBox::warning(parent, dialog.windowTitle(),
@@ -307,5 +314,92 @@ QString chooseManuscript(Preferences &prefs, QWidget *parent, const IsOpen &isOp
         return {};
     }
     return path;
+}
+
+QString reopen(Preferences &prefs, QWidget *parent, const QJsonObject &ref, const QString &offline)
+{
+    const auto name = ref["name"].toString();
+    const auto account = current(prefs);
+    if (!manuscriptName(name) || !connected(prefs) || ref["identity"].toString() != account.identity ||
+        ref["provider"].toString() != account.provider || ref["folder"].toString() != account.folder)
+        return {};
+    bool canceled = false;
+    QList<Entry> entries;
+    if (!listFolder(prefs, parent, entries, &canceled)) {
+        if (canceled || offline.isEmpty() || !QFileInfo(offline).isFile() || reference(offline) != ref)
+            return {};
+        if (QMessageBox::question(parent, QObject::tr("Drive unavailable"),
+                QObject::tr("Open the earlier copy of %1 on this computer? The drive may have newer changes. "
+                            "Pretty Writer will save this copy in Documents or your home folder.").arg(name),
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return {};
+        const auto result = retire(offline, true, {});
+        QMessageBox::information(parent, QObject::tr("Earlier manuscript"), result.report);
+        return result.localFile;
+    }
+    int matches = 0;
+    for (const auto &entry : entries)
+        if (entry.name == name && !entry.revision.isEmpty()) ++matches;
+    if (matches != 1) return {};
+    const auto path = makeWorkingCopy(prefs, name, entries, true);
+    if (path.isEmpty()) return {};
+    if (!runDialog(prefs, parent, QObject::tr("Opening %1 from %2…").arg(name, account.provider),
+                   [path](Provider &drive, QString &error) { return loadManuscript(drive, path, error); })) {
+        release(prefs, path);
+        return {};
+    }
+    rememberCopy(prefs, path);
+    return path;
+}
+
+void showDetails(Preferences &prefs, QWidget *parent, const QString &path,
+                 std::function<void(const QString &)> compare)
+{
+    const auto ref = reference(path);
+    if (ref.isEmpty()) return;
+    QDialog dialog(parent);
+    dialog.setWindowTitle(QObject::tr("Cloud details"));
+    dialog.setObjectName("cloudDetailsDialog");
+    QVBoxLayout layout(&dialog);
+    auto *info = new QPlainTextEdit(&dialog);
+    info->setReadOnly(true);
+    layout.addWidget(info);
+    auto update = [info, path] {
+        const auto status = message(path);
+        info->setPlainText(QObject::tr("Manuscript on the drive\n%1\n\nTemporary working file\n%2\n\n%3")
+              .arg(location(path), QDir::toNativeSeparators(path),
+                   status.isEmpty() ? QObject::tr("No transfer is waiting.") : status));
+    };
+    update();
+    observe(prefs, &dialog, update);
+    auto *open = new QPushButton(QObject::tr("Open Temporary Folder"), &dialog);
+    layout.addWidget(open);
+    QObject::connect(open, &QPushButton::clicked, &dialog, [path, &dialog] {
+        if (!QDesktopServices::openUrl(QUrl::fromLocalFile(directory(path))))
+            QMessageBox::warning(&dialog, QObject::tr("Open Temporary Folder"),
+                QObject::tr("Could not open %1. Copy the path into your file manager.").arg(directory(path)));
+    });
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    layout.addWidget(buttons);
+    auto *check = buttons->addButton(QObject::tr("Compare with Drive…"), QDialogButtonBox::ActionRole);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    QObject::connect(check, &QPushButton::clicked, &dialog, &QDialog::accept);
+    dialog.resize(520, 325);
+    if (dialog.exec() != QDialog::Accepted || !compare) return;
+    const auto account = current(prefs);
+    if (!connected(prefs) || ref["identity"].toString() != account.identity ||
+        ref["provider"].toString() != account.provider || ref["folder"].toString() != account.folder) {
+        QMessageBox::warning(parent, QObject::tr("Compare with Drive"),
+            QObject::tr("Reconnect the original drive and manuscript folder to compare the two versions."));
+        return;
+    }
+    QTemporaryDir scratch;
+    const auto copy = scratch.filePath(ref["name"].toString());
+    if (!scratch.isValid()) {
+        QMessageBox::warning(parent, QObject::tr("Compare with Drive"), scratch.errorString());
+        return;
+    }
+    if (runDialog(prefs, parent, QObject::tr("Reading the current manuscript on %1…").arg(account.provider),
+                  [&](Provider &drive, QString &) { return drive.download(ref["name"].toString(), copy); }))
+        compare(copy);
 }
 } // namespace Cloud

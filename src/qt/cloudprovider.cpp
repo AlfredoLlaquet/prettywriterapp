@@ -94,7 +94,7 @@ bool Provider::runTool(const QStringList &arguments, QByteArray &output, bool lo
     QByteArray messages;
     while (!process.waitForFinished(200)) {
         if (process.state() == QProcess::NotRunning) break;
-        if (cancelled() || clock.elapsed() > (login ? 300000 : 180000)) {
+        if (cancelled() || (login && clock.elapsed() > 300000)) {
             process.kill();
             process.waitForFinished(3000);
             if (cancelled()) return fail("The transfer was canceled.");
@@ -346,9 +346,21 @@ bool Provider::upload(const QString &name, const QString &localPath, const QStri
     if (!proton(args, result)) return false;
     const auto summary = result.object();
     const bool transferred = summary.value("transferredItems").toInt() == 1;
-    const bool identical = summary.value("skippedItems").toInt() == 1 && !existing.id.isEmpty();
-    return (summary.value("failedItems").toInt(-1) == 0 && (transferred || identical))
-        || fail("Proton Drive did not confirm the upload of “" + name + "”.");
+    if (summary.value("failedItems").toInt(-1) == 0) {
+        if (transferred) return true;
+        if (summary.value("skippedItems").toInt() == 1 && !existing.id.isEmpty()) {
+            // A skipped upload is only a success when the drive already has
+            // exactly the bytes the editor sent.
+            QTemporaryDir check;
+            if (check.isValid() && download(name, check.filePath("received"))) {
+                QFile received(check.filePath("received")), sent(staged);
+                if (received.open(QIODevice::ReadOnly) && sent.open(QIODevice::ReadOnly) &&
+                    received.readAll() == sent.readAll() && received.error() == QFile::NoError &&
+                    sent.error() == QFile::NoError) return true;
+            }
+        }
+    }
+    return fail("Proton Drive did not confirm the upload of “" + name + "”.");
 }
 
 Provider::CopyResult Provider::copyBackup(const QString &name, const QString &revision, const QString &backup)
@@ -370,7 +382,9 @@ Provider::CopyResult Provider::copyBackup(const QString &name, const QString &re
         }
         if (item.entry.name != name) continue;
         if (!source.isEmpty() || item.blocked || item.entry.revision != revision) {
-            fail("The drive no longer has a unique matching version of “" + name + "”.");
+            if (!source.isEmpty()) fail("Several items on the drive are named “" + name + "”.");
+            else if (item.blocked) fail("The drive could not identify “" + name + "” as an accessible file.");
+            else fail("The version of “" + name + "” on the drive changed before the backup finished.");
             return CopyResult::Changed;
         }
         source = item.id;

@@ -82,7 +82,7 @@ private:
     std::function<bool()> validateEditingTarget();
     bool mediaAvailableAt(const QString &id, ManuscriptEditor *editor, const QTextCursor &cursor) const;
     QString currentLocation_, footerLocation_, cloudExport_, downloading_;
-    QToolButton *cancelDownload_ = nullptr;
+    QToolButton *cancelDownload_ = nullptr, *cloudDetails_ = nullptr;
     std::function<void()> stopDownload_;
     void openFromDrive();
     void copyAddress(bool title, const QTextCursor &cursor);
@@ -138,7 +138,7 @@ private:
     void selectSession(ManuscriptSession *session, bool focus = true);
     ManuscriptSession *sessionForDialog(QWidget *dialog) const;
 
-    struct ClosedTab { QString path; int anchor, position, scroll; };
+    struct ClosedTab { QString path; int anchor, position, scroll; QJsonObject cloud; };
     Preferences &prefs_;
     CommandShortcuts *shortcuts_ = nullptr;
     QTabWidget *tabs_ = nullptr;

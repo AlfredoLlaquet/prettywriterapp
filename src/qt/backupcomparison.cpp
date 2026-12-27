@@ -122,12 +122,12 @@ QList<BackupDiff::Change> BackupDiff::compare(const QStringList &a, const QStrin
     return result;
 }
 
-BackupComparison::BackupComparison(ManuscriptEditor *editor, DocumentStore *store)
-    : QDialog(editor), editor_(editor), store_(store)
+BackupComparison::BackupComparison(ManuscriptEditor *editor, DocumentStore *store, const QString &driveCopy)
+    : QDialog(editor), editor_(editor), store_(store), driveCopy_(driveCopy)
 {
-    setAttribute(Qt::WA_DeleteOnClose);
+    setAttribute(Qt::WA_DeleteOnClose, driveCopy_.isEmpty());
     setObjectName("backupComparisonDialog");
-    setWindowTitle(tr("Compare with Startup Backup"));
+    setWindowTitle(driveCopy_.isEmpty() ? tr("Compare with Startup Backup") : tr("Compare with Drive"));
     auto *layout = new QVBoxLayout(this);
     summary_ = new QLabel(this);
     summary_->setWordWrap(true);
@@ -156,7 +156,7 @@ BackupComparison::BackupComparison(ManuscriptEditor *editor, DocumentStore *stor
         columns->addWidget(widget);
         return view;
     };
-    beforeView_ = column(tr("Startup &backup"), QStringLiteral("startupBackup"));
+    beforeView_ = column(driveCopy_.isEmpty() ? tr("Startup &backup") : tr("Copy on the &drive"), QStringLiteral("startupBackup"));
     afterView_ = column(tr("Current &manuscript"), QStringLiteral("currentManuscript"));
     layout->addWidget(columns, 2);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
@@ -167,6 +167,7 @@ BackupComparison::BackupComparison(ManuscriptEditor *editor, DocumentStore *stor
     next_->setToolTip(tr("Next change (F3)"));
     connect(previous_, &QPushButton::clicked, this, [this] { changes_->setCurrentRow(changes_->currentRow() - 1); });
     connect(next_, &QPushButton::clicked, this, [this] { changes_->setCurrentRow(changes_->currentRow() + 1); });
+    if (!driveCopy_.isEmpty()) reload->hide();
     connect(reload, &QPushButton::clicked, this, &BackupComparison::refresh);
     auto key = [this](const QKeySequence &sequence, QPushButton *button) {
         auto *shortcut = new QShortcut(sequence, this);
@@ -189,7 +190,7 @@ void BackupComparison::refresh()
     ranges_.clear();
     before_.clear();
     after_.clear();
-    const QString path = store_->backupPath();
+    const QString path = driveCopy_.isEmpty() ? store_->backupPath() : driveCopy_;
     QFile file(path);
     if (path.isEmpty()) {
         summary_->setText(tr("This manuscript has no startup backup. A backup is made when you open an existing file with startup backups enabled."));
@@ -209,10 +210,17 @@ void BackupComparison::refresh()
         summary_->setText(ranges_.isEmpty() ? tr("No paragraph changes since %1.").arg(QFileInfo(path).fileName())
                                              : (ranges_.size() == 1 ? tr("One changed passage since %1.").arg(QFileInfo(path).fileName())
                                                 : tr("%1 changed passages since %2.").arg(ranges_.size()).arg(QFileInfo(path).fileName())));
+        if (!driveCopy_.isEmpty()) {
+            const auto count = ranges_.isEmpty() ? tr("The text is identical.") :
+                tr("Changed passages: %1.").arg(ranges_.size());
+            summary_->setText(count + tr(" The left pane shows the drive at the time of comparison. "
+                "The right pane shows this tab. Use File → Save As with another name to keep both. "
+                "This comparison covers the manuscript text only."));
+        }
         for (const auto &r : ranges_) {
             if (!r.oldCount) changes_->addItem(tr("Added at manuscript line %1").arg(location(r.newStart, r.newCount)));
-            else if (!r.newCount) changes_->addItem(tr("Removed from backup line %1").arg(location(r.oldStart, r.oldCount)));
-            else changes_->addItem(tr("Backup %1  →  Manuscript %2").arg(location(r.oldStart, r.oldCount), location(r.newStart, r.newCount)));
+            else if (!r.newCount) changes_->addItem(tr("Removed from original line %1").arg(location(r.oldStart, r.oldCount)));
+            else changes_->addItem(tr("Original %1  →  Manuscript %2").arg(location(r.oldStart, r.oldCount), location(r.newStart, r.newCount)));
         }
     }
     if (ranges_.isEmpty()) display(-1);

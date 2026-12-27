@@ -1,6 +1,18 @@
 #include <memory>
 #include <QEventLoop>
 #include <QElapsedTimer>
+#include <QCloseEvent>
+#include <QDialog>
+#include <QSystemTrayIcon>
+#include <QMap>
+#include <QLabel>
+#include <QProgressBar>
+#include <QVBoxLayout>
+#include <QPlainTextEdit>
+#include <QDialogButtonBox>
+#include <QPushButton>
+#include <QDesktopServices>
+#include <QUrl>
 #include "cloudstorage.h"
 #include "cloudpreferences.h"
 #include "preferences.h"
@@ -35,7 +47,7 @@ bool connected(Preferences &prefs)
 }
 
 namespace {
-QHash<QString, QString> messages, backupMessages;
+QHash<QString, QString> messages, backupMessages, failures, backupFailures;
 QString backupFolder(const QString &path) { return directory(path) + "/.pw-backups"; }
 using Job = std::function<bool(Provider &, QString &)>;
 using Done = std::function<void(const Account &, const QString &)>;
@@ -60,10 +72,10 @@ public:
     {
         transfers.setMaxThreadCount(1);
         auto *retry = new QTimer(this);
-        connect(retry, &QTimer::timeout, this, [this] { resume(); });
+        connect(retry, &QTimer::timeout, this, [this] { if (!finishing) resume(); });
         retry->start(60000);
         auto *watch = new QTimer(this);
-        connect(watch, &QTimer::timeout, this, [this] { settingsChanged(); });
+        connect(watch, &QTimer::timeout, this, [this] { if (!finishing) settingsChanged(); });
         watch->start(2500);
     }
 
@@ -74,10 +86,15 @@ public:
         transfers.waitForDone();
     }
 
-    void post(Account account, Job work, Done done, bool interactive = false, bool allowMissing = false, std::shared_ptr<std::atomic_bool> canceled = {})
+    void post(Account account, Job work, Done done, bool interactive = false, bool allowMissing = false,
+              std::shared_ptr<std::atomic_bool> canceled = {}, QString operation = {})
     {
         const auto token = generation.load();
-        transfers.start([this, token, account, work, done, interactive, allowMissing, canceled] {
+        const int id = ++nextId;
+        if (operation.isEmpty()) operation = tr("Contacting %1").arg(account.provider);
+        queue[id] = operation + " — " + account.provider + " / " + account.folder;
+        transfers.start([this, token, account, work, done, interactive, allowMissing, canceled, id] {
+            running(id);
             QString error;
             Provider drive(account);
             drive.setCancellationCheck([this, token, canceled] {
@@ -90,7 +107,9 @@ public:
             else if (token != generation.load()) error = tr("The drive was disconnected.");
             else if (!work(drive, error) && error.isEmpty()) error = drive.error().isEmpty()
                     ? tr("Could not complete the transfer. Try again.") : drive.error();
-            QMetaObject::invokeMethod(this, [this, token, done, details = drive.account(), error] {
+            QMetaObject::invokeMethod(this, [this, token, done, details = drive.account(), error, id] {
+                queue.remove(id);
+                detail.clear();
                 done(details, token == generation.load() ? error : tr("The drive was disconnected."));
             }, Qt::QueuedConnection);
         });
@@ -104,6 +123,87 @@ public:
         }
     }
 
+    void running(int id)
+    {
+        QMetaObject::invokeMethod(this, [this, id] {
+            activeJob = id;
+            detail.clear();
+        }, Qt::QueuedConnection);
+    }
+
+    QString activity() const
+    {
+        return queue.contains(activeJob) ? queue.value(activeJob) : queue.first();
+    }
+
+    Progress progress()
+    {
+        return [this](const QString &step) {
+            QMetaObject::invokeMethod(this, [this, step] { detail = step; }, Qt::QueuedConnection);
+        };
+    }
+
+    void report(const QString &text)
+    {
+        if (text.isEmpty()) return;
+        auto &settings = prefs.settings();
+        auto notes = settings.value("cloud/reports").toStringList();
+        if (!notes.contains(text)) notes.append(text);
+        settings.setValue("cloud/reports", notes);
+        settings.sync();
+        if (!finishing) QTimer::singleShot(0, this, [this] {
+            if (!finishing && QApplication::activeWindow()) showReport(prefs, QApplication::activeWindow());
+        });
+    }
+
+    void tidy(const QString &path, bool previous = false)
+    {
+        if (!previous && (!closing.contains(path) || sending.contains(path) || downloading.contains(path))) return;
+        for (const auto &ticket : copying) if (ticket.startsWith(backupFolder(path) + "/")) return;
+        closing.remove(path);
+        owned.remove(path);
+        retried.remove(path);
+        forgetCopy(prefs, path);
+        auto reason = problem(path);
+        if (!reason.isEmpty() && QFileInfo::exists(pending(path)))
+            reason = tr("The upload of %1 to %2 did not finish.").arg(QFileInfo(path).fileName(),
+                readRecord(path)["provider"].toString());
+        const bool emergency = unscheduled.remove(path) || QFileInfo::exists(pending(path));
+        const bool preserveBackup = backupFailures.contains(path);
+        if (emergency || !failures.value(path).isEmpty()) messages.remove(path);
+        failures.remove(path);
+        backupMessages.remove(path);
+        backupFailures.remove(path);
+        const auto owner = connected(prefs) ? current(prefs) : Account{};
+        const int id = ++nextId;
+        const auto ref = readRecord(path);
+        const auto provider = ref["provider"].toString();
+        queue[id] = (previous ? tr("Checking earlier copies of %1") : tr("Finishing %1"))
+                       .arg(QFileInfo(path).fileName()) + " — " + provider + " / " + ref["folder"].toString();
+        transfers.start([this, id, path, owner, previous, emergency, preserveBackup, reason, step = progress()] {
+            running(id);
+            Retirement result;
+            if (previous || emergency) result = retire(path, previous, owner, step);
+            else {
+                result.removed = clearTemporary(path);
+                if (!result.removed) result.report = tr("Check %1. Pretty Writer found files it could not safely remove.").arg(directory(path));
+            }
+            QMetaObject::invokeMethod(this, [this, id, path, result, reason, preserveBackup] {
+                queue.remove(id);
+                detail.clear();
+                if (result.removed && prefs.settings().value("session/last-document").toUrl().toLocalFile() == path)
+                    prefs.settings().remove("session/last-document");
+                if (!result.localFile.isEmpty() && finishing) {
+                    const QFileInfo saved(result.localFile);
+                    emergencyFolders << (saved.isDir() ? saved.absoluteFilePath() : saved.absolutePath());
+                }
+                if (!result.report.isEmpty() || preserveBackup)
+                    report((reason.isEmpty() ? QString() : reason + "\n") + result.report);
+                notify();
+            }, Qt::QueuedConnection);
+        }, previous ? -1 : 0);
+    }
+
     void copyBackup(const QString &path, const QString &name)
     {
         const auto ticket = backupFolder(path) + "/" + name;
@@ -111,7 +211,8 @@ public:
         const auto owner = current(prefs);
         const auto record = readRecord(path);
         if (!connected(prefs) || !belongs(record, owner)) {
-            backupMessages[path] = tr("Backup saved locally. Reconnect the original drive to copy the manuscript there.");
+            backupFailures[path] = tr("The startup backup could not be made. Reconnect the original drive.");
+            backupMessages[path] = backupFailures[path];
             notify();
             return;
         }
@@ -120,19 +221,36 @@ public:
         const auto revision = QString::fromUtf8(marker.readAll());
         const auto source = QFileInfo(path).fileName();
         copying.insert(ticket);
+        backupFailures.remove(path);
         backupMessages[path] = tr("Backing up %1 on %2…").arg(source, owner.provider);
         notify();
-        post(owner, [source, revision, name, ticket](Provider &drive, QString &error) {
-            const auto result = drive.copyBackup(source, revision, name);
-            if (result == Provider::CopyResult::Failed) {
-                error = tr("%1 Pretty Writer will retry the backup.").arg(drive.error());
-                return false;
+        const auto original = directory(path) + "/" + name;
+        const auto hash = record["uploaded"].toObject().value(source).toString();
+        post(owner, [source, revision, name, ticket, original, hash](Provider &drive, QString &error) {
+            if (drive.copyBackup(source, revision, name) != Provider::CopyResult::Copied) {
+                error = drive.error();
+                // The original may have changed, or a previous request may
+                // have succeeded without a reply. Never overwrite a backup.
+                QTemporaryDir check;
+                if (!check.isValid()) return false;
+                const auto received = check.filePath("backup");
+                auto matches = [&](const QString &file) {
+                    QFile input(file);
+                    return input.open(QIODevice::ReadOnly) && fingerprint(input.readAll()) == hash
+                        && input.error() == QFile::NoError;
+                };
+                if (!matches(original)) return false;
+                if (!drive.download(name, received)) {
+                    if (!drive.upload(name, original, {}) || !drive.download(name, received)) return false;
+                }
+                if (!matches(received)) return false;
+                error.clear();
             }
             if (!QFile::remove(ticket)) {
                 error = tr("Could not clear the backup request for %1. Check the drive.").arg(name);
                 return false;
             }
-            return result == Provider::CopyResult::Copied;
+            return true;
         }, [this, path, ticket, name](const Account &details, const QString &error) {
             copying.remove(ticket);
             if (error.isEmpty()) {
@@ -142,35 +260,38 @@ public:
                     if (backupMessages.value(path) == confirmation) { backupMessages.remove(path); notify(); }
                 });
             } else {
-                backupMessages[path] = tr("Local backup kept. %1").arg(error);
+                backupFailures[path] = tr("The drive did not confirm the startup backup. %1").arg(error);
+                backupMessages[path] = backupFailures[path];
                 prefs.settings().setValue("cloud/status", backupMessages[path]);
             }
+            tidy(path);
             notify();
-        });
+        }, false, false, {}, tr("Creating a backup of %1").arg(source));
     }
 
     void send(const QString &path)
     {
-        if (sending.contains(path)) return;
+        if (sending.contains(path) || !owned.contains(path)) return;
         QFile marker(pending(path));
         if (!marker.open(QIODevice::ReadOnly)) return;
         const auto ticket = marker.readAll();
         const auto owner = current(prefs);
         if (!connected(prefs) || !belongs(readRecord(path), owner)) {
-            messages[path] = tr("Saved on this computer. Reconnect the original drive to finish uploading.");
+            failures[path] = messages[path] = tr("Upload paused. Reconnect the original drive or use Save As to save elsewhere.");
             notify();
             return;
         }
         QFile conflict(directory(path) + "/.pw-conflict");
         if (conflict.open(QIODevice::ReadOnly)) {
-            messages[path] = QString::fromUtf8(conflict.readAll());
+            failures[path] = messages[path] = QString::fromUtf8(conflict.readAll());
             notify();
             return;
         }
         sending.insert(path);
+        failures.remove(path);
         messages[path] = tr("Uploading %1 to %2…").arg(QFileInfo(path).fileName(), owner.provider);
         notify();
-        post(owner, [path](Provider &drive, QString &error) { return sendCopy(drive, path, error); },
+        post(owner, [path, step = progress()](Provider &drive, QString &error) { return sendCopy(drive, path, error, step); },
              [this, path, ticket](const Account &details, const QString &error) {
             sending.remove(path);
             QFile marker(pending(path));
@@ -184,22 +305,35 @@ public:
                 });
             } else if (!latest && QFileInfo::exists(pending(path))) {
                 send(path);
+                tidy(path);
                 return;
             } else {
-                messages[path] = tr("%1 is saved on this computer. %2").arg(QFileInfo(path).fileName(),
-                    error.isEmpty() ? tr("Could not clear the pending upload.") : error);
+                const bool conflict = QFileInfo::exists(directory(path) + "/.pw-conflict");
+                failures[path] = messages[path] = conflict ? error :
+                    tr("Upload of %1 to %2 is unconfirmed. %3 Use Save As to save elsewhere.").arg(
+                        QFileInfo(path).fileName(), details.provider,
+                        error.isEmpty() ? tr("Could not clear the pending upload.") : error);
                 if (connected(prefs)) prefs.settings().setValue("cloud/status", messages[path]);
             }
+            if (closing.contains(path) && !error.isEmpty() && !retried.contains(path)) {
+                retried.insert(path);
+                send(path);
+            }
+            tidy(path);
             notify();
-        });
+        }, false, false, {}, tr("Uploading %1").arg(QFileInfo(path).fileName()));
     }
 
     void resume()
     {
         if (!connected(prefs)) return;
         const auto account = current(prefs);
-        for (const auto &folder : QDir(root()).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
-            const QString dir = root() + folder + "/";
+        // Old working folders are checked separately. They must never be
+        // replayed as current uploads when the account reconnects.
+        const auto active = owned;
+        for (const auto &path : active) {
+            if (closing.contains(path)) continue;
+            const QString dir = directory(path) + "/";
             const bool upload = QFileInfo::exists(dir + ".pw-pending");
             const QDir backups(dir + ".pw-backups");
             const auto waiting = backups.entryList(QDir::Files | QDir::NoSymLinks);
@@ -274,18 +408,24 @@ public:
             if (!error.isEmpty()) {
                 retryAfter = QDateTime::currentMSecsSinceEpoch() + 60000;
                 s.setValue("cloud/status", error);
+                if (finishing) report(tr("Could not save your settings on the drive. %1").arg(error));
                 return;
             }
             s.setValue(key, fingerprint(incoming->isEmpty() ? local : portableSettings(s)));
             s.sync();
             initial = false;
-        });
+        }, false, false, {}, tr("Checking Pretty Writer settings"));
     }
 
     Preferences &prefs;
     QThreadPool transfers;
     std::atomic<int> generation{0};
-    QSet<QString> sending, copying;
+    QSet<QString> sending, copying, downloading, owned, closing, retried, unscheduled;
+    QMap<int, QString> queue;
+    int nextId = 0, activeJob = 0;
+    QStringList emergencyFolders;
+    QString detail;
+    bool finishing = false;
     QList<std::pair<QPointer<QObject>, std::function<void()>>> observers;
     bool initial = true, syncing = false;
     qint64 retryAfter = 0;
@@ -314,13 +454,13 @@ void establish(Preferences &prefs, QWidget *parent, Account account, bool intera
     }, [&prefs, parent = QPointer<QWidget>(parent), interactive, missing, token](const Account &a, const QString &error) {
         auto &s = prefs.settings();
         auto &jobs = manager(prefs);
-        if (jobs.generation.load() != token) return;
+        if (jobs.generation.load() != token || jobs.finishing) return;
         s.setValue("cloud/busy", false);
         if (!error.isEmpty()) {
             s.setValue("cloud/status", QObject::tr("Connection failed. %1").arg(error));
             if (interactive) s.setValue("cloud/connected", false);
             else QTimer::singleShot(60000, &jobs, [&prefs, token] {
-                if (connected(prefs) && manager(prefs).generation.load() == token)
+                if (connected(prefs) && !manager(prefs).finishing && manager(prefs).generation.load() == token)
                     establish(prefs, nullptr, current(prefs), false, false);
             });
             return;
@@ -365,25 +505,178 @@ void observe(Preferences &prefs, QObject *owner, std::function<void()> changed)
 
 void resolveConflict(const QString &path)
 {
-    // Save As succeeded. Retain the old working files for recovery but
-    // release their name so Open can retrieve the other writer’s version.
+    // Save As wrote the entire group to a different destination. A pending
+    // request for this conflicted name must not replace the drive version.
     if (!QFileInfo::exists(directory(path) + "/.pw-conflict")) return;
-    if (QFile::remove(pending(path))) messages.remove(path);
+    if (QFile::remove(pending(path))) {
+        messages.remove(path);
+        failures.remove(path);
+    }
 }
 
-void finish(Preferences &prefs)
+QString problem(const QString &path)
 {
-    if (!connected(prefs)) return;
+    QStringList problems;
+    if (failures.contains(path)) problems << failures[path];
+    if (backupFailures.contains(path)) problems << backupFailures[path];
+    return problems.join('\n');
+}
+
+void track(Preferences &prefs, const QString &path)
+{
+    manager(prefs).owned.insert(path);
+}
+
+void retirePrevious(Preferences &prefs, const QStringList &paths)
+{
     auto &jobs = manager(prefs);
+    prefs.settings().remove("cloud/copies");
+    for (const auto &path : paths)
+        if (!jobs.owned.contains(path)) jobs.tidy(path, true);
+}
+
+void release(Preferences &prefs, const QString &path)
+{
+    if (path.isEmpty() || !path.startsWith(root())) return;
+    auto &jobs = manager(prefs);
+    if (!jobs.owned.contains(path) || jobs.closing.contains(path)) return;
+    jobs.closing.insert(path);
+    if (QFileInfo::exists(pending(path)) && !jobs.sending.contains(path)) {
+        jobs.retried.insert(path);
+        jobs.send(path);
+    }
+    jobs.tidy(path);
+}
+
+void showReport(Preferences &prefs, QWidget *parent)
+{
+    auto &s = prefs.settings();
+    const auto messages = s.value("cloud/reports").toStringList();
+    if (messages.isEmpty() || !parent) return;
+    const auto window = parent->window();
+    auto *dialog = window->findChild<QDialog *>("cloudReport");
+    if (!dialog) {
+        dialog = new QDialog(window);
+        dialog->setObjectName("cloudReport");
+        dialog->setWindowTitle(QObject::tr("Where Pretty Writer saved your files"));
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        auto *layout = new QVBoxLayout(dialog);
+        auto *body = new QPlainTextEdit(dialog);
+        body->setObjectName("savedFiles");
+        body->setReadOnly(true);
+        layout->addWidget(body);
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
+        layout->addWidget(buttons);
+        QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::accept);
+        QObject::connect(dialog, &QDialog::accepted, &s, [&s, body] {
+            if (s.value("cloud/reports").toStringList().join("\n\n") == body->toPlainText())
+                s.remove("cloud/reports");
+        });
+        dialog->resize(580, 280);
+    }
+    dialog->findChild<QPlainTextEdit *>("savedFiles")->setPlainText(messages.join("\n\n"));
+    dialog->show();
+    dialog->raise();
+}
+
+namespace {
+class FinishingWindow final : public QWidget {
+public:
+    FinishingWindow() : QWidget(nullptr, Qt::Dialog | Qt::CustomizeWindowHint | Qt::WindowTitleHint)
+    {
+        setObjectName("finishingCloudTransfers");
+        setAttribute(Qt::WA_QuitOnClose, false);
+        setWindowTitle(tr("Closing Pretty Writer"));
+        setWindowModality(Qt::ApplicationModal);
+        auto *layout = new QVBoxLayout(this);
+        layout->setContentsMargins(24, 20, 24, 20);
+        layout->setSpacing(12);
+        auto *heading = new QLabel(tr("Finishing your cloud transfers"), this);
+        auto font = heading->font();
+        font.setBold(true);
+        heading->setFont(font);
+        layout->addWidget(heading);
+        for (auto *label : {&activity, &counts}) {
+            label->setTextFormat(Qt::PlainText);
+            label->setWordWrap(true);
+            layout->addWidget(label);
+        }
+        layout->addWidget(&bar);
+        auto *note = new QLabel(tr("Pretty Writer will close automatically when it has finished."), this);
+        note->setWordWrap(true);
+        layout->addWidget(note);
+        setFixedWidth(490);
+    }
+    void updateStatus(const Transfers &jobs, int elapsed)
+    {
+        if (jobs.queue.isEmpty()) return;
+        const auto task = jobs.activity();
+        activity.setText(task + (jobs.detail.isEmpty() || task.startsWith(jobs.detail + " — ")
+            ? QString() : "\n" + jobs.detail));
+        counts.setText(tr("Operations remaining: %1     Time elapsed: %2 min %3 sec")
+            .arg(jobs.queue.size()).arg(elapsed / 60).arg(elapsed % 60));
+        bar.setRange(0, 0);
+        adjustSize();
+    }
+protected:
+    void closeEvent(QCloseEvent *event) override { event->ignore(); }
+private:
+    QLabel activity, counts;
+    QProgressBar bar;
+};
+}
+
+void finish(Preferences &prefs, bool exiting)
+{
+    auto &jobs = manager(prefs);
+    if (jobs.finishing) return;
+    jobs.finishing = true;
     jobs.settingsChanged();
+    if (exiting) {
+        const auto files = jobs.owned;
+        for (const auto &path : files) release(prefs, path);
+    }
     QElapsedTimer clock;
     clock.start();
-    // Give a final save time to finish. A slow or unreachable drive must
-    // never prevent quitting. The durable queue will resume on startup.
-    while ((!jobs.sending.isEmpty() || !jobs.copying.isEmpty() || jobs.syncing) && clock.elapsed() < 5000) {
-        jobs.transfers.waitForDone(50);
-        QCoreApplication::sendPostedEvents(&jobs, QEvent::MetaCall);
+    // Waiting includes completion callbacks. They can enqueue a newer save
+    // or an ordinary copy after a failed transfer.
+    if (!jobs.queue.isEmpty()) {
+        FinishingWindow window;
+        window.updateStatus(jobs, 0);
+        window.show();
+        int elapsed = -1;
+        QString lastStep;
+        while (!jobs.queue.isEmpty()) {
+            const int seconds = int(clock.elapsed() / 1000);
+            const auto step = jobs.activity() + jobs.detail;
+            if (seconds != elapsed || step != lastStep) {
+                window.updateStatus(jobs, seconds);
+                elapsed = seconds;
+                lastStep = step;
+            }
+            // Qt may have already stopped the main event loop. Keep painting
+            // and deliver worker replies without admitting another edit.
+            QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+            jobs.transfers.waitForDone(25);
+        }
     }
+    if (!exiting) { jobs.finishing = false; jobs.emergencyFolders.clear(); return; }
+    const auto notes = prefs.settings().value("cloud/reports").toStringList();
+    if (!notes.isEmpty() && QSystemTrayIcon::isSystemTrayAvailable()) {
+        QSystemTrayIcon tray(QApplication::windowIcon());
+        tray.show();
+        tray.showMessage(QObject::tr("Pretty Writer — check your files"), notes.join("\n\n"),
+                         QSystemTrayIcon::Warning);
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+    }
+    // A desktop may have no notification area. Reveal the saved files
+    // without holding the editor open for an acknowledgment.
+    if (!jobs.emergencyFolders.isEmpty()) {
+        const auto first = jobs.emergencyFolders.first();
+        const auto dir = jobs.emergencyFolders.size() == 1 ? first : QFileInfo(first).absolutePath();
+        QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+    }
+    prefs.settings().sync();
 }
 
 void start(Preferences &prefs)
@@ -439,16 +732,15 @@ void backUpOnDrive(Preferences &prefs, const QString &path, const QString &local
     if (revision.isEmpty() || !file.open(QIODevice::ReadOnly) ||
         fingerprint(file.readAll()) != record["uploaded"].toObject().value(source).toString() ||
         file.error() != QFile::NoError) {
-        backupMessages[path] = QObject::tr("Backup saved locally. This version hasn’t been confirmed on the drive.");
+        backupFailures[path] = backupMessages[path] = QObject::tr("The drive has not confirmed this version. The startup backup is temporary.");
         jobs.notify();
         return;
     }
-    // Keep the original revision across restarts. A later save must never be
-    // copied under the name of an earlier startup backup.
+    // Never use a later revision for the startup backup.
     QSaveFile marker(backupFolder(path) + "/" + name);
     if (!QDir().mkpath(backupFolder(path)) || !marker.open(QIODevice::WriteOnly) ||
         marker.write(revision) != revision.size() || !marker.commit()) {
-        backupMessages[path] = QObject::tr("Backup saved locally. Could not queue the drive copy.");
+        backupFailures[path] = backupMessages[path] = QObject::tr("Could not request the startup backup on the drive.");
         jobs.notify();
         return;
     }
@@ -459,13 +751,16 @@ void published(Preferences &prefs, const QString &path)
 {
     if (!isCloud(path) || readRecord(path)["name"].toString() != QFileInfo(path).fileName()) return;
     auto &jobs = manager(prefs);
+    jobs.owned.insert(path);
     QSaveFile marker(pending(path));
     const auto ticket = QUuid::createUuid().toByteArray();
     if (!marker.open(QIODevice::WriteOnly) || marker.write(ticket) != ticket.size() || !marker.commit()) {
-        messages[path] = QObject::tr("Only the local copy was saved. Could not queue the upload. %1").arg(marker.errorString());
+        jobs.unscheduled.insert(path);
+        failures[path] = messages[path] = QObject::tr("Could not start the upload. %1 Use Save As to keep your edits.").arg(marker.errorString());
         jobs.notify();
         return;
     }
+    jobs.unscheduled.remove(path);
     rememberCopy(prefs, path);
     jobs.send(path);
 }
@@ -475,15 +770,21 @@ std::function<void()> downloadManuscript(Preferences &prefs, const QString &path
 {
     const auto account = current(prefs);
     auto stopped = std::make_shared<std::atomic_bool>(false);
-    manager(prefs).post(account, [path](Provider &drive, QString &error) {
+    auto &jobs = manager(prefs);
+    jobs.downloading.insert(path);
+    jobs.post(account, [path](Provider &drive, QString &error) {
         if (!belongs(readRecord(path), drive.account())) {
             error = QObject::tr("The drive or manuscript folder changed. Open the manuscript again.");
             return false;
         }
         return loadManuscript(drive, path, error);
-    }, [stopped, finished](const Account &, const QString &error) {
-        finished(!stopped->load() && error.isEmpty(), stopped->load() ? QString() : error);
-    }, false, false, stopped);
+    }, [stopped, finished, &jobs, path](const Account &, const QString &error) {
+        jobs.downloading.remove(path);
+        const bool ok = !stopped->load() && error.isEmpty() && !jobs.finishing;
+        if (!ok) jobs.closing.insert(path);
+        if (!jobs.finishing) finished(ok, stopped->load() ? QString() : error);
+        jobs.tidy(path);
+    }, false, false, stopped, QObject::tr("Downloading %1").arg(QFileInfo(path).fileName()));
     return [stopped] { stopped->store(true); };
 }
 

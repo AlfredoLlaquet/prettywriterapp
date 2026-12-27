@@ -1,4 +1,5 @@
 #include "cloudstorage.h"
+#include "backupcomparison.h"
 #include "mainwindow.h"
 #include "commandshortcuts.h"
 #include "manuscriptsession.h"
@@ -192,6 +193,23 @@ MainWindow::MainWindow(Preferences &preferences, QWidget *parent)
         downloading_ = tr("Canceling download…");
         updateFooter();
     });
+    cloudDetails_ = new QToolButton(this);
+    cloudDetails_->setObjectName("cloudDetails");
+    cloudDetails_->setText(tr("Cloud details…"));
+    cloudDetails_->setAutoRaise(true);
+    cloudDetails_->setMaximumHeight(status_->sizeHint().height());
+    footer_->addWidget(cloudDetails_, 0, 4);
+    cloudDetails_->hide();
+    connect(cloudDetails_, &QToolButton::clicked, this, [this] {
+        if (!active_) return;
+        auto tab = QPointer<ManuscriptSession>(active_);
+        Cloud::showDetails(prefs_, this, path(), [tab](const QString &copy) {
+            if (!tab) return;
+            BackupComparison comparison(tab->editor_, tab->store_, copy);
+            comparison.refresh();
+            comparison.exec();
+        });
+    });
     layout->addLayout(footer_);
 
     buildMenu();
@@ -319,6 +337,7 @@ void MainWindow::fitFooter()
 {
     if (!footerLocation_.isEmpty()) {
         const auto room = qMax(0, width() - mode_->sizeHint().width() - 28
+                                 - (cloudDetails_->isHidden() ? 0 : cloudDetails_->sizeHint().width())
                                  - (cancelDownload_->isHidden() ? 0 : cancelDownload_->sizeHint().width()));
         const auto label = status_->fontMetrics().elidedText(footerLocation_, Qt::ElideMiddle, room);
         status_->setText(label);
@@ -343,15 +362,15 @@ void MainWindow::openFromDrive()
     }
     const auto path = Cloud::chooseManuscript(prefs_, this, [](const QString &file) { return findOpen(file) != nullptr; });
     if (path.isEmpty()) return;
-    // Open tabs, pending saves and offline copies already have their file.
+    // An explicit offline selection is the only result that already exists.
     if (QFileInfo::exists(path)) { openDocumentInTab(path); return; }
     downloading_ = tr("Downloading %1…").arg(QFileInfo(path).fileName());
     cancelDownload_->setEnabled(true);
     cancelDownload_->show();
     updateFooter();
-    stopDownload_ = Cloud::downloadManuscript(prefs_, path, [this, guard = QPointer<MainWindow>(this), path]
+    stopDownload_ = Cloud::downloadManuscript(prefs_, path, [this, guard = QPointer<MainWindow>(this), path, settings = &prefs_]
                                               (bool ok, const QString &error) {
-        if (!guard) return;
+        if (!guard) { Cloud::release(*settings, path); return; }
         stopDownload_ = {};
         downloading_.clear();
         cancelDownload_->hide();
@@ -360,13 +379,15 @@ void MainWindow::openFromDrive()
             if (!error.isEmpty()) showNotice(error);
             return;
         }
-        const auto existing = Cloud::workingPath(prefs_, QFileInfo(path).fileName());
-        if (!existing.isEmpty() && (findOpen(existing) || QFileInfo::exists(Cloud::directory(existing) + "/.pw-pending"))) {
-            openDocumentInTab(existing);
-            return;
-        }
+        const auto old = Cloud::workingPath(prefs_, QFileInfo(path).fileName());
+        const auto other = findOpen(old);
+        if (!openDocumentInTab(path)) { Cloud::release(prefs_, path); return; }
         Cloud::rememberCopy(prefs_, path);
-        openDocumentInTab(path);
+        if (other) {
+            other->showNotice(tr("This is the earlier tab. The current drive copy opened separately. "
+                                 "Use Cloud details to compare them or Save As to keep both."));
+            showNotice(tr("Opened the current copy from the drive. The earlier tab remains open."));
+        }
     });
 }
 
@@ -418,11 +439,14 @@ void MainWindow::updateFooter()
     if (!s) return;
     const bool hint = activityMessage_.isEmpty() && !s->synonymHint_.isEmpty() && s->statusMessage_ == s->synonymHint_;
     status_->setPalette(hint ? EditorColors::statusHintPalette(status_->parentWidget()->palette()) : QPalette());
-    const bool saveNotice = (s->savedFeedback_.isActive() && s->store_->status() == "Saved")
+    const bool cloud = !s->cloudProvider_.isEmpty();
+    const bool saveNotice = (!cloud && s->savedFeedback_.isActive() && s->store_->status() == "Saved")
         || s->store_->status().contains("failed") || s->store_->status().contains("paused");
     const bool ordinary = !saveNotice && activityMessage_.isEmpty() && !hint && !s->commandPending() &&
         !s->editor_->viSelectionActive() && s->statusMessage_ == s->store_->status();
-    auto transfer = Cloud::message(s->path());
+    cloudDetails_->setVisible(cloud);
+    const auto problem = Cloud::problem(s->path());
+    auto transfer = problem.isEmpty() ? Cloud::message(s->path()) : tr("Check Cloud details");
     if (!cloudExport_.isEmpty()) {
         const auto status = Cloud::message(cloudExport_);
         if (status.isEmpty()) cloudExport_.clear();
@@ -433,7 +457,8 @@ void MainWindow::updateFooter()
                               !s->commandPending() && !s->editor_->viSelectionActive() &&
                               s->statusMessage_ == s->store_->status() && s->saveProblem_.isEmpty();
     footerLocation_ = showTransfer ? transfer.simplified() : ordinary ? currentLocation_ : QString();
-    const auto message = activityMessage_.isEmpty() ? s->statusMessage_ : activityMessage_;
+    auto message = activityMessage_.isEmpty() ? s->statusMessage_ : activityMessage_;
+    if (cloud && message == "Saved") message = transfer.isEmpty() ? currentLocation_ : transfer;
     status_->setAccessibleName(footerLocation_.isEmpty() ? message : footerLocation_);
     if (footerLocation_.isEmpty()) {
         status_->setText(message);
@@ -442,6 +467,7 @@ void MainWindow::updateFooter()
     const QString backup = s->store_->backupPath();
     status_->setToolTip(!footerLocation_.isEmpty() ? footerLocation_ : backup.isEmpty() ? s->path() : s->path() + tr("\nStartup backup: ") + backup);
     QStringList notices;
+    if (!problem.isEmpty()) notices << problem;
     if (!s->saveProblem_.isEmpty()) notices << s->saveProblem_;
     if (!s->noticeMessage_.isEmpty()) notices << s->noticeMessage_;
     notice_->setText(notices.join(u'\n'));

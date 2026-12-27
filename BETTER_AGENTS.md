@@ -4,6 +4,22 @@ In this file, the agents must maintain the change history, record the decisions 
 
 The latest release is [0.9.1](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.1). Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
 
+## Pretty Writer™ 0.10.0 · December 27, 2026
+
+### Cloud manuscripts and file map
+
+- `src/qt/cloudfiles.cpp` uses a private temporary directory per open manuscript. The account, folder and name identify the drive document. `preferences.cpp`, `application.cpp`, `workspacestate.cpp`, `manuscripttabs.cpp` and `manuscriptsession.cpp` restore the document from that identity. Keep daily counts independent of the temporary name. A local manuscript still uses its ordinary path.
+- `clouddialogs.cpp`, `mainwindow.cpp` and `mainwindow.h` fetch the drive version even when an earlier tab is open. An offline choice must be explicit. Cloud details shows both locations and the full transfer status. `backupcomparison.cpp` and its header also support a read-only comparison with a new download.
+- `cloudstorage.cpp` and `cloudstorage.h` coordinate uploads, server backups, progress, close and recovery. `fileconversion.cpp` releases temporary export files. Wait for the final request and its completion callback, including any later save. Show the operation, location, count and elapsed time during shutdown. Never abandon a transfer because a timer elapsed. `cloudprovider.cpp` checks skipped Proton Drive uploads for identical contents. `cloudgoogle.cpp` limits sign-in separately from transfers.
+- `cloudrecovery.cpp` handles folders left by earlier versions and interrupted sessions. Never replay a stale upload over a live manuscript. Verify the account and compare contents. Put different files in a separate recovery folder on the drive and check the downloads. If that fails, make and check ordinary files in Documents or the home folder. Keep the originals if those checks fail. Reject links and unfamiliar directory contents. Record the destination for the next launch if the editor is closing.
+- `tests/qt/test-cloudprovider.cpp` and `cloudqueue.h` provide isolated provider tests. Keep all simulated accounts, working folders and fallback destinations inside the fixture. The [release notes](packaging/release/changes/0.10.0.md), `src/qt/buildinfo.h`, the OpenBSD port recipe and checksum, and the cloud and backup sections in the reader guide cover this release.
+
+### Verification before publication
+
+The Debian 13 QEMU desktop passed the cloud, window, storage, manuscript options, writing, conversion and application smoke tests. The simulated drive exercised a lost reply, an upload interrupted by a conflicting edit, a rejected save, a delayed save, an earlier working folder with different files, and a link that prevents removal. Quitting from the File menu during an upload displayed the buttonless progress window. The final edit reached the simulated drive before the process ended. Live account sign-in and network behavior remain unverified.
+
+Run **Manuscript regression tests** and **Publish desktop installers** manually on the same candidate commit. The installer workflow requires a successful manuscript run before it publishes. Check all six packages, library sources, the checksum list and the immutable tag. Record both runs and the tested commit here. Update the download and source links in the reader guide only after verification, then advance the default branch without rewriting history.
+
 ## Pretty Writer™ 0.9.1 · December 24, 2026
 
 ### Changes and file map

@@ -13,7 +13,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTemporaryDir>
-#include <QUuid>
+
 
 namespace Cloud {
 namespace {
@@ -74,18 +74,25 @@ bool revisions(const QList<Entry> &entries, const QStringList &names, QJsonObjec
 }
 }
 
-QString root()
+QString legacyRoot()
 {
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/prettywriter/cloud/";
+}
+
+QString root()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/prettywriter/temporary/";
 }
 
 QString directory(const QString &path) { return QFileInfo(path).absoluteDir().absolutePath(); }
 
 bool isCloud(const QString &path)
 {
-    if (path.isEmpty() || !path.startsWith(root())) return false;
-    return QFileInfo(path).absoluteDir().absolutePath().startsWith(root())
-        && QFileInfo::exists(directory(path) + "/.pw-record");
+    if (path.isEmpty() || (!path.startsWith(root()) && !path.startsWith(legacyRoot()))) return false;
+    const auto folder = directory(path);
+    const auto parent = QFileInfo(folder).absolutePath();
+    return (parent == QDir::cleanPath(root()) || parent == QDir::cleanPath(legacyRoot()))
+        && QFileInfo::exists(folder + "/.pw-record");
 }
 
 QString location(const QString &path)
@@ -128,15 +135,31 @@ bool writeRecord(const QString &path, const QJsonObject &record)
 
 QString workingPath(Preferences &prefs, const QString &name)
 {
-    return prefs.settings().value(key(current(prefs), name)).toString();
+    return prefs.settings().property(key(current(prefs), name).toUtf8().constData()).toString();
 }
 
 void rememberCopy(Preferences &prefs, const QString &path)
 {
     const auto record = readRecord(path);
     const Account owner{record["provider"].toString(), record["folder"].toString(), record["identity"].toString(), {}, {}};
-    prefs.settings().setValue(key(owner, QFileInfo(path).fileName()), path);
-    prefs.settings().sync();
+    prefs.settings().setProperty(key(owner, QFileInfo(path).fileName()).toUtf8().constData(), path);
+}
+
+void forgetCopy(Preferences &prefs, const QString &path)
+{
+    auto &s = prefs.settings();
+    for (const auto &name : s.dynamicPropertyNames())
+        if (name.startsWith("cloud/copies/") && s.property(name.constData()).toString() == path)
+            s.setProperty(name.constData(), {});
+}
+
+QJsonObject reference(const QString &path)
+{
+    if (!isCloud(path)) return {};
+    const auto record = readRecord(path);
+    QJsonObject ref;
+    for (const auto *key : {"provider", "identity", "folder", "name"}) ref.insert(key, record[key]);
+    return ref;
 }
 
 QString makeWorkingCopy(Preferences &prefs, const QString &name, const QList<Entry> &entries, bool manuscript)
@@ -144,14 +167,20 @@ QString makeWorkingCopy(Preferences &prefs, const QString &name, const QList<Ent
     const auto account = current(prefs);
     QJsonObject expected;
     if (!validName(name) || !revisions(entries, members(name, manuscript), expected)) return {};
-    const auto dir = root() + QUuid::createUuid().toString(QUuid::WithoutBraces);
-    if (!QDir().mkpath(dir)) return {};
-#ifndef Q_OS_WIN
-    if (!QFile::setPermissions(dir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner)) return {};
-#endif
+    const QFileInfo base(QDir::cleanPath(root()));
+    if (base.isSymLink() || base.isJunction() || !QDir().mkpath(root())) return {};
+    QTemporaryDir session(root() + name.left(48) + " - XXXXXX");
+    if (!session.isValid()) return {};
+    session.setAutoRemove(false);
+    const auto dir = session.path();
     const auto path = dir + "/" + name;
     if (!writeRecord(path, {{"name", name}, {"provider", account.provider}, {"folder", account.folder},
-                            {"identity", account.identity}, {"manuscript", manuscript}, {"versions", expected}})) return {};
+                            {"identity", account.identity}, {"manuscript", manuscript}, {"versions", expected},
+                            {"temporary", true}})) {
+        QDir().rmdir(dir);
+        return {};
+    }
+    track(prefs, path);
     return path;
 }
 
@@ -233,9 +262,9 @@ bool loadManuscript(Provider &drive, const QString &path, QString &error)
     return true;
 }
 
-// The queue survives the editor. Each successful member is recorded separately.
+// Remember each confirmed file until this tab finishes saving.
 // If a connection drops after a write, compare the remote bytes before retrying.
-bool sendCopy(Provider &drive, const QString &path, QString &error)
+bool sendCopy(Provider &drive, const QString &path, QString &error, const Progress &progress)
 {
     auto record = readRecord(path);
     const auto account = drive.account();
@@ -250,12 +279,15 @@ bool sendCopy(Provider &drive, const QString &path, QString &error)
     const bool manuscript = record["manuscript"].toBool();
     const auto files = members(name, manuscript);
     const auto dir = directory(path) + "/";
-    const QString conflict = QObject::tr("The copy of %1 on %2 changed. Your edits are safe on this computer. Use Save As to keep both versions.").arg(name, account.provider);
-    auto stopForConflict = [&] {
-        error = conflict;
-        store(dir + ".pw-conflict", conflict.toUtf8());
+    auto stopForConflict = [&](const QString &file) {
+        error = QObject::tr("Pretty Writer could not upload %1. The drive copy of %2 changed, disappeared, "
+                            "or could not be identified. Your edits are still on this computer. "
+                            "Use Cloud details to compare the text or Save As to keep both versions.")
+                    .arg(name, file);
+        store(dir + ".pw-conflict", error.toUtf8());
         return false;
     };
+    if (progress) progress(QObject::tr("Checking %1 on %2").arg(name, account.provider));
     QTemporaryDir snapshot;
     if (!snapshot.isValid()) { error = snapshot.errorString(); return false; }
     // Never mix two local saves in one upload, even when the previous
@@ -281,21 +313,24 @@ bool sendCopy(Provider &drive, const QString &path, QString &error)
     QList<Entry> entries;
     QJsonObject remote;
     if (!drive.list(entries)) return false;
-    if (!revisions(entries, files + images, remote)) return stopForConflict();
+    if (!revisions(entries, files + images, remote)) return stopForConflict(name);
     for (const auto &file : files) {
         if (remote.value(file) == versions.value(file)) continue;
         if (remote.contains(file)) {
             QByteArray bytes;
             const auto temp = snapshot.filePath(".remote-" + file);
             if (!drive.download(file, temp)) return false;
-            if (!read(temp, bytes) || (digest(bytes) != local.value(file).toString()
-                  && digest(bytes) != record["inFlight"].toObject().value(file).toString())) {
-                return stopForConflict();
-            }
-            hashes[file] = digest(bytes);
+            if (!read(temp, bytes)) return stopForConflict(file);
+            const auto actual = digest(bytes);
+            // A provider can issue a new revision for unchanged text. Compare
+            // the last confirmed bytes as well as a reply lost during upload.
+            if (actual != local.value(file).toString() && actual != hashes.value(file).toString()
+                && actual != record["inFlight"].toObject().value(file).toString())
+                return stopForConflict(file);
+            hashes[file] = actual;
             versions[file] = remote.value(file);
         } else if (local.contains(file) || !record["inFlight"].toObject().contains(file)) {
-            return stopForConflict();
+            return stopForConflict(file);
         } else {
             versions.remove(file);
             hashes.remove(file);
@@ -307,6 +342,7 @@ bool sendCopy(Provider &drive, const QString &path, QString &error)
             error = QObject::tr("Pretty Writer could not verify the local picture %1.").arg(image);
             return false;
         }
+        if (progress) progress(QObject::tr("Uploading the picture %1").arg(image));
         if (!drive.upload(image, dir + image, {})) return false;
     }
     for (const auto &file : files) {
@@ -314,6 +350,8 @@ bool sendCopy(Provider &drive, const QString &path, QString &error)
         if (local.contains(file) ? hashes.value(file) == local.value(file) && !expected.isEmpty() : expected.isEmpty()) continue;
         record["inFlight"] = QJsonObject{{file, local.value(file).toString()}};
         if (!writeRecord(path, record)) { error = QObject::tr("Could not record the pending transfer."); return false; }
+        if (progress) progress(local.contains(file) ? QObject::tr("Uploading %1").arg(file)
+                                                     : QObject::tr("Removing the old companion %1").arg(file));
         if (!local.contains(file)) {
             if (!drive.trash(file, expected)) return false;
             versions.remove(file);
@@ -323,7 +361,7 @@ bool sendCopy(Provider &drive, const QString &path, QString &error)
             QList<Entry> updated;
             QJsonObject confirmed;
             if (!drive.list(updated)) return false;
-            if (!revisions(updated, {file}, confirmed) || !confirmed.contains(file)) return stopForConflict();
+            if (!revisions(updated, {file}, confirmed) || !confirmed.contains(file)) return stopForConflict(file);
             versions[file] = confirmed.value(file);
             hashes[file] = local.value(file);
         }

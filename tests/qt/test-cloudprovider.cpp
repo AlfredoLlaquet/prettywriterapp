@@ -18,6 +18,9 @@
 #include <QDir>
 #include <QFile>
 #include <QStandardPaths>
+#include <QToolButton>
+#include <QFileInfo>
+#include <QJsonDocument>
 #include <QTemporaryDir>
 #include <cstdio>
 #include <cstdlib>
@@ -212,13 +215,16 @@ void checkDialogs(const QTemporaryDir &directory)
     writeFile(Cloud::directory(opened) + "/.pw-pending", "pending");
     steps << "Two words" << "Blocked";
     CHECK(chooseOutput(prefs, &parent, {}, {}).isEmpty());
-    qputenv("SAMPLE_MODE", "empty");
     steps << "Open";
-    CHECK(chooseManuscript(prefs, &parent, {}) == opened);
+    auto live = chooseManuscript(prefs, &parent, alreadyOpen);
+    CHECK(!live.isEmpty() && live != opened && !QFileInfo::exists(live));
+    release(prefs, live);
+    finish(prefs);
+    CHECK(!QFileInfo::exists(Cloud::directory(live)));
     CHECK(QFile::remove(Cloud::directory(opened) + "/.pw-pending"));
     qputenv("SAMPLE_MODE", "broken");
     steps << "Offline" << "Open";
-    CHECK(chooseManuscript(prefs, &parent, {}) == opened);
+    CHECK(chooseManuscript(prefs, &parent, alreadyOpen) == opened);
     qunsetenv("SAMPLE_MODE");
     CHECK(steps.isEmpty());
 }
@@ -230,6 +236,9 @@ void checkTransfers()
     QTemporaryDir directory;
     CHECK(directory.isValid());
     qputenv("XDG_DATA_HOME", directory.path().toUtf8());
+    qputenv("XDG_CONFIG_HOME", directory.path().toUtf8());
+    qputenv("XDG_CACHE_HOME", directory.path().toUtf8());
+    qputenv("HOME", directory.path().toUtf8());
     qputenv("PATH", directory.path().toUtf8());
     qunsetenv("SAMPLE_MODE");
     CHECK(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) == directory.path());

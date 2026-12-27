@@ -8,7 +8,16 @@ class QWidget;
 
 namespace Cloud {
 void start(Preferences &);
-void finish(Preferences &);
+void finish(Preferences &, bool exiting = false);
+void track(Preferences &, const QString &path);
+void release(Preferences &, const QString &path);
+void forgetCopy(Preferences &, const QString &path);
+QStringList previousCopies();
+void retirePrevious(Preferences &, const QStringList &paths);
+QJsonObject reference(const QString &path);
+QString reopen(Preferences &, QWidget *, const QJsonObject &reference, const QString &offline = {});
+QString problem(const QString &path);
+void showDetails(Preferences &, QWidget *, const QString &path, std::function<void(const QString &)> compare = {});
 void resolveConflict(const QString &);
 void connectDrive(Preferences &, QWidget *parent, QString provider, QString folder);
 void disconnectDrive(Preferences &);
@@ -36,12 +45,22 @@ std::function<void()> downloadManuscript(Preferences &, const QString &path,
 bool validName(const QString &name);
 QStringList members(const QString &name, bool manuscript);
 QString root();
+QString legacyRoot();
 QString directory(const QString &path);
 QJsonObject readRecord(const QString &path);
 bool writeRecord(const QString &path, const QJsonObject &record);
 QString makeWorkingCopy(Preferences &, const QString &name, const QList<Entry> &, bool manuscript);
 bool loadManuscript(Provider &, const QString &path, QString &error);
-bool sendCopy(Provider &, const QString &path, QString &error);
+using Progress = std::function<void(const QString &)>;
+bool sendCopy(Provider &, const QString &path, QString &error, const Progress &progress = {});
+struct Retirement {
+    bool removed = false;
+    QString report;
+    QString localFile;
+};
+Retirement retire(const QString &path, bool recover, const Account &account, const Progress &progress = {});
+bool clearTemporary(const QString &path);
+void showReport(Preferences &, QWidget *);
 bool runDialog(Preferences &, QWidget *, const QString &title,
                const std::function<bool(Provider &, QString &)> &work, bool *canceled = nullptr);
 bool preparePictures(const QString &originalPath, const QString &destination, QStringList &lines, QString &error);

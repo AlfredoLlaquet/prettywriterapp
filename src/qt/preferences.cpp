@@ -4,6 +4,8 @@
 #include <initializer_list>
 #include "preferences.h"
 #include "cloudpreferences.h"
+#include "cloudstorage.h"
+#include <QJsonDocument>
 #include <QApplication>
 #include "mainwindow.h"
 #include "controltheme.h"
@@ -193,6 +195,15 @@ QString Preferences::lastDocument() const
 void Preferences::remember(const QString &path)
 {
     if (path.isEmpty() || path == lastDocument()) return;
+    if (Cloud::isCloud(path)) {
+        const auto saved = QJsonDocument(Cloud::reference(path)).toJson(QJsonDocument::Compact);
+        if (settings_.value("session/last-cloud").toByteArray() == saved) return;
+        settings_.remove("session/last-document");
+        settings_.setValue("session/last-cloud", saved);
+        settings_.sync();
+        return;
+    }
+    settings_.remove("session/last-cloud");
     settings_.setValue("session/last-document", QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded));
     settings_.sync();
 }

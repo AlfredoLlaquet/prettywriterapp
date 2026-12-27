@@ -158,7 +158,7 @@ bool Provider::googleRequest(const QByteArray &method, const QString &path, QByt
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     if (!signingIn) request.setRawHeader("Authorization", "Bearer " + googleToken_);
     if (method != "GET") request.setRawHeader("Content-Type", contentType);
-    request.setTransferTimeout(90000);
+    if (signingIn) request.setTransferTimeout(90000);
     QNetworkAccessManager network;
     QNetworkReply *reply = method == "GET" ? network.get(request) : network.sendCustomRequest(request, method, body);
     QEventLoop loop;

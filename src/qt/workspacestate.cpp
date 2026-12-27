@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "cloudstorage.h"
 #include "documentstore.h"
 #include "manuscripteditor.h"
 #include "manuscriptsession.h"
@@ -18,7 +19,9 @@ QJsonObject MainWindow::workspaceState() const
             if (session->editor_ != tabs_->widget(i) || omittedDrafts_.contains(session)) continue;
             if (session == active_) active = tabs.size();
             const auto caret = session->editor_->textCursor();
-            tabs.append(QJsonObject{{"path", session->path()}, {"draft", session->store_->draftPath()},
+            const auto cloud = Cloud::reference(session->path());
+            tabs.append(QJsonObject{{"path", cloud.isEmpty() ? session->path() : QString()}, {"cloud", cloud},
+                                    {"draft", session->store_->draftPath()},
                                     {"prettyTextPositions", true}, {"anchor", caret.anchor()}, {"caret", caret.position()},
                                     {"scroll", session->editor_->verticalScrollBar()->value()}});
         }
@@ -34,7 +37,16 @@ QStringList MainWindow::restoreWorkspace(const QJsonObject &state)
     int restored = 0;
     for (int i = 0; i < tabs.size(); ++i) {
         const auto tab = tabs.at(i).toObject();
-        const QString path = tab.value("path").toString();
+        QString path = tab.value("path").toString();
+        auto cloud = tab["cloud"].toObject();
+        if (cloud.isEmpty()) cloud = Cloud::reference(path);
+        if (!cloud.isEmpty()) {
+            path = Cloud::reopen(prefs_, this, cloud, path);
+            if (path.isEmpty()) {
+                missing.append(tr("%1 on %2").arg(cloud["name"].toString(), cloud["provider"].toString()));
+                continue;
+            }
+        }
         const QString draft = tab.value("draft").toString();
         const QString file = path.isEmpty() ? draft : path;
         const auto activity = showActivity(tr("Reopening tab %1 of %2 — %3")
@@ -46,6 +58,7 @@ QStringList MainWindow::restoreWorkspace(const QJsonObject &state)
         if (restored) newTab();
         if (!file.isEmpty() && !active_->load(file, path.isEmpty())) {
             missing.append(file);
+            Cloud::release(prefs_, file);
             if (restored) removeSession(active_);
             continue;
         }

@@ -30,6 +30,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
+#include <QCryptographicHash>
+#include <QJsonDocument>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QTextBlock>
@@ -37,6 +39,17 @@
 #include <QTimer>
 
 namespace {
+// DailyCount uses this path solely to choose a statistics record. A drive
+// manuscript should keep its count when it opens in another temporary folder.
+QString dailyCountKey(const QString &path)
+{
+    const auto source = Cloud::reference(path);
+    if (source.isEmpty()) return path;
+    const auto id = QCryptographicHash::hash(QJsonDocument(source).toJson(QJsonDocument::Compact),
+                                              QCryptographicHash::Sha256);
+    return Cloud::root() + QString::fromLatin1(id.toHex());
+}
+
 QString unusedManuscriptPath(const QString &preferred, const std::function<bool(const QString &)> &available)
 {
     if (available(preferred)) return preferred;
@@ -120,7 +133,7 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
         if (host_->active_ == this) host_->updateFooter();
     });
     store_->onPublished = [this](const QString &path, const QByteArray &metadata) {
-        const QString error = editor_->model().publishDailySnapshot(path, metadata);
+        const QString error = editor_->model().publishDailySnapshot(dailyCountKey(path), metadata);
         if (!error.isEmpty()) showNotice(error);
         if (path == store_->draftPath()) {
             companionDraft_ = path;
@@ -169,7 +182,10 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
     store_->documentLabel = [this] { return label(); };
     store_->onChanged = [this] { changed(); if (host_->workspaceChanged) host_->workspaceChanged(false); };
     store_->onError = [this](const QString &error) {
-        if (!store_->hasQueuedSaveAs()) pendingSavePath_.clear();
+        if (!store_->hasQueuedSaveAs()) {
+            if (pendingSavePath_ != store_->path()) Cloud::release(prefs_, pendingSavePath_);
+            pendingSavePath_.clear();
+        }
         if (host_->closingSession_ == this) {
             host_->selectSession(this);
             host_->cancelClose();
@@ -192,17 +208,19 @@ ManuscriptSession::ManuscriptSession(MainWindow *host, Preferences &preferences,
         edit.endEditBlock();
     };
     store_->onPathChanged = [this](const QString &previous, const QString &target) {
-        if (!loading_ && Cloud::isCloud(previous) && previous != target) Cloud::resolveConflict(previous);
         editor_->setManuscriptFile(target);
         configureSaving(target);
         pendingSavePath_.clear();
         suggestedImportPath_.clear();
         if (!loading_) {
-            const QString dailyError = editor_->model().saveDailyCountAs(target);
+            const QString dailyError = editor_->model().saveDailyCountAs(dailyCountKey(target));
             if (!dailyError.isEmpty()) showNotice(dailyError);
             if (!updateCompanions(CompanionAction::SaveAs, target)) {
                 store_->keepEditing();
                 if (host_->closingSession_ == this) host_->cancelClose();
+            } else if (previous != target && Cloud::isCloud(previous)) {
+                Cloud::resolveConflict(previous);
+                Cloud::release(prefs_, previous);
             }
         }
         if (host_->active_ == this && host_->isActiveWindow()) prefs_.remember(target);
@@ -321,7 +339,7 @@ bool ManuscriptSession::load(const QString& name, bool recovery, int interpretat
             Cloud::backUpOnDrive(prefs_, store_->path(), store_->backupPath());
         editor_->loadText(text);
         openingCaret_ = editor_->isVisible() ? -1 : editor_->textCursor().position();
-        const QString dailyError = editor_->model().openDailyCount(recovery ? name : store_->path());
+        const QString dailyError = editor_->model().openDailyCount(recovery ? name : dailyCountKey(store_->path()));
         if (!dailyError.isEmpty()) showNotice(dailyError);
         side_->reset();
         updateCompanions(CompanionAction::Open, recovery ? name : store_->path());

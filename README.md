@@ -211,7 +211,7 @@ To give a chapter a title, type the title on a line of its own. Leave the caret 
 
 Press <kbd data-command="save">Ctrl+S</kbd> to name and save your manuscript. If you’ve [connected a drive](#cloud-storage), choose where to save. On this computer, choose a folder. On the drive, Pretty Writer™ uses your manuscript folder. Enter a name such as `Harbor.v2`. The first **Save** and **Save As** keep the periods in the name and add `.pretty.txt` just once. To resume work, choose **File → Open…** and select `Harbor.v2.pretty.txt`. If you open an older manuscript through **All files**, **Save** keeps its existing name.
 
-If the manuscript is already open in another window, **File → Open…** brings that window and its tab to the front. You can start typing there as soon as the dialog closes. Both windows keep their other tabs.
+If a local manuscript is already open in another window, **File → Open…** brings that window and its tab to the front. You can start typing there as soon as the dialog closes. Both windows keep their other tabs.
 
 By default, Pretty Writer™ [saves as you type](#bookmarks-and-saves), about five minutes after your first unsaved change. To work on a second draft while keeping the first, choose **File → Save As…** and give the draft a new name **before** you start revising.
 
@@ -320,7 +320,7 @@ Google sign-in tokens are stored in the `google-session` folder beside `tools`. 
 
 Once connected, choose **This computer** or the name of your drive when you open a manuscript, save an untitled manuscript for the first time, choose **Save As…** or export a copy. **Import…** always uses this computer.
 
-- **Open…** lists the `.pretty.txt` manuscripts directly in your cloud folder. Search by name, check the date or size and open the one you want.
+- **Open…** lists the `.pretty.txt` manuscripts in your cloud folder. Pretty Writer™ downloads the manuscript you choose, even when you already have a tab open with that name. The earlier tab stays open so you can check any edits there. Reopening a closed tab and restoring your workspace also fetch the manuscript from the drive.
 - **Save** updates a named manuscript where it already lives. You won’t be asked to choose a location or repeat the name. Automatic saves use the same location.
 - **Save As…** lets you move your work between the computer and the drive. Enter a name for the new copy. Your next save updates that copy. The original stays where it was.
 - **Export…** asks for a filename and format. Your next save still updates the manuscript.
@@ -329,15 +329,21 @@ When a name you enter is already in use on the drive, **Choose Another Name…**
 
 ### Work offline and switch computers
 
-Pretty Writer™ saves a working copy on this computer first, then uploads changes in the background. The status bar at the bottom of the window shows upload and download progress. Choose **Cancel download** there to stop opening a manuscript. **Wait for the message confirming the upload before opening the same manuscript on another computer.** A saved working copy can be newer than the copy on the drive. The manuscript, its companions and its pictures travel separately.
+**Your manuscript lives on the drive.** When you save, the message at the bottom of the window tells you what Pretty Writer™ is uploading. Wait for **Saved** and the name of your drive before you switch computers. The editor sends the manuscript, its [companion files](#what-travels-with-your-document) and its pictures separately. You can keep writing during the upload. **Cancel download** stops a manuscript from opening.
 
-If the connection drops, keep writing and saving. Pretty Writer™ retries pending uploads while it’s running and resumes them after a restart with the same account and folder. If **Open…** can’t read the drive, you can choose from copies already on this computer. They may be out of date. You need a connection to check a new name on the drive. Use **Save As… → This computer** to make a separate local copy while offline.
+**Cloud details…** shows the drive, folder, filename, temporary location on this computer and any transfer problem. **Open Temporary Folder** takes you to the files the editor is using. Leave them in place while you work. Pretty Writer™ removes them after you close the manuscript and the transfers finish.
 
-Work on one computer at a time. If Pretty Writer™ detects a conflicting change on the drive, it keeps your edits on this computer and stops the upload. Use **Save As…** with another name to keep both versions. Pretty Writer™ doesn’t merge edits from different computers.
+**If the connection drops**, you can keep writing in an open tab. Pretty Writer™ retries the upload while the tab is open. If the editor can’t reach the drive when you choose **Open…**, it can offer to return to a tab you already have open. That tab may be out of date. Use **Save As… → This computer** to save a separate copy yourself.
+
+**If another computer changed the manuscript**, Pretty Writer™ stops the upload. Choose **Cloud details… → Compare with Drive…** to see the drive text on the left and your current text on the right. The comparison covers the text only. **File → Save As…** with a different name keeps both versions. Open the original from the drive to continue with the other computer’s version.
+
+**When you quit**, a window shows what Pretty Writer™ is finishing, where, how many operations remain and how long you’ve been waiting. There’s nothing to click. The editor closes automatically after the work finishes. A slow upload has no time limit.
+
+**If the drive cannot accept your edits**, Pretty Writer™ saves an ordinary copy of the manuscript, its companion files and its pictures together in a new folder under **Documents** or, if necessary, your home folder. Open the `.pretty.txt` manuscript there like any other local manuscript. The editor reports the exact location. If the failure occurs as you quit, the editor asks your file manager to show the folder and repeats the message the next time you start Pretty Writer™. If neither folder works, the message tells you where the temporary files remain.
 
 **Pictures.** When you save a manuscript to the drive, Pretty Writer™ copies the local pictures it uses into the manuscript folder under names beginning with `pw-image-`. Keep those files with the manuscript. Several manuscripts can use the same picture. A missing or unreadable local picture can prevent a save. Web addresses and links to other documents remain links. An export that references separate pictures still needs those pictures.
 
-**Local copies.** The `cloud` folder beside `tools` holds working copies, including pending uploads. The editor keeps a [startup backup](#bookmarks-and-saves) beside each working copy when backups are enabled. Anyone who can read the working copies can read your writing, even if the provider encrypts the files on the drive. Keep the folder private and leave it intact while any upload is pending.
+**After an upgrade or an interrupted session**, Pretty Writer™ checks earlier working folders against the original drive. It removes duplicates after comparing the contents. If there’s a difference, it saves the group separately under **Recovered by Pretty Writer** in your manuscript folder on the drive. It downloads the recovered files again to check them before removing the old folder. Your current drive manuscript stays in place. If the editor can’t verify the account or the recovered files, it saves ordinary files in Documents or your home folder and tells you where. It leaves unfamiliar folders and files alone.
 
 ### Share settings between computers
 
@@ -1088,9 +1094,9 @@ Each manuscript’s interval starts with its first unsaved edit. When a save is 
 
 For a named manuscript, automatic saves update the file you opened. For an untitled manuscript, they keep a recovery draft on this computer. Use **Save** to choose a permanent name and folder.
 
-**Compare with the original.** By default, **Settings → Writing → Make a backup before editing** creates a dated `.bak` copy beside an existing manuscript when you open it. For a cloud manuscript, Pretty Writer™ keeps that backup beside the local working copy and asks Google Drive or Proton Drive to copy the matching version in the same folder on the drive. Both backups have the same name. Look in the provider’s app or website to see the `.bak` file. Pretty Writer™ lists only manuscripts in **Open…**.
+**Compare with the original.** By default, **Settings → Writing → Make a backup before editing** creates a dated `.bak` copy beside an existing manuscript when you open it. For a cloud manuscript, Pretty Writer™ asks the drive to copy the version you opened. Look in the provider’s app or website for the dated `.bak` file beside your manuscript. **Open…** lists only manuscripts. The copy used for comparison on this computer lasts only for the editing session.
 
-If you’re offline, the editor retries the drive copy when you reconnect. If the drive version has changed or your local changes haven’t reached the drive, the backup may exist only on this computer. Keep independent backups of the manuscript, its companion files, and any pictures.
+Check **Cloud details…** if the drive can’t confirm the backup. A startup backup contains the manuscript text. Keep independent copies of any companion files and pictures you need.
 
 Choose **Tools → Compare with startup backup…** to review changed passages. The backup appears on the left and the current manuscript on the right. The comparison is read-only. Use <kbd data-command="backup-next">F3</kbd> and <kbd data-command="backup-previous">Shift+F3</kbd> to move through changes, <kbd data-command="backup-reload">F5</kbd> to refresh the comparison after editing, and <kbd data-command="dialog-close">Escape</kbd> to close it.
 
@@ -1126,7 +1132,7 @@ Each manuscript also goes through **File → Export…** in all seven formats. T
 
 A PDF can look right and still give you the wrong text when you copy a passage. In eight of the ten test manuscripts, a paragraph continued on the next page and Qt drew a line from the preceding page again above the top margin. The margin hid the ink. A program reading the PDF could still recover both copies of the line. Pretty Writer™ now uses the position of each line to draw it on the correct page. We compared the 52 pages before and after the change. Every rendered pixel and link matched, and the extracted text contained each line once.
 
-The [cloud storage tests](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.9.1/tests/qt/test-cloudprovider.cpp) simulate a provider. They check that the editor requests a copy of the expected revision, reports a failed copy and keeps the local backup. Google Drive receives a `files.copy` request. Proton Drive CLI runs `filesystem copy` with the backup name. Neither operation requires uploading the manuscript again. The tests don’t establish whether an account can sign in or reconnect on a particular system.
+The [cloud storage tests](tests/qt/test-cloudprovider.cpp) simulate the provider. They check the original revision for a backup, a lost upload reply, conflicting changes, duplicate and changed files from an earlier installation, a delayed upload during shutdown and recovery of a manuscript with its pictures and companion files. Google Drive uses `files.copy` and Proton Drive CLI uses `filesystem copy` for the startup backup. A simulation cannot establish whether a particular desktop retains a live sign-in.
 
 For version 0.9.1, the [manuscript tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/51629382719) passed for all ten manuscripts and their 70 exports. We opened the Word documents in LibreOffice Writer. We did not test them in Microsoft Word.
 
