@@ -98,22 +98,25 @@ jobs:
           copyback: false
           prepare: |
             set -eu
-            if [ '${{ matrix.release }}' = '15.1' ]; then
-              # This signed snapshot ships the matching X11 KWin, Breeze and TaskManager QML module.
-              # The fresh installation VM below uses its normally configured package repositories.
-              mkdir -p /usr/local/etc/pkg/repos
-              cat > /usr/local/etc/pkg/repos/FreeBSD-ports.conf <<'REPO'
+            # Keep KWin, Breeze and the TaskManager module on the same Plasma
+            # release. The installation tests below also use stock machines.
+            case '${{ matrix.release }}' in
+              14.4) snapshot=release_4 ;;
+              15.1) snapshot=release_1 ;;
+              *) echo "Choose a signed package snapshot for this FreeBSD release." >&2; exit 1 ;;
+            esac
+            mkdir -p /usr/local/etc/pkg/repos
+            cat > /usr/local/etc/pkg/repos/FreeBSD-ports.conf <<REPO
             FreeBSD-ports: {
-              url: "pkg+https://pkg.FreeBSD.org/${ABI}/release_1",
+              url: "pkg+https://pkg.FreeBSD.org/\${ABI}/$snapshot",
               mirror_type: "srv",
               signature_type: "fingerprints",
               fingerprints: "/usr/share/keys/pkg",
               enabled: yes
             }
             REPO
-              pkg update -f -r FreeBSD-ports
-            fi
-            pkg install -y qt6-base qt6-wayland kf6-syntax-highlighting glib pkgconf hunspell en-hunspell en-mythes poppler-utils noto-emoji python3 xorg-vfbserver dejavu
+            pkg update -f -r FreeBSD-ports
+            pkg install -y -r FreeBSD-ports qt6-base qt6-wayland kf6-syntax-highlighting glib pkgconf hunspell en-hunspell en-mythes poppler-utils noto-emoji python3 xorg-vfbserver dejavu
           run: |
             set -eu
             test "$(uname -s -m)" = 'FreeBSD amd64'
@@ -153,15 +156,9 @@ jobs:
             export LC_ALL=en_US.UTF-8
             suite_status=0
             make check || suite_status=$?
-            pkg install -y dbus python3 xterm xdotool xclip xprop xwininfo xauth font-misc-misc
+            pkg install -y -r FreeBSD-ports dbus python3 xterm xdotool xclip xprop xwininfo xauth font-misc-misc
             # Krohnkite imports org.kde.taskmanager from the matching Plasma workspace.
-            if pkg rquery '%n' plasma6lts-kwin-x11 | grep -qx plasma6lts-kwin-x11; then
-              pkg install -y plasma6lts-kwin-x11 plasma6lts-plasma-workspace
-            elif pkg rquery '%n' plasma6-kwin-x11 | grep -qx plasma6-kwin-x11; then
-              pkg install -y plasma6-kwin-x11 plasma6-plasma-workspace
-            else
-              pkg install -y plasma6-kwin plasma6-plasma-workspace
-            fi
+            pkg install -y -r FreeBSD-ports plasma6-kwin-x11 plasma6-plasma-workspace plasma6-breeze
             command -v kwin_x11
             dbus-uuidgen --ensure
             QT_STYLE_OVERRIDE=Breeze timeout 360 dbus-run-session -- sh tests/gui-audit-x11.sh kwin_x11 \

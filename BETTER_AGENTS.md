@@ -22,6 +22,10 @@ Run **Manuscript regression tests** and **Publish desktop installers** manually 
 
 The [first installer run](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52168739255) caught old package links in the embedded guide. The [first manuscript run](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52168741192) covered the earlier candidate. Run both again with the corrected guide and matching OpenBSD checksum.
 
+The [second installer run](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52169070061) passed the version check but the FreeBSD 14.4 repository offered the long-term KWin package without the corresponding Plasma workspace. In `.github/workflows/check.yml`, use the signed FreeBSD 14.4 `release_4` and 15.1 `release_1` catalogs for the build desktops. Both include matching X11 KWin, Breeze and the Plasma workspace. Keep the clean installation checks on stock repositories. Repeat [the manuscript checks](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52169069779) and all package checks for the same final revision.
+
+For a shutdown test on an isolated desktop, delay a simulated upload, save twice with different text and quit from the File menu before the first transfer ends. Check the drive after the process exits. It must contain both edits. On a refused upload, check the ordinary copy in Documents, then reopen the editor and verify the drive text and the location report.
+
 ## Pretty Writer™ 0.9.1 · December 24, 2026
 
 ### Changes and file map
