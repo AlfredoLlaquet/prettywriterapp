@@ -2,7 +2,7 @@ In this file, the agents must maintain the change history, record the decisions 
 
 # Pretty Writer™
 
-The latest release is [0.9.1](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.9.1). Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+The latest release is [0.10.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.10.0). Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
 
 ## Pretty Writer™ 0.10.0 · December 27, 2026
 
@@ -20,11 +20,24 @@ The Debian 13 QEMU desktop passed the cloud, window, storage, manuscript options
 
 Run **Manuscript regression tests** and **Publish desktop installers** manually on the same candidate commit. The installer workflow requires a successful manuscript run before it publishes. Check all six packages, library sources, the checksum list and the immutable tag. Record both runs and the tested commit here. The candidate guide supplies the Help shipped inside each installer. The package checks require matching versioned filenames in that guide. Add verified sizes and publication links after release, then advance the default branch without rewriting history.
 
-The [first installer run](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52168739255) caught old package links in the embedded guide. The [first manuscript run](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52168741192) covered the earlier candidate. Run both again with the corrected guide and matching OpenBSD checksum.
-
-The [second installer run](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52169070061) passed the version check but the FreeBSD 14.4 repository offered the long-term KWin package without the corresponding Plasma workspace. In `.github/workflows/check.yml`, use the signed FreeBSD 14.4 `release_4` and 15.1 `release_1` catalogs for the build desktops. Both include matching X11 KWin, Breeze and the Plasma workspace. Keep the clean installation checks on stock repositories. Repeat [the manuscript checks](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52169069779) and all package checks for the same final revision.
+The build desktops use the signed FreeBSD 14.4 `release_4` and 15.1 `release_1` catalogs in `.github/workflows/check.yml`. The repositories must include matching X11 KWin, Breeze and Plasma workspace packages. Check all three before switching catalogs. Keep the clean installation checks on stock repositories.
 
 For a shutdown test on an isolated desktop, delay a simulated upload, save twice with different text and quit from the File menu before the first transfer ends. Check the drive after the process exits. It must contain both edits. On a refused upload, check the ordinary copy in Documents, then reopen the editor and verify the drive text and the location report.
+
+### 0.10.0 publication record
+
+GitHub published [Pretty Writer™ 0.10.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.10.0) from [the tested commit](https://github.com/AlfredoLlaquet/prettywriterapp/commit/7352c2eea1c3c3427c1488aee72ad6dd7d18b430). Both [manuscript regression jobs](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52171143618) passed, including the independent checks of all 70 exports. All builds and installation tests in the [installer workflow](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52171144061) passed. Clean installation tests included FreeBSD 14.4, 14.5, 15.1 and a separate FreeBSD 15.1 Plasma desktop. The OpenBSD port checksum belongs to the tagged source.
+
+GitHub [published the immutable release and verified all 13 files](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52171144061/job/161346379806). The job then lost its connection while downloading the Linux installer for a final check. That is why GitHub marks the workflow as failed. A separate download of all six installers and the [SHA-256 list](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.10.0/SHA256SUMS) matched the checksums in the build log. All 13 published checksums matched the records GitHub verified. If a connection drops at this stage, repeat the download checks separately. The publishing script rejects an attempt to replace an immutable release.
+
+| Installer | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [prettywriter-0.10.0-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.10.0/prettywriter-0.10.0-FreeBSD-15-amd64.pkg) | 2,637,810 | `c43c78cd0b1e601c94c5d22728bf3b361fe9530e99c5fa84b45f2fba4c3c0765` |
+| [prettywriter-0.10.0-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.10.0/prettywriter-0.10.0-FreeBSD-14-amd64.pkg) | 2,638,043 | `5412c9fd26c4a1e19a1869fe4e43fa4b3e4742053977d56e3259075793d8b070` |
+| [prettywriter-0.10.0.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.10.0/prettywriter-0.10.0.tgz) | 8,070,184 | `0dc7c02d3b87ad0ed1a954ce85dd4dd07214b237dfc111928b50fcdad8284679` |
+| [PrettyWriter-0.10.0-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.10.0/PrettyWriter-0.10.0-Linux-x86_64.flatpak) | 8,752,000 | `e5baac9a63329c0291cf1e7ac0221cf4a1260562ab5e618ff71c31c0ccf9bb48` |
+| [PrettyWriter-0.10.0-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.10.0/PrettyWriter-0.10.0-Windows-x64-Setup.exe) | 42,318,887 | `bcacf35671c451dec076fcd2eca4a20bcdf1af0d2663f5541bc5d2664dac1c41` |
+| [PrettyWriter-0.10.0-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.10.0/PrettyWriter-0.10.0-macOS-Universal.dmg) | 46,449,667 | `f118c3eab989f7125f7ce91603de5b85972f4ba172f577485afdd472e7bc716d` |
 
 ## Pretty Writer™ 0.9.1 · December 24, 2026
 
