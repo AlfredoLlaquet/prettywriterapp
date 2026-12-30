@@ -2,7 +2,7 @@ In this file, the agents must maintain the change history, record the decisions 
 
 # Pretty Writer™
 
-The latest release is [0.10.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.10.0). Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
+The latest release is [0.11.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.11.0). Created and directed by Alfredo Llaquet-Alsina. Implemented by ChatGPT.
 
 ## Pretty Writer™ 0.11.0 · December 30, 2026
 
@@ -18,11 +18,30 @@ Use the same commands and progress windows for Google Drive and Proton Drive. A 
 - `tests/qt/test-cloudprovider.cpp` and `tests/qt/cloudqueue.h` exercise simulated providers. On a Linux or FreeBSD test desktop, run `make tests/qt/test-cloudprovider` and `./tests/qt/test-cloudprovider`. Keep temporary accounts isolated. Count requests, confirm the saved bytes, check that a canceled reopen cannot interrupt the last save, and verify removal of temporary folders. Check the installed editor with `prettywriter --smoke-test`.
 - `README.md` also supplies the offline guide. `src/qt/buildinfo.h` sets the version. [Release notes](packaging/release/changes/0.11.0.md) describe the behavior. The OpenBSD port recipe and checksum correspond to the tagged source.
 
-### Verification and release checkpoint
+### Verification on Debian 13
 
 The Debian 13 X11 desktop passed the cloud tests, the main window suite and the application smoke test with the packaged word data and Poppler. A changed manuscript and companion produced two uploads with no folder listing or download. Saving them again unchanged produced no requests. The tests also cover identifier reuse after restart, a moved Google file, waiting for two saves, canceling a download, restoring two windows, an upload without a reply, recovery after refusal and shutdown. The eight release checks passed. Live account authorization, service latency and provider behavior remain untested.
 
-Run [Manuscript regression tests](.github/workflows/regression.yml) and [Publish desktop installers](.github/workflows/release.yml) on this same revision. Keep the source branch at the tested commit until publication finishes. Verify the immutable tag, checksums and six installer links. Record the results and sizes here and in the reader guide before advancing the default branch.
+When we started Pretty Writer™ on Debian with two test manuscripts on a simulated drive, the progress window displayed both filenames in sequence. Opening a manuscript that already had a tab caused no second download. A text-only save produced exactly one upload. Reopening during a delayed save showed the upload first and then the download. The reopened tab contained the newest text. On a second launch both manuscripts opened without a single folder listing. The temporary working folders were gone after each exit.
+
+### 0.11.0 publication record
+
+GitHub published [Pretty Writer™ 0.11.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.11.0) from [the tested commit](https://github.com/AlfredoLlaquet/prettywriterapp/commit/dc66a216fb133c257d471e040eab337c27056e67). Both [manuscript regression jobs](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52655805402) passed. Independent programs checked all 70 exports. The 30 originals were unchanged. The [installer workflow](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52655807465) built and tested both FreeBSD packages, the OpenBSD port, the Linux Flatpak, the universal macOS disk image and the Windows installer.
+
+GitHub did not assign a machine to the [first Mac packaging job](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52655807465/job/162959100911). The [first FreeBSD 15.1 Plasma check](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52655807465/job/162961697243) timed out while entering an export filename in Breeze Dark. On the same commit, [the test passed in both desktop themes](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52655807465/job/162967257004) and [Mac packaging succeeded](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52655807465/job/162967256540) with the two original builds.
+
+The [first Apple silicon installation job](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52655807465/job/162972213412) spent 15 minutes in the queue without running any tests. The [second Apple silicon job](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52655807465/job/162979220386) and the [Intel job](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52655807465/job/162972213468) downloaded the same disk image and passed the installation, update and removal checks.
+
+[GitHub verified all 13 files in the immutable release](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52655807465/job/162979518426). We downloaded all six installers separately. Their checksums matched the [published checksums](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/SHA256SUMS). The signed build record identifies the tested source commit and all six installer checksums. The size and checksum of the OpenBSD source archive also match the port’s `distinfo` file.
+
+| Installer | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [prettywriter-0.11.0-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/prettywriter-0.11.0-FreeBSD-15-amd64.pkg) | 2,658,138 | `142f605544a505fdac793a29b0ea3006026b44540453652e35ff8a2093a503ab` |
+| [prettywriter-0.11.0-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/prettywriter-0.11.0-FreeBSD-14-amd64.pkg) | 2,655,035 | `c8301f84335023bf2d9e161404a0983bde4d7395c0bd65e1b07f4880d8fb5470` |
+| [prettywriter-0.11.0.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/prettywriter-0.11.0.tgz) | 8,094,826 | `e5f2e12f99ef5231a5574b6bfea97e76a8f8a1762da74f91027f43aad5d10db7` |
+| [PrettyWriter-0.11.0-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/PrettyWriter-0.11.0-Linux-x86_64.flatpak) | 8,751,144 | `f70a1ea70ab80ada59991e1b0f4e63690a6d18c053e69d1a2a8d0d3ec08ac706` |
+| [PrettyWriter-0.11.0-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/PrettyWriter-0.11.0-Windows-x64-Setup.exe) | 42,352,055 | `65dad6067faaf946500f6f6795c02a0d23cb964e826b80328fb5c520c2d12c31` |
+| [PrettyWriter-0.11.0-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/PrettyWriter-0.11.0-macOS-Universal.dmg) | 46,515,223 | `5f8c32868d720ac12a149db9466139918a6bd41ea501ce414d33c95f9d8844ac` |
 
 ## Pretty Writer™ 0.10.0 · December 27, 2026
 

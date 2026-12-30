@@ -87,16 +87,16 @@ You can follow a character through a book, find a half-remembered sentence acros
 
 ## Install
 
-Select your system in the first column to read the installation instructions. The last column gives the download link for each installer for [Pretty Writer™ 0.11.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.11.0). If you already have Pretty Writer™, see [Update](#update).
+Select your system in the first column to read the installation instructions. The last column gives the download link and size of each installer for [Pretty Writer™ 0.11.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.11.0). If you already have Pretty Writer™, see [Update](#update).
 
 | System | Expected compatibility | Download |
 | --- | --- | --- |
-| [FreeBSD 14.x](#install-on-freebsd) | 14.4 and later releases in the 14.x series, amd64 | [prettywriter-0.11.0-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/prettywriter-0.11.0-FreeBSD-14-amd64.pkg) |
-| [FreeBSD 15.x](#install-on-freebsd) | 15.1 and later releases in the 15.x series, amd64 | [prettywriter-0.11.0-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/prettywriter-0.11.0-FreeBSD-15-amd64.pkg) |
-| [OpenBSD](#install-on-openbsd) | 8.0, amd64 | [prettywriter-0.11.0.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/prettywriter-0.11.0.tgz) |
-| [Linux](#install-on-linux) | Distributions that can run Flatpak and the KDE 6.11 runtime, x86_64 | [PrettyWriter-0.11.0-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/PrettyWriter-0.11.0-Linux-x86_64.flatpak) |
-| [macOS](#install-on-macos) | macOS 15 or later, Apple silicon or Intel | [PrettyWriter-0.11.0-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/PrettyWriter-0.11.0-macOS-Universal.dmg) |
-| [Windows](#install-on-windows) | Windows 10 version 1903 or later and Windows 11, x64 | [PrettyWriter-0.11.0-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/PrettyWriter-0.11.0-Windows-x64-Setup.exe) |
+| [FreeBSD 14.x](#install-on-freebsd) | 14.4 and later releases in the 14.x series, amd64 | [prettywriter-0.11.0-FreeBSD-14-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/prettywriter-0.11.0-FreeBSD-14-amd64.pkg) (2.7 MB) |
+| [FreeBSD 15.x](#install-on-freebsd) | 15.1 and later releases in the 15.x series, amd64 | [prettywriter-0.11.0-FreeBSD-15-amd64.pkg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/prettywriter-0.11.0-FreeBSD-15-amd64.pkg) (2.7 MB) |
+| [OpenBSD](#install-on-openbsd) | 8.0, amd64 | [prettywriter-0.11.0.tgz](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/prettywriter-0.11.0.tgz) (8.1 MB) |
+| [Linux](#install-on-linux) | Distributions that can run Flatpak and the KDE 6.11 runtime, x86_64 | [PrettyWriter-0.11.0-Linux-x86_64.flatpak](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/PrettyWriter-0.11.0-Linux-x86_64.flatpak) (8.8 MB) |
+| [macOS](#install-on-macos) | macOS 15 or later, Apple silicon or Intel | [PrettyWriter-0.11.0-macOS-Universal.dmg](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/PrettyWriter-0.11.0-macOS-Universal.dmg) (46.5 MB) |
+| [Windows](#install-on-windows) | Windows 10 version 1903 or later and Windows 11, x64 | [PrettyWriter-0.11.0-Windows-x64-Setup.exe](https://github.com/AlfredoLlaquet/prettywriterapp/releases/download/v0.11.0/PrettyWriter-0.11.0-Windows-x64-Setup.exe) (42.4 MB) |
 
 The names **amd64**, **x86_64**, and **x64** all refer to 64-bit Intel and AMD processors. Windows 11 on Arm can also run the x64 program through emulation. The table gives the systems we expect the downloads to work on. You can read [what we tested](#source-and-testing) and [what changed in 0.11.0](https://github.com/AlfredoLlaquet/prettywriterapp/releases/tag/v0.11.0).
 
@@ -1140,9 +1140,9 @@ A PDF can look right and still give you the wrong text when you copy a passage. 
 
 The [cloud storage tests](https://github.com/AlfredoLlaquet/prettywriterapp/blob/v0.11.0/tests/qt/test-cloudprovider.cpp) simulate Google Drive and Proton Drive. They count requests when you open, save and reopen a manuscript. They also check startup backups, missing replies, cancellation, delayed uploads and recovery of a manuscript with its pictures and companion files. Google Drive uses `files.copy` and Proton Drive CLI uses `filesystem copy` for the startup backup. The tests use no live accounts.
 
-The [manuscript tests for 0.10.0](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52171143618) passed for all ten test manuscripts and their 70 exports. All 30 original files remained unchanged. We checked the Word documents in LibreOffice Writer. We did not test Microsoft Word.
+The [manuscript tests for 0.11.0](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52655805402) passed for all ten test manuscripts and their 70 exports. All 30 original files remained unchanged. We checked Word documents in LibreOffice Writer. We did not test Microsoft Word.
 
-Pretty Writer™ 0.10.0 passed the [installation tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52171144061) on FreeBSD 14.4, 14.5 and 15.1, OpenBSD 8.0, Linux with Flatpak, macOS 15 on Intel and Apple silicon, Windows Server 2025 on x64, and Windows 11 on Arm. Windows 10 was not tested. See the [publication record](BETTER_AGENTS.md#0100-publication-record) for the separate download checks.
+Pretty Writer™ 0.11.0 passed the [installation tests](https://github.com/AlfredoLlaquet/prettywriterapp/actions/runs/52655807465) on FreeBSD 14.4, 14.5 and 15.1, OpenBSD 8.0, Linux with Flatpak, macOS 15 on Intel and Apple silicon, Windows Server 2025 on x64, and Windows 11 on Arm. Windows 10 was not tested. See the [publication record](BETTER_AGENTS.md#0110-publication-record) for exact installer sizes and checksums.
 
 ### How the editor works
 
