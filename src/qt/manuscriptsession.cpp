@@ -506,6 +506,7 @@ void ManuscriptSession::chooseFile(bool saving)
         if (name.isEmpty()) { cancel(); return; }
         editor_->finishTyping();
         pendingSavePath_ = name;
+        Cloud::rememberCopy(prefs_, name);
         store_->saveAs(name, false, false, true);
         return;
     }

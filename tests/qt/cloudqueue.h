@@ -3,8 +3,24 @@ const char writableDrive[] = R"script(#!/bin/sh
 set -eu
 PATH=/bin:/usr/bin
 remote="$XDG_DATA_HOME/remote"
+printf '%s %s %s\n' "$1" "$2" "$3" >> "$XDG_DATA_HOME/requests"
 case "$1 $2 $3" in
   "filesystem info /my-files") echo '{"uid":"root"}' ;;
+  "filesystem info /my-files/dir")
+    echo '{"uid":"dir","parentUid":"root","name":{"ok":true,"value":"My drafts"},"type":"folder"}' ;;
+  "filesystem info /my-files/"*)
+    n=${3##*/}
+    prefix=
+    parent=dir
+    case "$3" in
+      /my-files/leaf/*|/my-files/earlier-*)
+        parent=leaf
+        prefix=earlier-
+        remote="$XDG_DATA_HOME/recovered"
+        n=${n#earlier-} ;;
+    esac
+    [ -f "$remote/$n" ] || exit 1
+    printf '{"uid":"%s","parentUid":"%s","name":{"ok":true,"value":"%s"},"type":"file","activeRevision":{"uid":"%s"}}\n' "$prefix$n" "$parent" "$n" "$(cksum < "$remote/$n")" ;;
   "filesystem list /my-files") echo '[{"uid":"dir","name":{"ok":true,"value":"My drafts"},"type":"folder"}]' ;;
   "filesystem create-folder /my-files/dir")
     [ "$4" = "Recovered by Pretty Writer" ] || exit 1
@@ -49,8 +65,16 @@ case "$1 $2 $3" in
     cp "$XDG_DATA_HOME/recovered/${3##*earlier-}" "$4/"
     echo '{"transferredItems":1,"failedItems":0}' ;;
   "filesystem download "*)
-    cp "$remote/${3##*/}" "$4/"
-    echo '{"transferredItems":1,"failedItems":0}' ;;
+    if [ -e "$XDG_DATA_HOME/slow-read" ]; then sleep 3; fi
+    shift 2
+    count=0
+    for target in "$@"; do [ "$target" = "--json" ] || output="$target"; done
+    while [ "$#" -gt 2 ]; do
+      cp "$remote/${1##*/}" "$output/"
+      count=$((count+1))
+      shift
+    done
+    printf '{"transferredItems":%s,"failedItems":0}\n' "$count" ;;
   "filesystem trash "*)
     rm "$remote/${3##*/}"
     echo '[{"ok":true}]' ;;
@@ -81,11 +105,11 @@ void checkQueue(const QTemporaryDir &folder)
         prefs.settings().setValue("cloud/provider", "Proton Drive");
         prefs.settings().setValue("cloud/folder", "My drafts");
         prefs.settings().setValue("cloud/identity", "root");
-        Provider drive(current(prefs));
+        Provider drive(current(prefs), config);
         bool exists = false;
         CHECK(drive.connectDrive(false, exists) && exists);
         QList<Entry> files;
-        CHECK(drive.list(files));
+        CHECK(drive.lookup(members(main, true), files, Provider::Lookup::CheckNames));
         copy = makeWorkingCopy(prefs, main, files, true);
         CHECK(!copy.isEmpty());
         writeFile(copy, "Replacement");
@@ -140,14 +164,23 @@ void checkQueue(const QTemporaryDir &folder)
     finish(prefs);
     CHECK(contents(saved) == "Replacement" && contents(original) == "Replacement");
     CHECK(QDir(directory(copy) + "/.pw-backups").entryList(QDir::Files).isEmpty());
+    const auto requests = folder.filePath("requests");
+    writeFile(requests, {});
     writeFile(remote + main, "Other computer");
     writeFile(copy, "Unsynchronized edits");
     writeFile(directory(copy) + "/" + characters, "More changes");
     QString error;
-    CHECK(!sendCopy(drive, copy, error) && !error.isEmpty());
-    CHECK(contents(remote + main) == "Other computer");
-    CHECK(contents(remote + characters) == "New characters");
-    CHECK(contents(copy) == "Unsynchronized edits");
+    published(prefs, copy);
+    finish(prefs);
+    CHECK(contents(remote + main) == "Unsynchronized edits");
+    CHECK(contents(remote + characters) == "More changes");
+    CHECK(contents(requests).count("filesystem upload ") == 2);
+    CHECK(!contents(requests).contains("filesystem list "));
+    CHECK(!contents(requests).contains("filesystem download "));
+    writeFile(requests, {});
+    published(prefs, copy);
+    finish(prefs);
+    CHECK(contents(requests).isEmpty());
     QImage picture(2, 3, QImage::Format_RGB32);
     picture.fill(Qt::green);
     CHECK(picture.save(folder.filePath("View.png")));
@@ -156,9 +189,8 @@ void checkQueue(const QTemporaryDir &folder)
     CHECK(text.first().startsWith("● pw-image-") && text.first().endsWith(".png ○"));
     const auto source = reference(copy);
     CHECK(source.value("name") == main);
-    const auto fresh = reopen(prefs, nullptr, source);
-    CHECK(!fresh.isEmpty() && fresh != copy);
-    CHECK(contents(fresh) == "Other computer" && contents(copy) == "Unsynchronized edits");
+    CHECK(reopen(prefs, nullptr, source) == copy);
+    CHECK(contents(requests).isEmpty());
     auto wrong = source;
     wrong["identity"] = "different account";
     CHECK(reopen(prefs, nullptr, wrong).isEmpty());
@@ -168,6 +200,7 @@ void checkQueue(const QTemporaryDir &folder)
     const auto expectedImage = contents(originalPath + "/" + image);
     writeFile(copy, QString("Unsynchronized edits\n%1").arg(text.first()).toUtf8());
     const auto expected = contents(copy);
+    writeFile(folder.filePath("fail"), "refused");
     published(prefs, copy);
     release(prefs, copy);
     finish(prefs);
@@ -179,9 +212,42 @@ void checkQueue(const QTemporaryDir &folder)
     CHECK(contents(local) == expected && contents(directory(local) + "/" + image) == expectedImage);
     CHECK(contents(directory(local) + "/" + characters) == "More changes");
     CHECK(QDir(directory(local)).entryList({"*.bak", ".pw-*"}, QDir::Hidden | QDir::Files).isEmpty());
-    CHECK(contents(remote + main) == "Other computer");
+    CHECK(contents(remote + main) == "Unsynchronized edits");
+    CHECK(QFile::remove(folder.filePath("fail")));
+    bool warned = false;
+    QTimer answer;
+    QObject::connect(&answer, &QTimer::timeout, [&] {
+        auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+        if (!box) return;
+        CHECK(box->text().contains("out of date") && box->informativeText().contains(local));
+        CHECK(box->defaultButton() == box->button(QMessageBox::Cancel));
+        box->button(warned ? QMessageBox::Open : QMessageBox::Cancel)->click();
+        warned = true;
+    });
+    answer.start(20);
+    writeFile(requests, {});
+    CHECK(reopen(prefs, nullptr, source).isEmpty() && warned);
+    CHECK(contents(requests).isEmpty());
+    const auto fresh = reopen(prefs, nullptr, source);
+    answer.stop();
+    CHECK(!fresh.isEmpty() && contents(fresh) == "Unsynchronized edits");
+    CHECK(!contents(requests).contains("filesystem list "));
+    CHECK(contents(requests).count("filesystem download ") == 1);
+    CHECK(contents(directory(fresh) + "/" + characters) == "More changes");
 
-    // A different revision with the same original bytes is safe to update.
+    // A second instance has only the local settings and a new connection.
+    Provider restarted(current(prefs), config);
+    QList<Entry> restored;
+    writeFile(requests, {});
+    CHECK(restarted.connectDrive(false, exists) && exists);
+    CHECK(restarted.lookup(members(main, true), restored) && restored.size() == 2);
+    CHECK(!contents(requests).contains("filesystem list "));
+    CHECK(contents(requests).contains("filesystem info /my-files/dir"));
+    CHECK(contents(requests).contains("filesystem info /my-files/Example.pretty.txt"));
+    auto other = current(prefs);
+    other.identity = "different";
+    CHECK(!Provider(other, config).connectDrive(false, exists));
+
     auto metadata = readRecord(fresh);
     auto versions = metadata["versions"].toObject();
     versions[main] = "changed metadata";
@@ -211,11 +277,58 @@ void checkQueue(const QTemporaryDir &folder)
     CHECK(!QFileInfo::exists(directory(fresh)));
     CHECK(QFile::remove(folder.filePath("delay")));
 
+    // Cancel a wait without canceling the save. Then wait for the newest
+    // of two queued saves in one modal window and check what was opened.
+    const auto closing = reopen(prefs, nullptr, source);
+    CHECK(!closing.isEmpty());
+    writeFile(requests, {});
+    writeFile(folder.filePath("delay"), "slow");
+    writeFile(closing, "First of two saves");
+    published(prefs, closing);
+    QProgressDialog *waiting = nullptr;
+    bool cancelWait = true, opened = false;
+    QTimer observe;
+    QObject::connect(&observe, &QTimer::timeout, [&] {
+        auto *dialog = qobject_cast<QProgressDialog *>(QApplication::activeModalWidget());
+        if (!dialog) return;
+        CHECK(dialog->isVisible() && dialog->windowModality() == Qt::ApplicationModal);
+        const auto text = dialog->labelText();
+        if (text.startsWith("Finishing the upload")) {
+            CHECK(text.contains(main) && text.contains("Proton Drive"));
+            if (cancelWait) {
+                cancelWait = false;
+                dialog->findChild<QPushButton *>()->click();
+            } else waiting = dialog;
+        } else if (text.startsWith("Opening")) {
+            CHECK(dialog == waiting && text.contains(main));
+            opened = true;
+        }
+    });
+    clock.restart();
+    while (!contents(requests).contains("filesystem upload ") && clock.elapsed() < 15000) {
+        QApplication::processEvents();
+        QThread::msleep(10);
+    }
+    CHECK(contents(requests).contains("filesystem upload "));
+    writeFile(closing, "Saved after a slow upload");
+    published(prefs, closing);
+    release(prefs, closing);
+    observe.start(10);
+    CHECK(reopen(prefs, nullptr, source).isEmpty() && !cancelWait);
+    CHECK(waitingForUpload(prefs, main));
+    CHECK(QFile::remove(folder.filePath("delay")));
+    writeFile(folder.filePath("slow-read"), "slow");
     const auto identical = reopen(prefs, nullptr, source);
+    observe.stop();
+    CHECK(QFile::remove(folder.filePath("slow-read")));
+    CHECK(opened && contents(identical) == "Saved after a slow upload");
+    CHECK(!QFileInfo::exists(directory(closing)));
+
     CHECK(!identical.isEmpty());
     auto retired = retire(identical, true, current(prefs));
     CHECK(retired.removed && retired.report.isEmpty() && retired.localFile.isEmpty());
     CHECK(!QFileInfo::exists(directory(identical)));
+    forgetCopy(prefs, identical);
     // Previous installations used persistent folders with random names.
     const auto oldFolder = legacyRoot() + "66666666-7890-4422-abcd-000000000001";
     CHECK(QDir().mkpath(oldFolder));
@@ -258,5 +371,50 @@ void checkQueue(const QTemporaryDir &folder)
     CHECK(fallback != local && contents(fallback) == "Failed upload");
     CHECK(contents(remote + main) == "Saved after a slow upload");
     CHECK(QFile::remove(folder.filePath("fail")));
+    // Opening two tabs at startup shares a single window. Restoring a second
+    // window with the same references must not make new working folders.
+    prefs.settings().setValue("editor/backup", false);
+    const auto first = QStringLiteral("One.pretty.txt");
+    const auto second = QStringLiteral("Two.pretty.txt");
+    writeFile(remote + first, "Opening line");
+    writeFile(remote + second, "Another opening line");
+    auto firstRef = source, secondRef = source;
+    firstRef["name"] = first;
+    secondRef["name"] = second;
+    const QJsonObject layout{{"tabs", QJsonArray{QJsonObject{{"cloud", firstRef}}, QJsonObject{{"cloud", secondRef}}}}};
+    MainWindow originalWindow(prefs), otherWindow(prefs);
+    originalWindow.setAttribute(Qt::WA_DeleteOnClose, false);
+    otherWindow.setAttribute(Qt::WA_DeleteOnClose, false);
+    QStringList openedPaths;
+    {
+        OpenProgress progress;
+        progress.remaining = 2;
+        CHECK(originalWindow.restoreWorkspace(layout, &progress).isEmpty());
+        CHECK(progress.window && progress.window->labelText().contains(second));
+        CHECK(progress.remaining == 0 && originalWindow.tabCount() == 2);
+        openedPaths << workingPath(prefs, first) << workingPath(prefs, second);
+        writeFile(requests, {});
+        CHECK(otherWindow.restoreWorkspace(layout, &progress).isEmpty());
+        CHECK(otherWindow.path().isEmpty() && otherWindow.tabCount() == 1);
+        CHECK(otherWindow.openDocumentInTab(openedPaths.first()));
+        CHECK(originalWindow.path() == openedPaths.first() && otherWindow.path().isEmpty());
+        CHECK(contents(requests).isEmpty());
+    }
+    originalWindow.close();
+    otherWindow.close();
+    finish(prefs);
+    for (const auto &openedPath : openedPaths) CHECK(!QFileInfo::exists(directory(openedPath)));
+
+    // Cancel an actual read. The partial copy must never become an open tab.
+    writeFile(folder.filePath("slow-read"), "slow");
+    OpenProgress canceled;
+    QTimer::singleShot(100, [&] {
+        CHECK(canceled.window && canceled.window->labelText().contains(first));
+        canceled.window->findChild<QPushButton *>()->click();
+    });
+    CHECK(reopen(prefs, nullptr, firstRef, {}, &canceled).isEmpty() && canceled.canceled());
+    finish(prefs);
+    CHECK(workingPath(prefs, first).isEmpty());
+    CHECK(QFile::remove(folder.filePath("slow-read")));
     CHECK(!validName("../invalid") && !validName("C:\\bad") && validName("Capítol 風.pretty.txt"));
 }

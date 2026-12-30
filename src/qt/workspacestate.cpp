@@ -29,7 +29,7 @@ QJsonObject MainWindow::workspaceState() const
     return {{"tabs", tabs}, {"active", active}};
 }
 
-QStringList MainWindow::restoreWorkspace(const QJsonObject &state)
+QStringList MainWindow::restoreWorkspace(const QJsonObject &state, Cloud::OpenProgress *progress)
 {
     QStringList missing;
     ManuscriptSession *selected = nullptr;
@@ -41,7 +41,10 @@ QStringList MainWindow::restoreWorkspace(const QJsonObject &state)
         auto cloud = tab["cloud"].toObject();
         if (cloud.isEmpty()) cloud = Cloud::reference(path);
         if (!cloud.isEmpty()) {
-            path = Cloud::reopen(prefs_, this, cloud, path);
+            if (progress && progress->canceled()) continue;
+            if (progress && progress->remaining > 0) --progress->remaining;
+            path = Cloud::reopen(prefs_, this, cloud, path, progress);
+            if (progress && progress->canceled()) continue;
             if (path.isEmpty()) {
                 missing.append(tr("%1 on %2").arg(cloud["name"].toString(), cloud["provider"].toString()));
                 continue;

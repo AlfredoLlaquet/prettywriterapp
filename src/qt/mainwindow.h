@@ -9,6 +9,7 @@
 #include <QWidget>
 #include <functional>
 
+namespace Cloud { struct OpenProgress; }
 class CommandShortcuts;
 class QAction;
 class QActionGroup;
@@ -62,7 +63,7 @@ public:
     std::function<void()> quitApplication;
     std::function<void()> quitCanceled;
     QJsonObject workspaceState() const;
-    QStringList restoreWorkspace(const QJsonObject &state);
+    QStringList restoreWorkspace(const QJsonObject &state, Cloud::OpenProgress *progress = nullptr);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -81,9 +82,8 @@ private:
     void toggleManuscriptView();
     std::function<bool()> validateEditingTarget();
     bool mediaAvailableAt(const QString &id, ManuscriptEditor *editor, const QTextCursor &cursor) const;
-    QString currentLocation_, footerLocation_, cloudExport_, downloading_;
-    QToolButton *cancelDownload_ = nullptr, *cloudDetails_ = nullptr;
-    std::function<void()> stopDownload_;
+    QString currentLocation_, footerLocation_, cloudExport_;
+    QToolButton *cloudDetails_ = nullptr;
     void openFromDrive();
     void copyAddress(bool title, const QTextCursor &cursor);
     void editMediaImage(bool existing, const QTextCursor &cursor);

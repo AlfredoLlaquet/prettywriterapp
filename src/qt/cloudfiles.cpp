@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QImageReader>
 #include <QJsonDocument>
+#include <QJsonArray>
 #include <QLockFile>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -229,33 +230,34 @@ bool preparePictures(const QString &original, const QString &target, QStringList
 bool loadManuscript(Provider &drive, const QString &path, QString &error)
 {
     auto record = readRecord(path);
-    auto versions = record["versions"].toObject();
     const auto name = QFileInfo(path).fileName();
     const auto dir = directory(path) + "/";
-    auto names = members(name, true);
-    for (const auto &file : names) {
-        if (versions.contains(file) && !drive.download(file, dir + file)) return false;
+    const auto names = members(name, true);
+    QList<Entry> entries;
+    QJsonObject versions;
+    if (!drive.lookup(names, entries)) return false;
+    if (!revisions(entries, names, versions) || !versions.contains(name)) {
+        error = QObject::tr("Pretty Writer could not find a unique, readable copy of %1 on %2.")
+            .arg(name, drive.account().provider);
+        return false;
     }
+    if (!drive.downloadGroup(versions.keys(), dir)) return false;
+    record["versions"] = versions;
     QByteArray text;
     if (!read(path, text)) { error = QObject::tr("Could not read the downloaded manuscript."); return false; }
-    for (const auto &image : pictures(text)) {
-        if (!drive.download(image, dir + image)) return false;
+    const auto images = pictures(text);
+    if (!drive.downloadGroup(images, dir)) return false;
+    for (const auto &image : images) {
         if (!verifyImage(dir + image, image)) {
             error = QObject::tr("The downloaded picture does not match the manuscript.");
             return false;
         }
     }
-    QList<Entry> entries;
-    QJsonObject after;
-    if (!drive.list(entries)) return false;
-    if (!revisions(entries, names, after) || after != versions) {
-        error = QObject::tr("The manuscript changed during the download. Open it again.");
-        return false;
-    }
+    record["pictures"] = QJsonArray::fromStringList(images);
     QJsonObject uploaded;
     for (const auto &file : names) {
         QByteArray data;
-        if (after.contains(file) && read(dir + file, data)) uploaded.insert(file, digest(data));
+        if (versions.contains(file) && read(dir + file, data)) uploaded.insert(file, digest(data));
     }
     record["uploaded"] = uploaded;
     if (!writeRecord(path, record)) { error = QObject::tr("Could not save the downloaded file information."); return false; }
@@ -302,42 +304,53 @@ bool sendCopy(Provider &drive, const QString &path, QString &error, const Progre
     for (const auto &file : files) {
         if (file != name && !QFileInfo::exists(dir + file)) continue;
         QByteArray bytes;
-        if (QFileInfo(dir + file).isSymLink() || !read(dir + file, bytes) || !store(snapshot.filePath(file), bytes)) {
-            error = QObject::tr("Could not prepare %1 for upload.").arg(file);
+        if (QFileInfo(dir + file).isSymLink() || !read(dir + file, bytes)) {
+            error = QObject::tr("Could not read %1 for upload.").arg(file);
             return false;
         }
         local[file] = digest(bytes);
+        if ((local.value(file) != hashes.value(file) || record["inFlight"].toObject().contains(file))
+            && !store(snapshot.filePath(file), bytes)) {
+            error = QObject::tr("Could not prepare %1 for upload.").arg(file);
+            return false;
+        }
         if (file == name && manuscript) images = pictures(bytes);
     }
     if (manuscript) lock.unlock();
+    const auto uncertain = record["inFlight"].toObject();
     QList<Entry> entries;
-    QJsonObject remote;
-    if (!drive.list(entries)) return false;
-    if (!revisions(entries, files + images, remote)) return stopForConflict(name);
+    // Only a missing acknowledgment warrants downloading bytes during a
+    // save. A retry of a new upload must never create a second Google file.
     for (const auto &file : files) {
-        if (remote.value(file) == versions.value(file)) continue;
-        if (remote.contains(file)) {
+        if (!uncertain.contains(file)) continue;
+        if (!drive.lookup({file}, entries, Provider::Lookup::Refresh)) return false;
+        if (!entries.isEmpty()) {
+            if (entries.first().revision.isEmpty()) return stopForConflict(file);
             QByteArray bytes;
             const auto temp = snapshot.filePath(".remote-" + file);
             if (!drive.download(file, temp)) return false;
             if (!read(temp, bytes)) return stopForConflict(file);
             const auto actual = digest(bytes);
-            // A provider can issue a new revision for unchanged text. Compare
-            // the last confirmed bytes as well as a reply lost during upload.
-            if (actual != local.value(file).toString() && actual != hashes.value(file).toString()
-                && actual != record["inFlight"].toObject().value(file).toString())
-                return stopForConflict(file);
+            if (!versions.contains(file) && actual != uncertain.value(file).toString()
+                && actual != local.value(file).toString()) return stopForConflict(file);
             hashes[file] = actual;
-            versions[file] = remote.value(file);
-        } else if (local.contains(file) || !record["inFlight"].toObject().contains(file)) {
-            return stopForConflict(file);
+            versions[file] = entries.first().revision;
         } else {
             versions.remove(file);
             hashes.remove(file);
         }
     }
-    for (const auto &image : images) {
-        if (remote.contains(image)) continue;
+    QStringList added;
+    const auto confirmedPictures = record["pictures"].toArray();
+    for (const auto &image : images)
+        if (!confirmedPictures.contains(image)) added << image;
+    if (!added.isEmpty()) {
+        QJsonObject present;
+        if (!drive.lookup(added, entries)) return false;
+        if (!revisions(entries, added, present)) return stopForConflict(name);
+        for (const auto &image : present.keys()) added.removeAll(image);
+    }
+    for (const auto &image : added) {
         if (!verifyImage(dir + image, image)) {
             error = QObject::tr("Pretty Writer could not verify the local picture %1.").arg(image);
             return false;
@@ -345,24 +358,24 @@ bool sendCopy(Provider &drive, const QString &path, QString &error, const Progre
         if (progress) progress(QObject::tr("Uploading the picture %1").arg(image));
         if (!drive.upload(image, dir + image, {})) return false;
     }
+    record["pictures"] = QJsonArray::fromStringList(images);
     for (const auto &file : files) {
         const auto expected = versions.value(file).toString();
         if (local.contains(file) ? hashes.value(file) == local.value(file) && !expected.isEmpty() : expected.isEmpty()) continue;
+        if (!drive.lookup({file}, entries)) return false;
+        const auto target = drive.revision(file);
+        if (target.isEmpty() != expected.isEmpty()) return stopForConflict(file);
         record["inFlight"] = QJsonObject{{file, local.value(file).toString()}};
         if (!writeRecord(path, record)) { error = QObject::tr("Could not record the pending transfer."); return false; }
         if (progress) progress(local.contains(file) ? QObject::tr("Uploading %1").arg(file)
                                                      : QObject::tr("Removing the old companion %1").arg(file));
         if (!local.contains(file)) {
-            if (!drive.trash(file, expected)) return false;
+            if (!drive.trash(file, target)) return false;
             versions.remove(file);
             hashes.remove(file);
         } else {
-            if (!drive.upload(file, snapshot.filePath(file), expected)) return false;
-            QList<Entry> updated;
-            QJsonObject confirmed;
-            if (!drive.list(updated)) return false;
-            if (!revisions(updated, {file}, confirmed) || !confirmed.contains(file)) return stopForConflict(file);
-            versions[file] = confirmed.value(file);
+            if (!drive.upload(file, snapshot.filePath(file), target)) return false;
+            versions[file] = drive.revision(file);
             hashes[file] = local.value(file);
         }
         record.remove("inFlight");

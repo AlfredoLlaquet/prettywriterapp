@@ -21,6 +21,9 @@
 #include <QToolButton>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QJsonArray>
+#include "qt/mainwindow.h"
+#include "qt/cloudpreferences.h"
 #include <QTemporaryDir>
 #include <cstdio>
 #include <cstdlib>
@@ -51,6 +54,10 @@ set -eu
 case "$*" in
     "filesystem info /my-files --json")
         echo '{"uid":"root","keyAuthor":{"ok":true,"value":"writer@example.org"}}' ;;
+    "filesystem info /my-files/dir --json")
+        echo '{"uid":"dir","parentUid":"root","name":{"ok":true,"value":"My drafts"},"type":"folder"}' ;;
+    "filesystem info /my-files/dir/Two words.pretty.txt --json")
+        echo '{"uid":"new","parentUid":"dir","name":{"ok":true,"value":"Two words.pretty.txt"},"type":"file","activeRevision":{"uid":"r3","claimedSize":3}}' ;;
     "filesystem list /my-files --json")
         if [ -e "$XDG_DATA_HOME/folder" ]; then
             echo '[{"uid":"dir","name":{"ok":true,"value":"My drafts"},"type":"folder"}]'
@@ -199,14 +206,7 @@ void checkDialogs(const QTemporaryDir &directory)
     CHECK(chooseOutput(prefs, &parent, {}, {}).isEmpty());
     steps << "Open";
     const auto opened = chooseManuscript(prefs, &parent, {});
-    CHECK(!opened.isEmpty() && !QFileInfo::exists(opened));
-    bool completed = false;
-    downloadManuscript(prefs, opened, [&](bool ok, const QString &error) {
-        CHECK(ok && error.isEmpty());
-        completed = true;
-    });
-    while (!completed) { QApplication::processEvents(); QThread::msleep(5); }
-    rememberCopy(prefs, opened);
+    CHECK(!opened.isEmpty() && QFileInfo::exists(opened));
     qunsetenv("SAMPLE_MODE");
     CHECK(opened.endsWith("/Two words.pretty.txt") && QFileInfo(opened).size() == 3);
     const auto alreadyOpen = [opened](const QString &path) { return path == opened; };
@@ -217,19 +217,88 @@ void checkDialogs(const QTemporaryDir &directory)
     CHECK(chooseOutput(prefs, &parent, {}, {}).isEmpty());
     steps << "Open";
     auto live = chooseManuscript(prefs, &parent, alreadyOpen);
-    CHECK(!live.isEmpty() && live != opened && !QFileInfo::exists(live));
-    release(prefs, live);
-    finish(prefs);
-    CHECK(!QFileInfo::exists(Cloud::directory(live)));
+    CHECK(live == opened && QFileInfo::exists(live));
     CHECK(QFile::remove(Cloud::directory(opened) + "/.pw-pending"));
     qputenv("SAMPLE_MODE", "broken");
     steps << "Offline" << "Open";
     CHECK(chooseManuscript(prefs, &parent, alreadyOpen) == opened);
     qunsetenv("SAMPLE_MODE");
     CHECK(steps.isEmpty());
+    release(prefs, opened);
+    finish(prefs);
+    CHECK(!QFileInfo::exists(Cloud::directory(opened)));
 }
 
 #include "cloudqueue.h"
+
+// Model Google's fixed responses at the request boundary. No browser, client
+// secret, sign-in or network access is needed for these tests.
+class GoogleDrive final : public Cloud::Provider {
+public:
+    explicit GoogleDrive(const QString &settings)
+        : Provider({"Google Drive", "My drafts", "writer", {}, {}}, settings) {}
+    QStringList requests;
+    bool moved = false;
+private:
+    bool googleRequest(const QByteArray &method, const QString &path, QByteArray &result,
+                       const QByteArray &body, const QByteArray &) override
+    {
+        requests << method + ' ' + path;
+        const QByteArray folder = R"({"id":"folder","name":"My drafts","mimeType":"application/vnd.google-apps.folder","parents":["home"],"trashed":false})";
+        QByteArray file = R"({"id":"novel","name":"Example.pretty.txt","mimeType":"text/plain","version":"1","size":"3","parents":["folder"],"trashed":false})";
+        if (path.startsWith("about?")) result = R"({"user":{"permissionId":"writer"}})";
+        else if (path == "files/root?fields=id") result = R"({"id":"home"})";
+        else if (path.startsWith("files/folder?")) result = folder;
+        else if (path == "files/novel?alt=media") result = "abc";
+        else if (path.startsWith("files/novel?")) result = moved ? file.replace("folder", "away") : file;
+        else if (path.startsWith("files?")) {
+            const auto query = QUrl::fromPercentEncoding(path.toUtf8());
+            if (query.contains("'root' in parents")) result = "{\"files\":[" + folder + "]}";
+            else {
+                CHECK(query.contains("'folder' in parents") && query.contains("name = 'Example.pretty.txt'"));
+                result = "{\"files\":[" + file + "]}";
+            }
+        } else if (path == "upload/files/novel?uploadType=media&fields=id,version") {
+            CHECK(method == "PATCH" && body == "revised");
+            result = R"({"id":"novel","version":"2"})";
+        } else return false;
+        return true;
+    }
+};
+
+void checkGoogle(const QTemporaryDir &folder)
+{
+    using namespace Cloud;
+    const auto config = folder.filePath("google.ini");
+    const auto name = QStringLiteral("Example.pretty.txt");
+    const auto path = folder.filePath(name);
+    const auto session = folder.filePath("prettywriter/google-session/desktop.json");
+    writeFile(session, R"({"client_id":"123456-test.apps.googleusercontent.com","access_token":"sample","refresh_token":"sample","expires":4102444800})");
+    GoogleDrive drive(config);
+    bool exists = false;
+    CHECK(drive.connectDrive(false, exists) && exists);
+    QList<Entry> files;
+    CHECK(drive.lookup(members(name, true), files) && files.size() == 1);
+    CHECK(drive.requests.filter("files?").size() == 2);
+    CHECK(drive.requests.last().contains(".characters.txt"));
+    drive.requests.clear();
+    CHECK(drive.download(name, path));
+    CHECK(drive.requests == QStringList{"GET files/novel?alt=media"});
+    writeFile(path, "revised");
+    CHECK(drive.upload(name, path, files.first().revision));
+    CHECK(drive.requests.size() == 2 && drive.revision(name) == "novel/2");
+    GoogleDrive restored(config);
+    CHECK(restored.connectDrive(false, exists) && exists);
+    CHECK(restored.lookup(members(name, true), files) && files.size() == 1);
+    CHECK(restored.requests.filter("files?").isEmpty());
+    CHECK(restored.requests.filter("files/novel?").size() == 1);
+    restored.moved = true;
+    CHECK(restored.lookup({name}, files, Provider::Lookup::Refresh));
+    CHECK(restored.requests.filter("files?").size() == 1);
+    QSettings local(config, QSettings::IniFormat);
+    CHECK(local.allKeys().filter("cloud/identifiers/").size() == 6);
+    CHECK(!portableSettings(local).contains("identifiers") && !portableSettings(local).contains("novel"));
+}
 
 void checkTransfers()
 {
@@ -276,17 +345,19 @@ void checkTransfers()
     CHECK(!provider.upload(file.name, local, {}));
     CHECK(!provider.upload(file.name, local, "changed"));
     CHECK(provider.upload(file.name, local, file.revision));
+    const auto uploaded = provider.revision(file.name);
+    CHECK(!uploaded.isEmpty() && uploaded != file.revision);
     using Result = Cloud::Provider::CopyResult;
     const auto backup = file.name + ".dated.bak";
     CHECK(provider.copyBackup(file.name, "old revision", backup) == Result::Changed);
-    CHECK(provider.copyBackup(file.name, file.revision, backup) == Result::Copied);
+    CHECK(provider.copyBackup(file.name, uploaded, backup) == Result::Copied);
     CHECK(!provider.trash(file.name, {}));
     CHECK(!provider.trash(file.name, "changed"));
     qputenv("SAMPLE_MODE", "failure");
-    CHECK(provider.copyBackup(file.name, file.revision, backup) == Result::Failed);
-    CHECK(!provider.trash(file.name, file.revision));
+    CHECK(provider.copyBackup(file.name, uploaded, backup) == Result::Failed);
+    CHECK(!provider.trash(file.name, uploaded));
     qunsetenv("SAMPLE_MODE");
-    CHECK(provider.trash(file.name, file.revision));
+    CHECK(provider.trash(file.name, uploaded));
     qputenv("SAMPLE_MODE", "empty");
     CHECK(provider.upload(file.name, local, {}));
     qputenv("SAMPLE_MODE", "broken");
@@ -310,6 +381,7 @@ void checkTransfers()
     offline.setCancellationCheck([] { return true; });
     CHECK(!offline.connectDrive(true, exists));
     CHECK(offline.error().contains("canceled"));
+    checkGoogle(directory);
     checkDialogs(directory);
     checkQueue(directory);
 }

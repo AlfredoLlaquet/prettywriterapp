@@ -15,6 +15,8 @@
 #include <QTemporaryDir>
 #include <QThread>
 #include <QUrl>
+#include <QUuid>
+#include <memory>
 
 namespace Cloud {
 namespace {
@@ -158,6 +160,9 @@ bool Provider::verifyIdentity(const QString &identity)
 bool Provider::connectDrive(bool interactive, bool &folderExists)
 {
     error_.clear();
+    known_.clear();
+    listed_ = false;
+    duplicates_.clear();
     googleToken_.clear();
     folderId_.clear();
     folderExists = false;
@@ -202,13 +207,26 @@ bool Provider::resolveFolder(bool create, bool &exists)
 {
     exists = false;
     QString parent = google() ? "root" : QString();
+    QString folder;
     for (const auto &part : account_.folder.split('/')) {
+        folder += "/" + part;
+        const auto id = storedId(folder);
+        if (!id.isEmpty()) {
+            Item found;
+            if (inspect(id, parent, part, found) && found.folder) {
+                parent = id;
+                continue;
+            }
+            if (cancelled()) return fail("The transfer was canceled.");
+            error_.clear();
+        }
         QList<Item> matches;
         if (!children(parent, matches, part)) return false;
         if (matches.size() > 1 || (!matches.isEmpty() && !matches.first().folder))
             return fail("The name “" + part + "” does not identify a single folder on " + account_.provider + ".");
         if (!matches.isEmpty()) {
             parent = matches.first().id;
+            rememberId(folder, parent);
             continue;
         }
         if (!create) return true;
@@ -222,6 +240,7 @@ bool Provider::resolveFolder(bool create, bool &exists)
             parent = result.object().value("uid").toString();
             if (!validPart(parent)) return fail("Proton Drive did not confirm the new folder.");
         }
+        rememberId(folder, parent);
     }
     folderId_ = parent;
     exists = true;
@@ -230,61 +249,74 @@ bool Provider::resolveFolder(bool create, bool &exists)
 
 bool Provider::children(const QString &id, QList<Item> &items, const QString &name)
 {
-    if (google()) return googleChildren(id, items, name);
+    if (google()) return googleChildren(id, items, name.isEmpty() ? QStringList{} : QStringList{name});
     QJsonDocument result;
     if (!proton({"filesystem", "list", protonPath(id)}, result)) return false;
     if (!result.isArray()) return fail("Proton Drive did not return a folder listing.");
     for (const auto &value : result.array()) {
-        const auto node = value.toObject();
-        Item item;
-        item.id = node.value("uid").toString();
-        item.entry.name = verifiedValue(node.value("name"));
+        const auto item = protonItem(value.toObject());
         if (!validPart(item.id) || item.entry.name.isEmpty())
             return fail("Proton Drive could not identify an item in this folder.");
-        if (!name.isEmpty() && name != item.entry.name) continue;
-        item.folder = node.value("type") == QStringLiteral("folder");
-        const auto revision = node.value("activeRevision").toObject();
-        item.blocked = node.value("type") != QStringLiteral("file") || revision.isEmpty();
-        item.entry.size = revision.value("claimedSize").toInteger(-1);
-        item.entry.modified = fromTime(revision.value("claimedModificationTime"));
-        if (!item.entry.modified.isValid()) item.entry.modified = fromTime(revision.value("creationTime"));
-        if (!item.entry.modified.isValid()) item.entry.modified = fromTime(node.value("creationTime"));
-        // Include only stable data. Verification flags can change after a download.
-        const auto content = QJsonArray{item.id, revision.value("uid"), revision.value("creationTime"),
-                                        revision.value("claimedDigests").toObject().value("sha1"),
-                                        revision.value("claimedModificationTime"), item.entry.size};
-        item.entry.revision = QString::fromLatin1(QCryptographicHash::hash(
-            QJsonDocument(content).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256).toHex());
-        items.append(item);
+        if (name.isEmpty() || name == item.entry.name) items.append(item);
     }
     return true;
 }
 
-bool Provider::list(QList<Entry> &entries)
+Provider::Item Provider::protonItem(const QJsonObject &node) const
 {
-    entries.clear();
-    if (folderId_.isEmpty()) return fail("Connect to a manuscript folder first.");
-    QList<Item> items;
-    if (!children(folderId_, items)) return false;
-    for (const auto &item : items) {
-        if (!validPart(item.entry.name)) continue;
-        // A folder or a native cloud document still reserves its name.
-        // Leave the revision empty so the editor refuses to replace it.
-        entries.append(item.blocked ? Entry{item.entry.name, -1, {}, {}} : item.entry);
-    }
-    return true;
+    Item item;
+    item.id = node.value("uid").toString();
+    item.entry.name = verifiedValue(node.value("name"));
+    item.folder = node.value("type") == QStringLiteral("folder");
+    const auto revision = node.value("activeRevision").toObject();
+    item.blocked = node.value("type") != QStringLiteral("file") || revision.isEmpty();
+    item.entry.size = revision.value("claimedSize").toInteger(-1);
+    item.entry.modified = fromTime(revision.value("claimedModificationTime"));
+    if (!item.entry.modified.isValid()) item.entry.modified = fromTime(revision.value("creationTime"));
+    if (!item.entry.modified.isValid()) item.entry.modified = fromTime(node.value("creationTime"));
+    // Include only stable data. Verification flags can change after a download.
+    const auto content = QJsonArray{item.id, revision.value("uid"), revision.value("creationTime"),
+                                    revision.value("claimedDigests").toObject().value("sha1"),
+                                    revision.value("claimedModificationTime"), item.entry.size};
+    item.entry.revision = QString::fromLatin1(QCryptographicHash::hash(
+        QJsonDocument(content).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256).toHex());
+    return item;
 }
 
-bool Provider::findFile(const QString &name, Item &file)
+bool Provider::downloadGroup(const QStringList &names, const QString &directory)
 {
-    if (folderId_.isEmpty()) return fail("Connect to a manuscript folder first.");
-    if (!validPart(name)) return fail("Enter a filename without a folder path.");
-    QList<Item> matches;
-    if (!children(folderId_, matches, name)) return false;
-    if (matches.size() > 1) return fail("Several items have the name “" + name + "”. Rename one on the drive.");
-    if (!matches.isEmpty()) {
-        file = matches.first();
-        if (file.blocked) return fail("The name “" + name + "” belongs to a folder or an unsupported document.");
+    if (names.isEmpty()) return true;
+    QList<Entry> entries;
+    if (!lookup(names, entries)) return false;
+    const QDir output(directory);
+    if (google() || names.size() == 1) {
+        for (const auto &name : names)
+            if (!download(name, output.filePath(name))) return false;
+        return true;
+    }
+    for (qsizetype first = 0; first < names.size(); first += 32) {
+        const auto group = names.mid(first, 32);
+        QTemporaryDir scratch(output.filePath(".download-XXXXXX"));
+        if (!scratch.isValid()) return fail("Could not prepare the download folder.");
+        QStringList args{"filesystem", "download"};
+        for (const auto &name : group) {
+            Item file;
+            if (!findFile(name, file)) return false;
+            if (file.id.isEmpty()) return fail("Proton Drive could not find “" + name + "”.");
+            args << protonPath(file.id);
+        }
+        QJsonDocument reply;
+        if (!proton(args << scratch.path(), reply)) return false;
+        const auto summary = reply.object();
+        if (summary["failedItems"].toInt(-1) != 0 || summary["transferredItems"].toInt() != group.size())
+            return fail("Proton Drive did not download all the requested files.");
+        for (const auto &name : group) {
+            const QFileInfo file(scratch.filePath(name));
+            const auto size = known_.value(name).entry.size;
+            if (file.isSymLink() || !file.isFile() || (size >= 0 && file.size() != size)
+                || !QFile::rename(file.filePath(), output.filePath(name)))
+                return fail("Could not verify the download of “" + name + "”.");
+        }
     }
     return true;
 }
@@ -329,25 +361,48 @@ bool Provider::upload(const QString &name, const QString &localPath, const QStri
         return fail("The file “" + name + "” changed on " + account_.provider + ". Both copies have been kept.");
     if (google()) return googleUpload(existing.id, name, localPath);
 
-    // Proton uses the local basename and expands patterns even without a shell.
-    // Stage exactly one regular file and never let a pattern select another file.
-    QTemporaryDir directory;
-    const auto staged = directory.filePath(name);
+    // The helper uses the local basename. An ordinary save already has a
+    // private snapshot with that name. Isolate glob patterns before expansion.
     static const QRegularExpression pattern(R"([*?\[{])");
-    if (!directory.isValid() || directory.path().contains(pattern) ||
-        name.contains(':') || !QFile::copy(localPath, staged))
-        return fail("Could not prepare “" + name + "” for Proton Drive. Check the filename and free space.");
+    const QFileInfo input(localPath);
+    if (name.contains(':') || !input.isFile() || input.isSymLink())
+        return fail("Could not prepare “" + name + "” for Proton Drive.");
+    auto staged = input.absoluteFilePath();
+    std::unique_ptr<QTemporaryDir> directory;
+    if (input.fileName() != name || staged.contains(pattern)) {
+        directory = std::make_unique<QTemporaryDir>();
+        staged = directory->filePath(name);
+        if (!directory->isValid() || directory->path().contains(pattern) || !QFile::copy(localPath, staged))
+            return fail("Could not prepare “" + name + "” for Proton Drive. Check the filename and free space.");
+    }
     QStringList args{"filesystem", "upload", "--skip-thumbnails"};
     if (!existing.id.isEmpty()) args << "--file-conflict-strategy" << "create-new-revision";
-    // If a filename (for example “Book [1]”) looks like a pattern, ask
-    // Proton for the only file inside this private staging directory.
-    args << (name.contains(pattern) ? directory.filePath("*") : staged) << protonPath(folderId_);
+    args << (name.contains(pattern) ? directory->filePath("*") : staged) << protonPath(folderId_);
     QJsonDocument result;
     if (!proton(args, result)) return false;
     const auto summary = result.object();
     const bool transferred = summary.value("transferredItems").toInt() == 1;
     if (summary.value("failedItems").toInt(-1) == 0) {
-        if (transferred) return true;
+        if (transferred) {
+            if (existing.id.isEmpty()) {
+                // A new upload returns counts, not a node identifier. Resolve
+                // just the new name once. Subsequent revisions keep its ID.
+                QJsonDocument data;
+                if (!proton({"filesystem", "info", protonPath(folderId_) + "/" + name}, data)) return false;
+                existing = protonItem(data.object());
+                if (existing.blocked || !validPart(existing.id) || existing.entry.name != name
+                    || data.object()["parentUid"].toString() != folderId_)
+                    return fail("Proton Drive could not identify the new file “" + name + "”.");
+                rememberId(name, existing.id);
+            } else {
+                // This local marker distinguishes the upload from a queued
+                // startup backup. It is never sent as a provider revision.
+                existing.entry.revision = QUuid::createUuid().toString();
+                existing.entry.size = input.size();
+            }
+            known_[name] = existing;
+            return true;
+        }
         if (summary.value("skippedItems").toInt() == 1 && !existing.id.isEmpty()) {
             // A skipped upload is only a success when the drive already has
             // exactly the bytes the editor sent.
@@ -370,28 +425,21 @@ Provider::CopyResult Provider::copyBackup(const QString &name, const QString &re
         fail("The manuscript or backup name is invalid.");
         return CopyResult::Failed;
     }
-    QList<Item> items;
-    if (!children(folderId_, items)) return CopyResult::Failed;
-    QString source;
-    for (const auto &item : items) {
-        if (item.entry.name == backup) {
-            // A previous request may have succeeded before the reply was lost.
-            // Never replace an existing backup or make a duplicate on Google Drive.
+    Item original;
+    if (!findFile(name, original)) return CopyResult::Failed;
+    if (original.id.isEmpty() || original.entry.revision != revision) {
+        fail("The drive no longer has the version opened at startup.");
+        return CopyResult::Changed;
+    }
+    const auto source = original.id;
+    // Google permits duplicate names. Proton refuses a colliding copy.
+    if (google()) {
+        QList<Entry> matches;
+        if (!lookup({backup}, matches, Lookup::CheckNames)) return CopyResult::Failed;
+        if (!matches.isEmpty()) {
             fail("A file named “" + backup + "” already exists on the drive. Check that copy.");
             return CopyResult::Changed;
         }
-        if (item.entry.name != name) continue;
-        if (!source.isEmpty() || item.blocked || item.entry.revision != revision) {
-            if (!source.isEmpty()) fail("Several items on the drive are named “" + name + "”.");
-            else if (item.blocked) fail("The drive could not identify “" + name + "” as an accessible file.");
-            else fail("The version of “" + name + "” on the drive changed before the backup finished.");
-            return CopyResult::Changed;
-        }
-        source = item.id;
-    }
-    if (source.isEmpty()) {
-        fail("The manuscript is missing from the drive.");
-        return CopyResult::Changed;
     }
 
     if (google()) {
@@ -425,16 +473,21 @@ bool Provider::trash(const QString &name, const QString &expectedRevision)
     if (!findFile(name, existing)) return false;
     if (expectedRevision.isEmpty() || existing.entry.revision != expectedRevision)
         return fail("The file “" + name + "” changed on " + account_.provider + ". It was kept.");
+    auto removed = [&] {
+        known_[name] = {};
+        rememberId(name, "/");
+        return true;
+    };
     if (google()) {
         QByteArray result;
         if (!googleRequest("PATCH", "files/" + existing.id + "?fields=trashed", result, R"({"trashed":true})"))
             return false;
-        if (QJsonDocument::fromJson(result).object().value("trashed").toBool()) return true;
+        if (QJsonDocument::fromJson(result).object().value("trashed").toBool()) return removed();
     } else {
         QJsonDocument result;
         if (!proton({"filesystem", "trash", protonPath(existing.id)}, result)) return false;
         const auto items = result.array();
-        if (items.size() == 1 && items.first().toObject().value("ok").toBool()) return true;
+        if (items.size() == 1 && items.first().toObject().value("ok").toBool()) return removed();
     }
     return fail(account_.provider + " did not confirm that “" + name + "” was moved to the trash.");
 }

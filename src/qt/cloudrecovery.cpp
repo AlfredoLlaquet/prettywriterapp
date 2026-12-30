@@ -124,7 +124,7 @@ bool archive(Provider &drive, const QString &path, const Files &data,
              const Progress &progress, QString &destination)
 {
     QList<Entry> entries;
-    if (!drive.list(entries)) return false;
+    if (!drive.lookup(data.keys(), entries)) return false;
     const auto name = QFileInfo(path).fileName();
     bool identical = true;
     for (auto it = data.cbegin(); it != data.cend(); ++it) {
@@ -145,7 +145,7 @@ bool archive(Provider &drive, const QString &path, const Files &data,
     bool exists = false;
     if (!recovery.connectDrive(false, exists) || (!exists && !recovery.createFolder())) return false;
     QList<Entry> recovered;
-    if (!recovery.list(recovered)) return false;
+    if (!recovery.lookup(data.keys(), recovered)) return false;
     QStringList order = data.keys();
     if (order.removeAll(name)) order.append(name);
     for (const auto &file : order) {
@@ -156,7 +156,10 @@ bool archive(Provider &drive, const QString &path, const Files &data,
             if (checksum(dir + "/" + file) != data[file]) return false;
             // A lost reply can still mean the upload succeeded. Always read
             // the destination back. Never replace an existing recovery file.
-            recovery.upload(file, dir + "/" + file, {});
+            if (!recovery.upload(file, dir + "/" + file, {})) {
+                QList<Entry> retry;
+                if (!recovery.lookup({file}, retry, Provider::Lookup::Refresh)) return false;
+            }
         }
         if (!equalsRemote(recovery, file, data[file])) return false;
     }

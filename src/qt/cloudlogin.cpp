@@ -149,6 +149,7 @@ bool Provider::desktopSignIn(const QString &clientFile, const QString &session, 
         if (saved.value("client_id").toString() != id || refresh.isEmpty())
             return fail("Sign in to Google Drive again in Cloud Storage.");
         if (saved.value("expires").toInteger() > QDateTime::currentSecsSinceEpoch() + 120) {
+            refreshAt_ = saved.value("expires").toInteger();
             googleToken_ = saved.value("access_token").toString().toUtf8();
             if (!googleToken_.isEmpty()) return true;
         }
@@ -170,6 +171,7 @@ bool Provider::desktopSignIn(const QString &clientFile, const QString &session, 
                            {"expires", QDateTime::currentSecsSinceEpoch() + seconds}};
     if (!savePrivateFile(session, QJsonDocument(data).toJson(QJsonDocument::Compact)))
         return fail("Could not save your Google sign-in on this computer.");
+    refreshAt_ = data.value("expires").toInteger();
     googleToken_ = access.toUtf8();
     return true;
 }

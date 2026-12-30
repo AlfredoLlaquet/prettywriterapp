@@ -97,7 +97,7 @@ QString unavailable(Preferences &prefs, const IsOpen &isOpen, const QString &nam
     const auto copy = workingPath(prefs, name);
     if (!copy.isEmpty() && isOpen && isOpen(copy))
         return QObject::tr("“%1” is open in Pretty Writer. Choose another name.").arg(name);
-    if (pending(copy))
+    if (waitingForUpload(prefs, name) || pending(copy))
         return QObject::tr("“%1” is waiting to upload. Choose another name to keep both copies.").arg(name);
     return {};
 }
@@ -177,9 +177,12 @@ QString chooseOutput(Preferences &prefs, QWidget *parent, const QString &suggest
         if (!message.isEmpty()) continue;
 
         QList<Entry> entries;
-        if (!listFolder(prefs, parent, entries)) return {};
-        QStringList existing;
         const auto names = members(name, manuscript);
+        if (!runDialog(prefs, parent, QObject::tr("Checking %1 on %2…").arg(name, account.provider),
+                       [&](Provider &drive, QString &) {
+                           return drive.lookup(names, entries, Provider::Lookup::CheckNames);
+                       })) return {};
+        QStringList existing;
         for (const auto &entry : entries) {
             if (!names.contains(entry.name)) continue;
             if (existing.contains(entry.name) || entry.revision.isEmpty()) {
@@ -212,7 +215,7 @@ QString chooseOutput(Preferences &prefs, QWidget *parent, const QString &suggest
     }
 }
 
-QString chooseManuscript(Preferences &prefs, QWidget *parent, const IsOpen &isOpen)
+QString chooseManuscript(Preferences &prefs, QWidget *parent, const IsOpen &isOpen, OpenProgress *progress)
 {
     const auto account = current(prefs);
     QList<Entry> entries;
@@ -306,27 +309,37 @@ QString chooseManuscript(Preferences &prefs, QWidget *parent, const IsOpen &isOp
     if (dialog.exec() != QDialog::Accepted || !list->currentItem()) return {};
     const auto name = list->currentItem()->data(0, Qt::UserRole).toString();
     if (local.contains(name)) return local.value(name);
-    const auto path = makeWorkingCopy(prefs, name, entries, true);
-    if (path.isEmpty()) {
-        QMessageBox::warning(parent, dialog.windowTitle(),
-                             QObject::tr("Pretty Writer could not prepare a working copy. Check for duplicate filenames "
-                                         "on the drive and available storage on this computer."));
-        return {};
-    }
-    return path;
+    const auto active = workingPath(prefs, name);
+    if (!active.isEmpty() && isOpen && isOpen(active)) return active;
+    return reopen(prefs, parent, {{"name", name}, {"provider", account.provider},
+                                  {"identity", account.identity}, {"folder", account.folder}}, {}, progress);
 }
 
-QString reopen(Preferences &prefs, QWidget *parent, const QJsonObject &ref, const QString &offline)
+QString reopen(Preferences &prefs, QWidget *parent, const QJsonObject &ref, const QString &offline,
+               OpenProgress *progress)
 {
     const auto name = ref["name"].toString();
     const auto account = current(prefs);
     if (!manuscriptName(name) || !connected(prefs) || ref["identity"].toString() != account.identity ||
         ref["provider"].toString() != account.provider || ref["folder"].toString() != account.folder)
         return {};
-    bool canceled = false;
-    QList<Entry> entries;
-    if (!listFolder(prefs, parent, entries, &canceled)) {
-        if (canceled || offline.isEmpty() || !QFileInfo(offline).isFile() || reference(offline) != ref)
+    OpenProgress single;
+    auto &display = progress ? *progress : single;
+    if (display.canceled() || !readyToOpen(prefs, parent, name, display)) return {};
+    const auto existing = workingPath(prefs, name);
+    if (!existing.isEmpty() && isCloud(existing)) return existing;
+    const auto path = makeWorkingCopy(prefs, name, {}, true);
+    if (path.isEmpty()) {
+        if (display.window) display.window->hide();
+        QMessageBox::warning(parent, account.provider,
+            QObject::tr("Pretty Writer could not prepare the temporary folder for %1. Check available storage.").arg(name));
+        return {};
+    }
+    if (!runDialog(prefs, parent, QObject::tr("Opening %1 from %2…").arg(name, account.provider),
+                   [path](Provider &drive, QString &error) { return loadManuscript(drive, path, error); },
+                   nullptr, &display)) {
+        release(prefs, path);
+        if (display.canceled() || offline.isEmpty() || !QFileInfo(offline).isFile() || reference(offline) != ref)
             return {};
         if (QMessageBox::question(parent, QObject::tr("Drive unavailable"),
                 QObject::tr("Open the earlier copy of %1 on this computer? The drive may have newer changes. "
@@ -335,17 +348,6 @@ QString reopen(Preferences &prefs, QWidget *parent, const QJsonObject &ref, cons
         const auto result = retire(offline, true, {});
         QMessageBox::information(parent, QObject::tr("Earlier manuscript"), result.report);
         return result.localFile;
-    }
-    int matches = 0;
-    for (const auto &entry : entries)
-        if (entry.name == name && !entry.revision.isEmpty()) ++matches;
-    if (matches != 1) return {};
-    const auto path = makeWorkingCopy(prefs, name, entries, true);
-    if (path.isEmpty()) return {};
-    if (!runDialog(prefs, parent, QObject::tr("Opening %1 from %2…").arg(name, account.provider),
-                   [path](Provider &drive, QString &error) { return loadManuscript(drive, path, error); })) {
-        release(prefs, path);
-        return {};
     }
     rememberCopy(prefs, path);
     return path;
@@ -399,7 +401,11 @@ void showDetails(Preferences &prefs, QWidget *parent, const QString &path,
         return;
     }
     if (runDialog(prefs, parent, QObject::tr("Reading the current manuscript on %1…").arg(account.provider),
-                  [&](Provider &drive, QString &) { return drive.download(ref["name"].toString(), copy); }))
+                  [&](Provider &drive, QString &) {
+                      QList<Entry> entries;
+                      const auto name = ref["name"].toString();
+                      return drive.lookup({name}, entries, Provider::Lookup::Refresh) && drive.download(name, copy);
+                  }))
         compare(copy);
 }
 } // namespace Cloud

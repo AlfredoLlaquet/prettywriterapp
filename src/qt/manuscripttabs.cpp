@@ -205,7 +205,9 @@ void MainWindow::reopenClosedTab()
     if (closedTabs_.isEmpty()) return;
     const auto record = closedTabs_.last();
     // An already open copy owns its newer selection and scroll position.
-    const auto path = record.cloud.isEmpty() ? record.path : Cloud::reopen(prefs_, this, record.cloud);
+    Cloud::OpenProgress progress;
+    const auto path = record.cloud.isEmpty() ? record.path : Cloud::reopen(prefs_, this, record.cloud, {}, &progress);
+    if (progress.canceled()) return;
     if (path.isEmpty()) {
         showNotice(tr("Could not reopen %1 from the drive. Check the account and folder in Cloud Storage.")
                    .arg(record.cloud["name"].toString()));
@@ -230,7 +232,6 @@ void MainWindow::closeEvent(QCloseEvent *event)
 {
     auto finishWindow = [&] {
         if (workspaceChanged) workspaceChanged(true);
-        if (stopDownload_) stopDownload_();
         for (auto *session : sessions_) Cloud::release(prefs_, session->path());
         event->accept();
     };

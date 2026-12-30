@@ -231,9 +231,17 @@ void WriterApplication::activate(const QStringList &files)
         QStringList missing;
         const auto layout = QJsonDocument::fromJson(preferences_.settings().value("workspace/windows").toByteArray()).array();
         if (preferences_.enabled("reopen-last")) {
+            Cloud::OpenProgress progress;
+            progress.remaining = 0;
+            for (const auto &value : layout)
+                for (const auto &tab : value.toObject().value("tabs").toArray()) {
+                    const auto entry = tab.toObject();
+                    if (!entry.value("cloud").toObject().isEmpty() || Cloud::isCloud(entry.value("path").toString()))
+                        ++progress.remaining;
+                }
             for (const auto &value : layout) {
                 target = newWindow();
-                missing += target->restoreWorkspace(value.toObject());
+                missing += target->restoreWorkspace(value.toObject(), &progress);
             }
         }
         for (const auto &draft : DocumentStore::recoveryDrafts())
@@ -245,9 +253,11 @@ void WriterApplication::activate(const QStringList &files)
         for (const QString &path : files) destination()->openDocumentInTab(path);
     } else if (coldStart && !target && preferences_.enabled("reopen-last") && (!last.isEmpty() || !lastCloud.isEmpty())) {
         auto *window = destination();
-        const auto file = lastCloud.isEmpty() ? last : Cloud::reopen(preferences_, window, lastCloud, last);
-        if (!file.isEmpty()) window->openDocumentInTab(file);
-        else window->showNotice(tr("Could not reopen %1 from %2. Check the drive connection and use File → Open.")
+        Cloud::OpenProgress progress;
+        const auto file = lastCloud.isEmpty() ? last : Cloud::reopen(preferences_, window, lastCloud, last, &progress);
+        if (!file.isEmpty()) {
+            if (!window->openDocumentInTab(file)) Cloud::release(preferences_, file);
+        } else if (!progress.canceled()) window->showNotice(tr("Could not reopen %1 from %2. Check the drive connection and use File → Open.")
             .arg(lastCloud["name"].toString(), lastCloud["provider"].toString()));
         window->activateManuscript(false);
     } else {

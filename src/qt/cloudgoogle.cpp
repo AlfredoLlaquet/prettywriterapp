@@ -29,7 +29,7 @@ bool validId(const QString &id)
     return allowed.match(id).hasMatch();
 }
 
-QByteArray readSessionToken(const QString &filename)
+QByteArray readSessionToken(const QString &filename, qint64 *expires = nullptr)
 {
     // rclone's configuration is an INI file. QSettings would split the
     // unquoted JSON token at commas. Read only the token for our own remote.
@@ -42,6 +42,7 @@ QByteArray readSessionToken(const QString &filename)
         const auto equals = line.indexOf('=');
         if (!ours || equals < 0 || line.left(equals).trimmed() != "token") continue;
         const auto json = QJsonDocument::fromJson(line.mid(equals + 1)).object();
+        if (expires) *expires = QDateTime::fromString(json.value("expiry").toString(), Qt::ISODateWithMs).toSecsSinceEpoch();
         return json.value("access_token").toString().toUtf8();
     }
     return {};
@@ -139,7 +140,7 @@ bool Provider::rcloneSignIn(const QString &session, bool interactive)
                      output, false, environment))
             return fail("Could not reach Google Drive. Check your connection or sign in again in Cloud Storage.");
     }
-    googleToken_ = readSessionToken(config);
+    googleToken_ = readSessionToken(config, &refreshAt_);
     return true;
 }
 
@@ -159,7 +160,7 @@ bool Provider::googleRequest(const QByteArray &method, const QString &path, QByt
     if (!signingIn) request.setRawHeader("Authorization", "Bearer " + googleToken_);
     if (method != "GET") request.setRawHeader("Content-Type", contentType);
     if (signingIn) request.setTransferTimeout(90000);
-    QNetworkAccessManager network;
+    thread_local QNetworkAccessManager network;
     QNetworkReply *reply = method == "GET" ? network.get(request) : network.sendCustomRequest(request, method, body);
     QEventLoop loop;
     QTimer interrupt;
@@ -169,6 +170,7 @@ bool Provider::googleRequest(const QByteArray &method, const QString &path, QByt
     interrupt.start(250);
     QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
     if (!reply->isFinished()) loop.exec();
+    reply->deleteLater();
     if (cancelled()) return fail("The transfer was canceled.");
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     if (reply->error() != QNetworkReply::NoError || status < 200 || status >= 300) {
@@ -183,14 +185,31 @@ bool Provider::googleRequest(const QByteArray &method, const QString &path, QByt
     return true;
 }
 
-bool Provider::googleChildren(const QString &id, QList<Item> &items, const QString &name)
+bool Provider::googleItem(const QJsonObject &child, Item &item)
+{
+    item.id = child.value("id").toString();
+    item.entry.name = child.value("name").toString();
+    const auto type = child.value("mimeType").toString();
+    item.folder = type == folderMime;
+    item.blocked = type.startsWith("application/vnd.google-apps.");
+    const auto version = child.value("version").toString();
+    if (!validId(item.id) || item.entry.name.isEmpty() || type.isEmpty() || (!item.blocked && version.isEmpty()))
+        return fail("Google Drive returned incomplete information about an item.");
+    item.entry.revision = item.id + "/" + version;
+    item.entry.size = child.value("size").toString("-1").toLongLong();
+    item.entry.modified = QDateTime::fromString(child.value("modifiedTime").toString(), Qt::ISODateWithMs);
+    return true;
+}
+
+bool Provider::googleChildren(const QString &id, QList<Item> &items, const QStringList &names)
 {
     QString query = "'" + id + "' in parents and trashed = false";
-    if (!name.isEmpty()) {
-        auto escaped = name;
-        escaped.replace("'", "\\'");
-        query += " and name = '" + escaped + "'";
+    QStringList filters;
+    for (auto name : names) {
+        name.replace("'", "\\'");
+        filters << "name = '" + name + "'";
     }
+    if (!filters.isEmpty()) query += " and (" + filters.join(" or ") + ")";
     QString next;
     QSet<QString> pages;
     do {
@@ -203,20 +222,9 @@ bool Provider::googleChildren(const QString &id, QList<Item> &items, const QStri
         if (!response.value("files").isArray() || response.value("incompleteSearch").toBool())
             return fail("Google Drive did not return the complete folder listing.");
         for (const auto &value : response.value("files").toArray()) {
-            const auto child = value.toObject();
             Item item;
-            item.id = child.value("id").toString();
-            item.entry.name = child.value("name").toString();
-            const auto type = child.value("mimeType").toString();
-            item.folder = type == folderMime;
-            item.blocked = type.startsWith("application/vnd.google-apps.");
-            const auto version = child.value("version").toString();
-            if (!validId(item.id) || item.entry.name.isEmpty() || type.isEmpty() || (!item.blocked && version.isEmpty()))
-                return fail("Google Drive returned incomplete information about an item.");
-            if (!name.isEmpty() && name != item.entry.name) continue;
-            item.entry.revision = item.id + "/" + version;
-            item.entry.size = child.value("size").toString("-1").toLongLong();
-            item.entry.modified = QDateTime::fromString(child.value("modifiedTime").toString(), Qt::ISODateWithMs);
+            if (!googleItem(value.toObject(), item)) return false;
+            if (!names.isEmpty() && !names.contains(item.entry.name)) continue;
             items.append(item);
         }
         next = response.value("nextPageToken").toString();
@@ -243,18 +251,23 @@ bool Provider::googleUpload(const QString &id, const QString &name, const QStrin
     const auto mime = QMimeDatabase().mimeTypeForFile(name, QMimeDatabase::MatchExtension).name();
     QByteArray bytes;
     if (!id.isEmpty()) {
-        if (!googleRequest("PATCH", "upload/files/" + id + "?uploadType=media&fields=id", bytes, data, mime.toUtf8()))
+        if (!googleRequest("PATCH", "upload/files/" + id + "?uploadType=media&fields=id,version", bytes, data, mime.toUtf8()))
             return false;
     } else {
         const auto boundary = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
         const auto body = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"
                         + metadata(folderId_, name, mime) + "\r\n--" + boundary + "\r\nContent-Type: "
                         + mime.toUtf8() + "\r\n\r\n" + data + "\r\n--" + boundary + "--\r\n";
-        if (!googleRequest("POST", "upload/files?uploadType=multipart&fields=id", bytes, body,
+        if (!googleRequest("POST", "upload/files?uploadType=multipart&fields=id,version", bytes, body,
                            "multipart/related; boundary=" + boundary)) return false;
     }
-    const auto saved = QJsonDocument::fromJson(bytes).object().value("id").toString();
-    return (validId(saved) && (id.isEmpty() || id == saved))
-           || fail("Google Drive did not confirm the upload of “" + name + "”.");
+    const auto response = QJsonDocument::fromJson(bytes).object();
+    const auto saved = response.value("id").toString();
+    const auto version = response.value("version").toString();
+    if (!validId(saved) || (!id.isEmpty() && id != saved) || version.isEmpty())
+        return fail("Google Drive did not confirm the upload of “" + name + "”.");
+    known_[name] = {{name, data.size(), {}, saved + "/" + version}, saved};
+    rememberId(name, saved);
+    return true;
 }
 }

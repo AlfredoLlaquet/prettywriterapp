@@ -180,25 +180,12 @@ MainWindow::MainWindow(Preferences &preferences, QWidget *parent)
     mode_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     mode_->setMargin(5);
     footer_->addWidget(mode_, 0, 2);
-    cancelDownload_ = new QToolButton(this);
-    cancelDownload_->setObjectName("cancelCloudDownload");
-    cancelDownload_->setText(tr("Cancel download"));
-    cancelDownload_->setAutoRaise(true);
-    cancelDownload_->setMaximumHeight(status_->sizeHint().height());
-    footer_->addWidget(cancelDownload_, 0, 3);
-    cancelDownload_->hide();
-    connect(cancelDownload_, &QToolButton::clicked, this, [this] {
-        if (stopDownload_) stopDownload_();
-        cancelDownload_->setEnabled(false);
-        downloading_ = tr("Canceling download…");
-        updateFooter();
-    });
     cloudDetails_ = new QToolButton(this);
     cloudDetails_->setObjectName("cloudDetails");
     cloudDetails_->setText(tr("Cloud details…"));
     cloudDetails_->setAutoRaise(true);
     cloudDetails_->setMaximumHeight(status_->sizeHint().height());
-    footer_->addWidget(cloudDetails_, 0, 4);
+    footer_->addWidget(cloudDetails_, 0, 3);
     cloudDetails_->hide();
     connect(cloudDetails_, &QToolButton::clicked, this, [this] {
         if (!active_) return;
@@ -233,7 +220,6 @@ MainWindow::MainWindow(Preferences &preferences, QWidget *parent)
 
 MainWindow::~MainWindow()
 {
-    if (stopDownload_) stopDownload_();
     qApp->removeEventFilter(this);
     delete layouts_;
     layouts_ = nullptr;
@@ -337,8 +323,7 @@ void MainWindow::fitFooter()
 {
     if (!footerLocation_.isEmpty()) {
         const auto room = qMax(0, width() - mode_->sizeHint().width() - 28
-                                 - (cloudDetails_->isHidden() ? 0 : cloudDetails_->sizeHint().width())
-                                 - (cancelDownload_->isHidden() ? 0 : cancelDownload_->sizeHint().width()));
+                                 - (cloudDetails_->isHidden() ? 0 : cloudDetails_->sizeHint().width()));
         const auto label = status_->fontMetrics().elidedText(footerLocation_, Qt::ElideMiddle, room);
         status_->setText(label);
         status_->setFocusPolicy(label == footerLocation_ ? Qt::NoFocus : Qt::TabFocus);
@@ -348,7 +333,7 @@ void MainWindow::fitFooter()
     const int side = qMax(status_->fontMetrics().horizontalAdvance(status_->text()) + 12,
                           mode_->sizeHint().width());
     const bool fits = website_->sizeHint().width() + 2 * side + 12 <= width()
-                      && downloading_.isEmpty() && active_ && !editor()->viSelectionActive() && !active_->commandPending();
+                      && active_ && !editor()->viSelectionActive() && !active_->commandPending();
     if (fits == !website_->isHidden()) return;
     website_->setVisible(fits);
     footer_->setColumnStretch(2, fits ? 1 : 0);
@@ -356,39 +341,10 @@ void MainWindow::fitFooter()
 
 void MainWindow::openFromDrive()
 {
-    if (stopDownload_) {
-        cancelDownload_->setFocus();
-        return;
-    }
-    const auto path = Cloud::chooseManuscript(prefs_, this, [](const QString &file) { return findOpen(file) != nullptr; });
-    if (path.isEmpty()) return;
-    // An explicit offline selection is the only result that already exists.
-    if (QFileInfo::exists(path)) { openDocumentInTab(path); return; }
-    downloading_ = tr("Downloading %1…").arg(QFileInfo(path).fileName());
-    cancelDownload_->setEnabled(true);
-    cancelDownload_->show();
-    updateFooter();
-    stopDownload_ = Cloud::downloadManuscript(prefs_, path, [this, guard = QPointer<MainWindow>(this), path, settings = &prefs_]
-                                              (bool ok, const QString &error) {
-        if (!guard) { Cloud::release(*settings, path); return; }
-        stopDownload_ = {};
-        downloading_.clear();
-        cancelDownload_->hide();
-        updateFooter();
-        if (!ok) {
-            if (!error.isEmpty()) showNotice(error);
-            return;
-        }
-        const auto old = Cloud::workingPath(prefs_, QFileInfo(path).fileName());
-        const auto other = findOpen(old);
-        if (!openDocumentInTab(path)) { Cloud::release(prefs_, path); return; }
-        Cloud::rememberCopy(prefs_, path);
-        if (other) {
-            other->showNotice(tr("This is the earlier tab. The current drive copy opened separately. "
-                                 "Use Cloud details to compare them or Save As to keep both."));
-            showNotice(tr("Opened the current copy from the drive. The earlier tab remains open."));
-        }
-    });
+    Cloud::OpenProgress progress;
+    const auto path = Cloud::chooseManuscript(prefs_, this,
+        [](const QString &file) { return findOpen(file) != nullptr; }, &progress);
+    if (!path.isEmpty() && !openDocumentInTab(path)) Cloud::release(prefs_, path);
 }
 
 void MainWindow::openCrumbsWebsite()
@@ -452,7 +408,6 @@ void MainWindow::updateFooter()
         if (status.isEmpty()) cloudExport_.clear();
         else transfer = transfer.isEmpty() ? status : status + " · " + transfer;
     }
-    if (!downloading_.isEmpty()) transfer = downloading_;
     const bool showTransfer = !transfer.isEmpty() && activityMessage_.isEmpty() && !hint &&
                               !s->commandPending() && !s->editor_->viSelectionActive() &&
                               s->statusMessage_ == s->store_->status() && s->saveProblem_.isEmpty();
